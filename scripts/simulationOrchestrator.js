@@ -140,7 +140,7 @@ async function runSimulationWithAdapter(uiInputs, options = {}) {
     try {
         if (!isWasmAvailable()) throw new Error("WebAssembly is required");
         
-        // Pre-compute deterministic schedules once (documentation/DataFlow.md "Schedule Optimization").
+        // Pre-compute deterministic schedules once (docs/DataFlow.md "Schedule Optimization").
         // Deposits grow nominally with inflation so the real monthly contribution stays constant.
         const months = Math.round(uiInputs.years * 12);
         const deposits = new Float64Array(months + 1);

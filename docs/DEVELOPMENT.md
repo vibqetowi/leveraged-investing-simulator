@@ -57,7 +57,7 @@ technical.
   the mechanics, the risk, the open question, the outputs) is said once,
   in the section that owns it; another section refers to it, never
   restates it.
-- **The thesis:** the models and the research say leverage pays;
+- **The thesis:** the models say leverage pays;
   volatility drag works against it; the simulator asks whether it pays
   in a setup an investor actually runs (one recurring investment, a
   broker's margin calls, skipped buys). Excess returns are claimed only
@@ -101,8 +101,9 @@ What a round runs before it ends (CLAUDE.md PROCEDURE-4):
 There is no linter or formatter. The benchmark (`npm run perf`) is not a
 check: it takes minutes and its numbers depend on the machine.
 
-`.claude/agent-profile.json` lists `npm test` (exactly that form), so the
-agent runs the suite each round. `npm run asbuild` is not listed, because it
+`.claude/agent-profile.json` lists `npm test` (exactly that form), but
+Claude-Code-Setup's allowlist hook refuses it (checked 2026-12-11), so the
+suite runs in CI and locally by the user. `npm run asbuild` is not listed, because it
 rewrites the committed `build/` files: after an `assembly/` change it is a
 step for the user.
 

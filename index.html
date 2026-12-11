@@ -33,12 +33,13 @@
 
             <h3 class="section-title-center">What Would the Perfect Wealth Strategy Look Like?</h3>
             <p id="framing-problem">
-               <strong>It's easy to get sucked into products that aren't
-                built to serve the long-term interests of the investor</strong>. When I opened my self-directed brokerage account, 
+               <strong>In my experience, it's easy to get sucked into products that aren't
+                built to serve the long-term interests of the investor</strong>. When I opened my self-directed brokerage account,
                 the app marketed everything at once: robo-advisors, options,
-                managed portfolios. All were framed as equally valid despite two statistically
-                underperforming (robo-advisors, managed portfolios) and one with negative
-                expected value (options).
+                managed portfolios. All were framed as equally valid, though robo-advisors trail
+                the index funds they hold by their fee, managed portfolios mostly trail their
+                benchmark (<a href="https://www.spglobal.com/spdji/en/spiva/article/spiva-us-year-end-2024"
+                    target="_blank">SPIVA</a>), and options are a zero-sum bet before costs.
             </p>
             <p>
                 I became interested in which product would be valuable, and arrived 
@@ -406,6 +407,17 @@
         <p>
             The monthly budget input represents a constant real contribution: each month the nominal deposit scales up with inflation, and total real deposits equal the initial equity plus the monthly budget multiplied by the number of months, both measured in today's purchasing power. All survival, ruin, and outperformance comparisons use real wealth against these real deposits.
         </p>
+
+        <div class="box box--info" id="portfolio-assumption">
+            <h3 class="section-title-left">Portfolio Modeling Assumption</h3>
+            <div class="info-box-content">
+                The simulator models the portfolio as a single asset
+                with constant drift and volatility. This requires a
+                 <strong>fixed allocation in the underlying portfolio</strong>
+                 (e.g., 60% equities, 40% bonds). An ETF that
+                 rebalances internally (e.g., VBAL) satisfies this assumption.
+            </div>
+        </div>
 
         <div class="box box--info" style="margin-top: 24px;">
               <h3 class="section-title-left">Standard Mode Assumptions:</h3>

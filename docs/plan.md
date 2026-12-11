@@ -1,37 +1,33 @@
 # Plan
 
-Goal, in order: **the text before the calculator, made MECE (C1 part 2)
-→ CI for the release workflow (F) → Merton inputs (H) → leveraged DCA
-engine (C2) → discretionary reserve (D) → copy after the calculator
-keeps only planned promises (L) → DataFlow.md follows the review (I).**
-The simulator models one behaviour: an investor with a monthly budget and
-a margin account sets a recurring buy larger than the budget, lets the
-margin account lend the difference, and meets margin calls when they
-come. Every purchase is made at the same purchasing LTV, whatever the
-portfolio's own LTV is. The docs and copy lead the code
+Goal, in order: **CI for the release workflow (F) → Merton inputs (H) →
+leveraged DCA engine (C2) → discretionary reserve (D) → copy after the
+calculator keeps only planned promises (L) → DataFlow.md follows the
+review (I).** The simulator models one behaviour: an investor with a
+monthly budget and a margin account sets a recurring buy larger than the
+budget, lets the margin account lend the difference, and meets margin
+calls when they come. Every purchase is made at the same purchasing LTV,
+whatever the portfolio's own LTV is. The docs and copy lead the code
 ([DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)).
 
-State, checked 2026-12-11: `dev` at `748ec7e` (C1 part 1, "Part of #5"),
-4 commits ahead of `main` (`81ef2ff`), 0 behind. Uncommitted: the
-setup's rewrite of `CLAUDE.md`, the deletion of
-`docs/directory-structure.md` and `tools/directory_mapper.py`, a new
-`.gitattributes` (`* text=auto eol=lf`), and this review's doc edits.
-Open issues: #4 (bug fixes, `ac73b09`), #6 (architecture review,
-`8c1ac7e`), #7 (brandbook, `20b231a`), each landed on `dev` and closed
-when the release reaches `main`; #5 (C1, half done). F, H, C2, D, L and
-I open their issues under their `/go`.
+State, checked 2026-12-11: `dev` at `09744ad`, one commit ahead of
+`origin/dev`. C1 part 2 is written and uncommitted (below). Open issues:
+#4 (bug fixes, `ac73b09`), #6 (architecture review, `8c1ac7e`), #7
+(brandbook, `20b231a`), each landed on `dev` and closed when the release
+reaches `main`; #5 (C1), closed by part 2's commit. F, H, C2, D, L and I
+open their issues under their `/go`.
 
 ## Commits
 
-- **C1 part 2. The text before the calculator, MECE** (#5; C1.49,
-  C1.51 to C1.54): next; lines to be written for sign-off, then `/go C1`.
-  Ends `Closes #5`; squashed into part 1 before the release.
-- **F. CI for the release workflow** (F.1, F.2): signed off, waiting for
-  `/go F`.
+- **C1 part 2. The text before the calculator, MECE** (#5): landed,
+  uncommitted. Message in `temp/commit-message-C1.txt`, ends
+  `Closes #5`; squashed into part 1 before the release.
+- **F. CI for the release workflow** (F.1 to F.3): next, signed off,
+  waiting for `/go F`.
 - **H. Merton inputs reach the engine** (H.1 to H.4): signed off; before
   C2 (both change `math.ts`).
 - **C2. Leverage engine: leveraged DCA** (C2.1 to C2.12): signed off;
-  after C1 and H. Makes the engine true to the docs.
+  after H. Makes the engine true to the docs.
 - **D. Discretionary reserve** (D.1 to D.3): signed off; after C2.
   `v0.4.0` is released after D.
 - **L. Copy after the calculator: only planned promises** (L.1, L.2):
@@ -43,17 +39,16 @@ I open their issues under their `/go`.
 
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
-| — | Nothing awaits sign-off. | | | |
 
 ## Your steps
 
-### Now
+### Now: test and commit C1 part 2
 
-- Commit what is uncommitted (the setup's `CLAUDE.md`, the deleted mapper
-  files, `.gitattributes`, this review's docs). `.gitattributes`
-  renormalises line endings: git warned it will rewrite CRLF to LF in 46
-  tracked files the next time it touches them. Commands at the end of
-  the review reply.
+- Run the suite: the hook refused `npm test` to me although
+  `.claude/agent-profile.json` lists it (C1 report).
+- Rebuild `build/`: C1.52 changed comments in `assembly/index.ts` and
+  `assembly/stats.ts`, and `build/sim.wasm.map` and `build/stats.wasm.map`
+  carry their source text.
 - `git branch -D backup/pre-rewrite`, once you no longer need the
   pre-rewrite history.
 
@@ -74,13 +69,9 @@ I open their issues under their `/go`.
 
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
-| C1.53 | The text before the calculator says each idea once, in the section that owns it. | [x] | Your instruction (2026-12-11): it says "leverage pays" five times. Map in [C1 part 2](#c1-part-2-the-text-before-the-calculator-mece). Takes in C1.44 (where it breaks) and C1.47 (median vs mean). | |
-| C1.54 | Read Ayres and Nalebuff's strategy before writing the thesis lines. | [x] | Follows from TRANSPARENCY-7; [gap-audit](gap-audit.md) 3. | |
-| C1.49 | The judgement audit: K1, K5, K6 and K8 as [C1-judgements](#c1-judgements-what-reads-as-a-verdict-brandbook-538-534) words them, and K2 sourced before commit. | [x] | Your answer (2026-12-11). K3 and K7 stay as they are. | |
+| F.3 | `_config.yml` excludes all of `docs/` from the Pages site, not only `docs/DataFlow.md`. | [x] | Your answer (2026-12-11): none of `docs/` is for the page's reader. | |
 | L.1 | Cut the "future backtest mode … eliminating calibration disputes entirely" promise (`index.html:444`, `:467`). | [x] | Your answer: cut both. | |
 | I.2 | DataFlow.md marks each section Implemented, Planned (commit) or Long-term; the other oscillators (GARCH, MS-GARCH, Heston) and the stochastic prime are parked as one long-term project; the saga IDs and the deposit-model part of the function names are cut. | [x] | Your answer: "other oscillators are parked". The rest takes my recommendation ([I in full](#i-dataflowmd-follows-the-review-i1-i2)). | |
-| C1.51 | The preamble's stray closing `</div>` (`copywritingHelper.js:384`) goes. | [x] | Bug fix: it closes nothing the preamble opens. | |
-| C1.52 | The code comments that cite `documentation/DataFlow.md` cite `docs/DataFlow.md`; `_config.yml` excludes `docs/DataFlow.md`. | [x] | Follows from the move: `assembly/index.ts:17`, `assembly/stats.ts:15`, `config.js:55`, `scripts/simulationOrchestrator.js:143`; `_config.yml:10`. | |
 | F.1 | Deploy Pages only after Tests pass on `main`. | [x] | Your answer. | |
 | F.2 | Run the benchmark only on release pull requests. | [x] | You ticked it. | |
 | H.1 | Merton's jump intensity, mean and volatility reach the engine as config values. | [x] | Bug fix ([review](architecture-review.md), finding 5). | |
@@ -101,84 +92,38 @@ I open their issues under their `/go`.
 | D.1 | The reserve input, % of the monthly budget, default 0%. | [x] | Your instruction. | |
 | D.2 | The reserve is paid in at the margin call only, before anything is sold. | [x] | Your answer. | |
 | D.3 | The reserve repays debt; unused, it isn't carried over. | [x] | Your answer. | |
-| L.2 | The GBM line "assumes each month's return is independent … obviously completely false" (`index.html:370`) names the weakness GBM has for this page. | [x] | Finance correction, mine to settle once sourced: [L in full](#l-copy-after-the-calculator-only-planned-promises-l1-to-l3). | |
+| L.2 | The GBM line "assumes each month's return is independent … obviously completely false" (`index.html:370`) names the weakness GBM has for this page. | [x] | Finance correction, mine to settle once sourced: [L in full](#l-copy-after-the-calculator-only-planned-promises-l1-l2). | |
 
 ## The items in full
 
-### C1 part 2. The text before the calculator, MECE
+### C1 part 2. The text before the calculator, MECE (landed, uncommitted)
 
-Everything from the disclaimer (`index.html:23`) to the calculator
-(`index.html:80`), with the preamble from
-`scripts/copywritingHelper.js:129-387`, checked at `748ec7e`.
+Written under `/go C1`, 2026-12-11, as C1-lines was proposed (C1.55
+taken with the `/go`):
 
-**C1-map, each idea and where it is said today:**
+- `scripts/copywritingHelper.js`: sections reordered (mechanics, Nerds
+  box, "Isn't This Insane?", maths box, "What the Simulator Calculates");
+  lines L2.2, L3.1 to L3.5, L4.1 to L4.5, L5.1, L5.4, L5.5 as proposed;
+  Ayres and Nalebuff cut (C1.54); the stray `</div>` removed (C1.51).
+- `index.html`: L1.1 and L1.2 (K1, K2); the Portfolio Modeling
+  Assumption box moved before Standard Mode Assumptions (L2.3).
+- K2's source: the SPIVA U.S. Year-End 2024 scorecard
+  (`spglobal.com/spdji/en/spiva/article/spiva-us-year-end-2024`). From
+  S&P's page as a search result showed it, 2026-12-11: over the 15 years
+  to December 2024, no category had a majority of active managers
+  outperform. The page itself wasn't read in full (the fetch failed).
+- C1.52: `documentation/DataFlow.md` → `docs/DataFlow.md` in
+  `assembly/index.ts`, `assembly/stats.ts`, `config.js`,
+  `scripts/simulationOrchestrator.js`; `_config.yml` excludes
+  `docs/DataFlow.md` (F.3 proposes all of `docs/`).
+- Tests, `tests/unit/leveragedDcaCopy.test.js`: the order test follows the
+  new outline; new tests: each idea once, the risks section's three
+  facts and its Wealthsimple link, the SPIVA link, the preamble's divs
+  balanced. Not run (Your steps).
+- Docs: `docs/gap-audit.md` gap 3 closed (the citation is cut);
+  `docs/DEVELOPMENT.md`, Checks, says the hook refuses `npm test`.
 
-| Idea | Said today | Owner after |
-| --- | --- | --- |
-| Borrowing could beat DCA ("leverage pays") | table cell "Yes (According to models)" (`copywritingHelper.js:175`); "could also potentially unlock excess returns" (`:232-233`); "returns could potentially exceed the cost of borrowing" (`:321-322`); "On paper, leverage pays" (`:363`); "more leverage means higher average returns" (`:381`) | 5: the thesis, once; the table keeps its cell |
-| Leverage amplifies both ways, and the drag | maths box (`:305-313`); "amplifies every market move" (`:320`); "a loss takes a larger gain to undo, and leverage magnifies both" (`:366-367`) | 4: one sentence in the main copy; the maths box keeps the formulas |
-| Margin call, forced sale | "the lender forces liquidation" (`:325-327`); "Too high and liquidation happens in the first major crash" (`:378`) | 4 |
-| Purchasing LTV, per purchase | Leveraged DCA (`:262-266`); Nerds box "sets a purchasing LTV and sticks to it" (`:346-347`) | 3; the Nerds box gives only the why |
-| The spectrum tested, 0% to the max | `:378` and again `:381` | 5, once |
-| Single asset, fixed allocation | modelling box between DCA and leveraged DCA (`:236-245`) | after the calculator, with Standard Mode Assumptions: it is a model assumption, not a step of the argument |
-| The portfolio's LTV drifts; skipped buys | only the Nerds box and DataFlow.md (C1.44 never landed) | 4 |
-| Median vs mean | maths box only (C1.47 never landed) | 5 |
-
-**C1-outline, one question per section, in the reader's order:**
-
-```mermaid
-flowchart TB
-    S1["1 What would the perfect strategy look like?<br/>criteria, table, rows box"] --> S2["2 Investing 101, Problems with DCA<br/>last decade risk; ends: with what money?"]
-    S2 --> S3["3 Leveraged DCA<br/>the mechanics, purchasing LTV, 2x<br/>dropdown: Nerds box (why per purchase)"]
-    S3 --> S4["4 Isn't This Insane?<br/>amplification, the LTV drifts, margin call, skipped buy<br/>dropdown: maths box (formulas, drag)"]
-    S4 --> S5["5 What the Simulator Calculates<br/>models say it pays, the drag (refers to 4), the question,<br/>the spectrum once, median vs mean"]
-    S5 --> S6["6 Outputs"]
-```
-
-- C1.53 `scripts/copywritingHelper.js`, `index.html`: the lines of each
-  section, before and after, written into this plan for sign-off
-  (CRAFT-10, DEVELOPMENT.md Copy), keeping your sentences and cutting
-  only the repeats. The next round, after reading the brandbook, the
-  posts and your edits. Tests: `tests/unit/leveragedDcaCopy.test.js`,
-  the section order and a test that each owned phrase appears once.
-- C1.54 gap-audit 3: read NBER w14094 (or you tell me what their
-  strategy is) before the thesis lines.
-- C1.49, C1.51, C1.52: above.
-
-#### C1-judgements, what reads as a verdict (brandbook §5.3.8, §5.3.4)
-
-The page shows facts and odds, the reader judges (§5.3.8); an opinion
-is said as "I" (§5.3.4). This finds advice-shaped lines; it is not legal
-review.
-
-| K | Line | Why it reads as a verdict | Fix | Recommend |
-| --- | --- | --- | --- | --- |
-| K1 | "It's easy to get sucked into products that aren't built to serve the long-term interests of the investor" (`index.html:36-37`) | a claim about products' purpose, as fact | "In my experience, it's easy …" | yes |
-| K2 | "two statistically underperforming … one with negative expected value" (`index.html:39-41`) | factual claims with no source on the page | sources before commit, or "in my view" | sources; your call |
-| K3 | Table: Wealth Management "No (Usually)"; US Congress "Excess Returns: Yes" | a verdict on your own industry; the Congress row implies trading on inside information | your framework, scored as your opinion | your call |
-| K5 | "Leverage sounds (and is) dangerous which is why most investors are taught to avoid it." (`copywritingHelper.js:328`) | "dangerous" is a judgement; "most investors are taught" is unsourced | "Leverage sounds (and is) risky." | yes |
-| K6 | Heading "As Close to Ideal as Possible: Leveraged DCA" (`:248`) | an endorsement of borrowing | "One Fix: Leveraged DCA" | yes |
-| K7 | "Sucker", an outcome label | labels the investor | leave: renaming touches the calculator | leave |
-| K8 | "No savings are needed" (`:263`) | reads as encouragement to borrow | "The loan needs no cash up front: …" | yes |
-
-**C1-PoW, the claims the lines rest on:**
-
-| # | Claim | Level and source |
-| - | --- | --- |
-| 1 | Recurring buys run in a margin account, paid from available margin; skipped when it can't fund them. | Verified: [Wealthsimple, Set up a recurring investment](https://help.wealthsimple.com/hc/en-ca/articles/9544942923547-Set-up-a-recurring-investment) (2026-11-10). |
-| 2 | During a margin call the account can only close positions. | **Unverified**: [Understanding margin calls](https://help.wealthsimple.com/hc/en-ca/articles/33647420196379-Understanding-margin-calls) returns 403. Not written until read. |
-| 3 | Wealthsimple's 60% margin call threshold (`index.html:420`, "This is what Wealthsimple uses"). | **Unverified**: Wealthsimple sets a requirement per security (C2.10). |
-| 4 | Holding constant leverage means selling after falls and buying after rises. | 1-D: after a fall, equity shrinks faster than the position. |
-| 5 | Daily-reset leveraged ETFs return other than the multiple over longer periods, through swaps and other derivatives. | FINRA [Regulatory Notice 09-31](https://www.finra.org/rules-guidance/notices/09-31) (2009). |
-
-**C1.8 note, why the median falls.** Leverage raises the mean outcome
-whenever the market's expected return beats the loan rate. The median
-grows at roughly `r + f(μ − r) − f²σ²/2` at leverage `f`, which peaks at
-`f* = (μ − r) / σ²`. With Standard mode's defaults, `f*` ≈ 1.1x, about a
-10% LTV (an estimate: annual, nominal, for constant leverage rebalanced
-continuously, which leveraged DCA only approximates).
-
-### F. CI for the release workflow (F.1, F.2)
+### F. CI for the release workflow (F.1 to F.3)
 
 - F.1 `.github/workflows/jekyll-gh-pages.yml`: trigger on `workflow_run`
   of Tests (completed, branch `main`), deploy only when it succeeded,
@@ -186,6 +131,8 @@ continuously, which leveraged DCA only approximates).
   DEVELOPMENT.md, CI; README, Production.
 - F.2 `.github/workflows/test.yml`, `performance` job: run only on
   `pull_request` into `main`. Docs: DEVELOPMENT.md, CI.
+- F.3 `_config.yml`: `docs/DataFlow.md` → `docs/`. Docs: README,
+  Production (it lists what the site holds).
 
 ### H. Merton inputs reach the engine (H.1 to H.4)
 
@@ -290,8 +237,7 @@ project, or it goes.
   non-overlapping 30-year paths (arithmetic: 100 / 30), and overlapping
   windows share most of their months, so a backtest can check the model
   against history but can't estimate those odds, and settles no
-  calibration dispute. Recommended: cut both, or say "a check against
-  history" if you want to keep the idea as long-term project 5.
+  calibration dispute. Cut both.
 - L.2 `index.html:370`: GBM's weakness for this page is that volatility
   clusters (calm and stormy periods, crashes close together), which is
   what drives repeated margin calls; month-to-month return dependence is

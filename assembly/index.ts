@@ -14,7 +14,7 @@ import {
 // Input: provider configuration followed by scenario and state dimensions.
 // Output: header followed by state[variable][scenario][month] tensors.
 // Deposits and target LTV vary per month; the schedules are precomputed once
-// by the JS orchestrator and read here (see documentation/DataFlow.md "Schedule Optimization").
+// by the JS orchestrator and read here (see docs/DataFlow.md "Schedule Optimization").
 const MAX_MONTHS: i32 = 1200; // 100 years, generous cap for the schedule buffers
 
 let inputBuffer: StaticArray<f64> = new StaticArray<f64>(20);

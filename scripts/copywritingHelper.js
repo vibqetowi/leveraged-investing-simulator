@@ -229,23 +229,10 @@ const CopywritingHelpers = {
                 The fix for last decade risk is early exposure: getting money into the
                 market asap. The problem, of course, with what money?
                 In general, the years with the most time to compound are the years with the least to invest.
-                Borrowing to invest (leverage) is one answer that could also 
-                potentially unlock excess returns.
+                Borrowing to invest (leverage) is one answer.
             </p>
 
-                        <div class="box box--info">
-                <h3 class="section-title-left">Portfolio Modeling Assumption</h3>
-                <div class="info-box-content">
-                    The simulator models the portfolio as a single asset 
-                    with constant drift and volatility. This requires a
-                     <strong>fixed allocation in the underlying portfolio</strong> 
-                     (e.g., 60% equities, 40% bonds). An ETF that 
-                     rebalances internally (e.g., VBAL) satisfies this assumption.
-                </div>
-            </div>
-
-
-            <h3 class="section-title-center">As Close to Ideal as Possible: Leveraged DCA</h3>
+            <h3 class="section-title-center">One Fix: Leveraged DCA</h3>
             <p id="investor-behaviour">
                 Leveraged DCA keeps the same automation and changes one number: the recurring
                 investment is set higher than the budget, in a margin account.
@@ -260,7 +247,7 @@ const CopywritingHelpers = {
             </ol>
             <p>
                 Each month the deposit pays for half the purchase and the broker lends the other
-                half. No savings are needed: the fund units bought are the collateral for the loan
+                half. The loan needs no cash up front: the fund units bought are the collateral for the loan
                 that bought them, up to the limit the broker sets for that fund. Half of every
                 purchase is borrowed: a <strong>purchasing LTV</strong> (loan-to-value) of 50%,
                 or 2x leverage: $2 of fund for every $1 of the investor's own.
@@ -269,9 +256,55 @@ const CopywritingHelpers = {
                 Then the investor goes back to their life: no monitoring, no selling, no rebalancing.
             </p>
 
+            <div class="box box--info" id="leverage-per-purchase">
+                <h3 class="section-title-left">For the Nerds: Why I Define Constant Leverage From the Buying Side</h3>
+                <div class="info-box-content">
+                    <p>
+                        <strong>Holding constant leverage on the whole portfolio
+                         means trading with the market's last move: buy high, sell low.</strong> After a rise the
+                        portfolio's LTV falls, so holding it constant means borrowing to buy more at
+                        the higher price; after a fall it rises, so holding it means selling at the
+                        lower price.
+                    </p>
+                    <p>
+                        From a simulation perspective, this project is interested
+                        in realistic investor behaviour and outcomes. Constant LTV
+                        on the whole portfolio requires constant monitoring and rebalancing, and
+                        selling into every fall, which, in my opinion, few investors would keep up
+                        for 30 years. The simulator assumes that the investor sets a purchasing LTV
+                        and sticks to it.
+                    </p>
+                    <p>
+                        As an aside, leveraged ETFs do the same every day: they get their leverage
+                        through derivatives (contracts such as swaps, which aren't free) and reset it
+                        daily, so over longer periods their return can differ significantly from the
+                        multiple
+                        (<a href="https://www.finra.org/rules-guidance/notices/09-31"
+                            target="_blank">FINRA</a>). Leveraged DCA at a 67% purchasing
+                        LTV is not 3x SPY.
+                    </p>
+                </div>
+            </div>
 
+            <h3 class="section-title-center">Isn't This Insane?</h3>
+            <p id="why-margin">
+                Leverage amplifies every market move, up and down, and a loss takes a larger gain to undo.
+            </p>
+            <p id="ltv-drift">
+                The purchasing LTV is fixed; the portfolio's LTV isn't. A rise lowers it. A fall
+                raises it, and interest adds to the debt every month.
+            </p>
+            <p id="margin-call">
+                If debt gets too high relative to portfolio value, the
+                lender forces liquidation (margin call), which can leave the
+                investor with less than they initially deposited.
+                And when the account can't fund the next purchase, the broker skips it
+                (<a href="https://help.wealthsimple.com/hc/en-ca/articles/9544942923547-Set-up-a-recurring-investment"
+                    target="_blank">Wealthsimple</a>).
+                Leverage sounds (and is) risky.
+            </p>
 
-             <div class="box box--info" id="margin-maths">
+            <div class="box box--info" id="margin-maths">
                 <h3 class="section-title-left">Margin, Leverage, and LTV</h3>
                 <div class="info-box-content">
                     <p>
@@ -315,56 +348,10 @@ const CopywritingHelpers = {
                 </div>
             </div>
 
-            <h3 class="section-title-center">Isn't This Insane?</h3>
-            <p id="why-margin">
-                Leverage amplifies every market move, up and down.
-                Broad markets usually go up, and their <strong>returns could potentially exceed
-                the cost of borrowing.</strong>
-            </p>
-            <p>
-                If debt gets too high relative to portfolio value, the 
-                lender forces liquidation (margin call), often leaving the
-                 investor with less than they initially deposited.
-                  Leverage sounds (and is) dangerous which is why most investors are taught to avoid it.
-            </p>
-
-            <div class="box box--info" id="leverage-per-purchase">
-                <h3 class="section-title-left">For the Nerds: Why I Define Constant Leverage From the Buying Side</h3>
-                <div class="info-box-content">
-                    <p>
-                        <strong>Holding constant leverage on the whole portfolio
-                         is momentum trading: Buy high, sell low.</strong> After a rise the
-                        portfolio's LTV falls, so holding it constant means borrowing to buy more at
-                        the higher price; after a fall it rises, so holding it means selling at the
-                        lower price.
-                    </p>
-                    <p>
-                        From a simulation perspective, this project is interested
-                        in realistic investor behaviour and outcomes. Constant LTV
-                        on the whole portfolio requires constant monitoring and rebalancing, and
-                        selling into every fall, which is not realistic for most investors. The
-                        simulator assumes that the investor sets a purchasing LTV and sticks to it,
-                        allowing the portfolio's LTV to fluctuate with the market.
-                    </p>
-                    <p>
-                        As an aside, leveraged ETFs do the same every day: they get their leverage
-                        through derivatives (contracts such as swaps, which aren't free) and reset it
-                        daily, so over longer periods their return can differ significantly from the
-                        multiple
-                        (<a href="https://www.finra.org/rules-guidance/notices/09-31"
-                            target="_blank">FINRA</a>). Leveraged DCA at a 67% purchasing
-                        LTV is not 3x SPY.
-                    </p>
-                </div>
-            </div>
-
             <h3 class="section-title-center">What the Simulator Calculates</h3>
             <p id="thesis">
-                On paper, leverage pays. Ayres and Nalebuff's
-                <a href="https://www.nber.org/papers/w14094" target="_blank">Lifecycle Investing</a>
-                argues that buying stock on margin early in life can reduce retirement risk.
-                Volatility works against it: a loss takes a larger gain to undo, and leverage
-                magnifies both.
+                On paper, leverage pays whenever the market's return beats the loan's rate.
+                The drag above works against it.
             </p>
             <p>
                 I'm interested in whether it pays in a setup an investor actually runs: one
@@ -375,15 +362,11 @@ const CopywritingHelpers = {
                 <strong>Given a margin account, monthly budget, and a time horizon, the question becomes: how do the odds of ruin and of beating DCA change as more of each purchase is borrowed?</strong>
             </p>
             <p>
-                Too low and there are low chances of excess returns. Too high and liquidation happens in the first major crash. The simulator runs thousands of randomized market scenarios across the full 0% to the max purchasing LTV to estimate outcome probabilities.
+                Too low and there are low chances of excess returns. Too high and liquidation happens in the first major crash. The simulator runs thousands of randomized market scenarios across the full spectrum, from 0% (plain DCA) to the max purchasing LTV, to estimate outcome probabilities.
             </p>
-            <p>
-                <strong>In general, over a long time horizon, more leverage means higher average returns.</strong> The calculator starts at the DCA base case (0% LTV) and automatically tests the leverage spectrum up to the max purchasing LTV in smooth, readable increments.
+            <p id="mean-vs-median">
+                <strong>More leverage raises the average outcome, not the typical one.</strong> Past a point, the drag lowers the median while a few lucky paths keep lifting the mean, so the results show both.
             </p>
-
-            </div>
-
-
         `;
     },  
     

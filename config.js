@@ -52,7 +52,7 @@ function getEffectiveBorrowingRate(primeRate = STANDARD_MODE_DEFAULTS.PRIME_RATE
     return primeRate + spreadRate;
 }
 
-// Aspirational Config struct fields (see documentation/DataFlow.md "Memory Layout").
+// Aspirational Config struct fields (see docs/DataFlow.md "Memory Layout").
 // Not yet wired to wasm; math.ts still uses a fixed Merton jump distribution and no GARCH/Heston.
 const GARCH_PARAMS_DEFAULTS = {
     OMEGA: 0.00001,   // long-run variance constant

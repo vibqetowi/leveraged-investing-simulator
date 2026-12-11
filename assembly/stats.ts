@@ -12,7 +12,7 @@ import {
 //         retainedPercentile, medianPercentile, highPercentile, histogramBins,
 //         securities[S*(M+1)], debt[S*(M+1)], liquidation[S*(M+1)]]
 // totalRealDeposits is computed by the JS orchestrator from its own deposits schedule
-// (see documentation/DataFlow.md "Schedule Optimization") rather than reconstructed here,
+// (see docs/DataFlow.md "Schedule Optimization") rather than reconstructed here,
 // since the nominal monthly deposit is no longer a single constant.
 // Output: [status, months, totalRealDeposits, survivalRate, median, p90,
 //          expected, survivorCount, marginCallCount,

@@ -6,6 +6,89 @@ to install, run, test and deploy is in the [README](../README.md); the
 architecture and module contracts are in
 [DataFlow.md](DataFlow.md).
 
+## Design docs lead the code
+
+`docs/DataFlow.md` and the page's copy (`index.html`,
+`scripts/copywritingHelper.js`) describe the simulator being aimed at, not
+the code as it is. A feature is written first, in a commit of its own,
+into DataFlow.md and the copy; the next commit makes the code true to
+them. So a gap between DataFlow.md and the code is not a defect for
+`/review`, and neither is rewritten to match the other until
+[architecture-review.md](architecture-review.md) settles the point or a
+plan commit closes it. This narrows CLAUDE.md TRUTH-1 and CRAFT-4 for
+design docs here. The operational docs (the README, this file,
+`build/README.md`) stay true to what the commands and files do.
+
+An aspiration in DataFlow.md or the copy has a commit in
+[docs/plan.md](plan.md) or a project in
+[docs/long_term_plan.md](long_term_plan.md); one with neither is cut.
+
+## Finance and modelling questions
+
+A question with a financially or statistically correct answer (which
+statistic to compare, how a margin call or a loan works, what a model
+computes) is the agent's to settle: it decides by what is correct, says
+why in plain words, and pre-ticks the row like a bug fix. A product
+choice (what the page offers, what is modelled) is the user's, asked with
+the finance needed to choose.
+
+## Copy
+
+The page's copy and the README's opening are in the user's voice, by
+`temp/brandbook.md`, sampled from `temp/associated-linkedin-posts.md`.
+Both stay untracked: this repo is public. A tracked file, an issue or a
+commit message cites a brandbook clause by its number (`§3.1.2`), never
+by its name or a paraphrase (brandbook §0.2). The design docs stay
+technical.
+
+- Before planning or writing copy, the agent reads the brandbook, the
+  posts and the user's latest edits (`git diff -- index.html
+  scripts/copywritingHelper.js`) in full. The plan holds each line before
+  and after, with brandbook §1.3.1 to §1.3.6, before the `/go` that
+  writes it. `/m1` (write) and `/m2` (audit) in `.claude/commands/`
+  enter the brandbook's copy modes; neither releases writes.
+- **The page is a product page about finance** (brandbook §5.3). The
+  reader has a brokerage app, knows an ETF and DCA, and has a
+  robo-advisor.
+- **The main copy carries the page.** A reader who opens no dropdown
+  follows every claim and can read the results; a dropdown only deepens
+  (the maths, a row's scope, the reasoning behind a design choice).
+- **The text before the calculator is MECE.** Each idea (the problem,
+  the mechanics, the risk, the open question, the outputs) is said once,
+  in the section that owns it; another section refers to it, never
+  restates it.
+- **The thesis:** the models and the research say leverage pays;
+  volatility drag works against it; the simulator asks whether it pays
+  in a setup an investor actually runs (one recurring investment, a
+  broker's margin calls, skipped buys). Excess returns are claimed only
+  "according to models".
+- **Brandbook §5.3.8:** the page shows the odds and the reader judges;
+  an opinion is said as "I" (§5.3.4).
+
+## Commits and messages
+
+Two agent sessions may work on different commits of the plan at once, so
+each commit's message is `temp/commit-message-<commit>.txt`, and its
+commit steps name its paths in `git add`, never `-A`. Two open commits
+that change one file land one after the other. `dev` keeps one commit per
+issue: a fixup or a mixed commit is rebased before the release pull
+request (the user runs it, CLAUDE.md CONSENT-7).
+
+## Never clean
+
+Besides `temp/` (CLAUDE.md CONSENT-9): `build/`, generated but committed
+on purpose ([build/README.md](../build/README.md)).
+
+## Read
+
+Besides CLAUDE.md TRUTH-3's table:
+
+| Read | When |
+| --- | --- |
+| [DataFlow.md](DataFlow.md) | Before changing `scripts/`, `assembly/` or `config.js` |
+| `temp/brandbook.md` | Before planning or writing copy (Copy, above) |
+| [build/README.md](../build/README.md) | Before changing `asconfig.json`, the `asbuild:*` scripts or what the worker loads |
+
 ## Checks
 
 What a round runs before it ends (CLAUDE.md PROCEDURE-4):
@@ -25,7 +108,8 @@ step for the user.
 
 ## Branches and releases
 
-The user's rule (2026-11-09):
+`main` stays a history of small, logical releases, even though this is a
+personal project.
 
 - **`dev` is where work lands, one commit per GitHub issue.** Each commit
   does what one issue asks, and its message ends with `Closes #<n>`. CI runs
@@ -55,7 +139,7 @@ flowchart LR
 
 1. Read [DataFlow.md](DataFlow.md) before
    changing `scripts/` or `assembly/`. It is the design aimed at, not a
-   description of the code (CLAUDE.md, Design docs are aspirational).
+   description of the code ([Design docs lead the code](#design-docs-lead-the-code)).
 2. A change to `assembly/`: rebuild with `npm run asbuild`, and commit the
    rebuilt `build/` files with the source. The tests and CI's test job
    load the committed files; only the Pages deploy rebuilds them.

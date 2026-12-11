@@ -5,7 +5,8 @@ section by section: what the doc says, what the code does, which is better,
 and what to do. Checked on 2026-11-09 against `dev` at `81ef2ff` plus the
 uncommitted commits E (bug fixes) and C1 (DataFlow.md's leveraged-DCA
 rewrite). Commit B of [docs/plan.md](plan.md). Until a point here is acted
-on, CLAUDE.md's "Design docs are aspirational" still holds for it.
+on, [DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)
+still holds for it.
 
 ## Bottom line
 

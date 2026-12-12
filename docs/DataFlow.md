@@ -218,18 +218,18 @@ percentiles plus the histogram bin count. These values are defined in `config.js
 copied into each strategy input by the calculator, and passed through the worker;
 stats.wasm does not define distribution policy.
 
-**Outcome Categories:** Defined from final real wealth. 💀 is final net worth (securities − debt) at or below zero, drawn in black. Ruin is final real wealth above zero and at or below total real deposits. A survivor is Profit when it ends above its own `dca_twin`, plain DCA on the same market path deflated the same way, else Sucker: beating DCA means ending richer than plain DCA would have in the same market, not above DCA's mean over other paths. The benchmark has no twin and can't beat itself: its survivors are Sucker. Counts must be mutually exclusive and sum to the scenario count. Survival is final real wealth greater than total real deposits. Equality is not survival. The output gives each histogram value its category, and the chart colours by it.
+**Outcome Categories:** Defined from final real wealth. 💀 is final net worth (securities − debt) at or below zero, drawn in black; the page's Outputs doesn't announce it, so it first appears in the results ([DEVELOPMENT.md, Copy](DEVELOPMENT.md#copy)). Ruin is final real wealth above zero and at or below total real deposits. A survivor is Profit when it ends above its own `dca_twin`, plain DCA on the same market path deflated the same way, else Sucker: beating DCA means ending richer than plain DCA would have in the same market, not above DCA's mean over other paths. The benchmark has no twin and can't beat itself: its survivors are Sucker. Counts must be mutually exclusive and sum to the scenario count. Survival is final real wealth greater than total real deposits. Equality is not survival. The output gives each histogram value its category, and the chart colours by it.
 
 ### simulationWorker.js
 
 **Responsibilities:**
 
-1. Load sim.wasm and pass the resolved providerId.
+1. Instantiate sim.wasm afresh for each request, answering its `seed` import with the request's seed, and pass the resolved providerId.
 2. Supply strategy configuration and schedules to sim.
 3. Run the complete simulation (all scenarios, all months).
 4. Receive the complete raw scenario tensor.
-5. Pass the tensor to stats.wasm.
-6. Return the stats result and strategy dimensions to the orchestrator.
+5. Pass the tensor to stats.wasm; for the benchmark, also its first `sharedScenarioCount` scenarios (the levels' paths), as a second stats result.
+6. Return the stats results and strategy dimensions to the orchestrator.
 
 Raw tensors remain inside the worker. The orchestrator never sees raw paths.
 
@@ -241,7 +241,9 @@ Raw tensors remain inside the worker. The orchestrator never sees raw paths.
 - Pre-compute deposit and LTV schedules (see Schedule Optimization).
 - Resolve the UI's (oscillator, tailModel) selection to a `providerId` via `PROVIDER_ID_MAP`.
 - Create strategy jobs (one per strategy).
-- Spawn workers with the resolved providerId, schedules, and config.
+- Draw one seed per Calculate and give it to every job.
+- Spawn workers with the resolved providerId, schedules, seed, and config.
+- Give every strategy result plain DCA's survival and ruin on the levels' paths (the benchmark's shared stats).
 - Handle worker completion, errors, and timeouts.
 - Collect stats results from all workers.
 - Return the collection of strategy results.

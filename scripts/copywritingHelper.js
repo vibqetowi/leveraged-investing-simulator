@@ -207,7 +207,7 @@ const CopywritingHelpers = {
                 </div>
             </div>
 
-            <h3 class="section-title-center">Investing 101: Dollar Cost Averaging</h3>
+            <h3 class="section-title-center">Dollar Cost Averaging, Now With Extra Danger</h3>
             <p>
                 <strong>Dollar Cost Averaging (DCA)</strong> involves investing a fixed
                 amount at regular intervals into a security, most commonly a broad market index
@@ -218,20 +218,14 @@ const CopywritingHelpers = {
                 DCA is relatively straightforward and safe, and app-based
                 investing automations and ETFs have made it trivial: a few taps, once,
                 and it runs for decades.
-            </p>
-
-            <h3 class="section-title-center">Leveraged DCA</h3>
-            <p id="investor-behaviour">
+            </p>  
+                <p>
                 Leveraged DCA keeps the same automation and changes one number: the recurring
                 investment is set higher than the amount deposited each month, in a
                 <strong>margin account</strong>, which lends against the securities it holds:
                 borrowing to invest, or leverage.
             </p>
-            <p>
-                On paper, that makes leveraged DCA a candidate for the perfect strategy:
-                according to models, it beats DCA.
-            </p>
-
+  
             <h3 class="section-title-center">Isn't This Insane?</h3>
             <div id="when-it-pays">
                 <p>Well.... kinda? </p>
@@ -242,11 +236,7 @@ const CopywritingHelpers = {
                 </ul>
             </div>
             <p id="drag">
-                In the US, both have held for nearly a century: from 1928 to 2025 the
-                S&amp;P 500 compounded at about 10% a year, against about 6.6% for Baa
-                corporate bonds, what lower-investment-grade companies paid to borrow
-                (<a href="https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histretSP.html"
-                    target="_blank">Damodaran</a>). While they do, each borrowed dollar
+                In the US, both have held for nearly a century. While they do, each borrowed dollar
                 earns more than it costs on average, so according to models, the more of
                 each purchase is borrowed, the higher the expected return.
             </p>
@@ -256,9 +246,9 @@ const CopywritingHelpers = {
                 repay its loan.
             </p>
             <p>
-                So between too little borrowed and too much, there is theoretically a
+                So, there is theoretically a
                 level that maximises growth without flying too close to the sun. Testing
-                where it sits is why this simulator exists.
+                where it potentially sits is why this simulator exists.
             </p>
 
             <div class="box box--info" id="margin-maths">
@@ -335,7 +325,7 @@ const CopywritingHelpers = {
             </p>
 
             <div class="box box--info" id="leverage-per-purchase">
-                <h3 class="section-title-left">For the Nerds: Why I Define Constant Leverage From the Buying Side</h3>
+                <h3 class="section-title-left">Why I Define Constant Leverage From the Buying Side</h3>
                 <div class="info-box-content">
                     <p>
                         <strong>Holding constant leverage on the whole portfolio
@@ -429,6 +419,7 @@ const CopywritingHelpers = {
      */
     getSuccessCriteriaLabel(type) {
         const labels = {
+            // 💀 is used by the result card only: Outputs, before the calculator, doesn't announce it.
             skull: '💀',
             ruin: 'Ruin',
             sucker: 'Sucker',
@@ -442,6 +433,7 @@ const CopywritingHelpers = {
      */
     getOutcomeDescription(type) {
         const descriptions = {
+            // The result card's only: Outputs, before the calculator, doesn't announce 💀.
             skull: 'Ended with net worth (securities − debt) at or below zero: nothing left, or debt the securities can\'t repay.',
             ruin: 'Ended with real net worth above zero but at or below total real deposits (lost money in real terms).',
             sucker: 'Ended above total real deposits, but at or below plain DCA in the same simulated market.',
@@ -450,23 +442,31 @@ const CopywritingHelpers = {
         return descriptions[type] || '';
     },
 
-    /**
-     * Get success criteria thresholds text
-     */
-    getSuccessCriteriaThreshold(type) {
-        const thresholds = {
-            ruin: '≤ 2%',
-            sucker: 'Lower is Better',
-            profit: '≥ 20% Spread*'
-        };
-        return thresholds[type] || '';
-    },
 
     /**
      * Get success criteria note
      */
     getSuccessCriteriaNoteText() {
         return '*Spread = Profit % minus Sucker %. A 51/49 split is a coin flip; a 60/40 split is a strategy.';
+    },
+
+    /**
+     * A level's share beside plain DCA's on the same paths, both in %: "plain DCA 5.0% · +2.0 points".
+     * The difference of two shares is in percentage points, never percent, and carries no verdict.
+     */
+    getPlainDcaComparison(levelPercent, plainDcaPercent) {
+        const level = Number(numberOr(levelPercent).toFixed(1));
+        const plain = Number(numberOr(plainDcaPercent).toFixed(1));
+        const points = Number((level - plain).toFixed(1));
+        const sign = points > 0 ? '+' : (points < 0 ? '−' : '');
+        return `plain DCA ${plain.toFixed(1)}% · ${sign}${Math.abs(points).toFixed(1)} points`;
+    },
+
+    /**
+     * Plain DCA's own Ruin share and survival rate, both in %, for the 0% summary.
+     */
+    getPlainDcaSummary(ruinPercent, survivalRate) {
+        return `Plain DCA: ${numberOr(ruinPercent).toFixed(1)}% Ruin, ${numberOr(survivalRate).toFixed(1)}% survival.`;
     },
 
     /**

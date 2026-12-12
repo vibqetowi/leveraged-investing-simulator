@@ -37,8 +37,14 @@ describe('CopywritingHelpers', () => {
         }
     });
 
+    // 💀 first appears in the results: Outputs has no line for it.
+    it('leaves 💀 out of Outputs', () => {
+        expect(document.getElementById('outcome-label-skull')).toBeNull();
+        expect(document.getElementById('outcome-definitions').children).toHaveLength(3);
+    });
+
     // Outputs and the result cards share one definition per outcome (getOutcomeDescription).
-    it.each(['skull', 'ruin', 'sucker', 'profit'])('fills Outputs\' %s definition from the outcome helpers', (type) => {
+    it.each(['ruin', 'sucker', 'profit'])('fills Outputs\' %s definition from the outcome helpers', (type) => {
         expect(document.getElementById(`outcome-label-${type}`).textContent)
             .toBe(`${window.CopywritingHelpers.getSuccessCriteriaLabel(type)}:`);
         expect(document.getElementById(`outcome-${type}`).textContent)
@@ -77,6 +83,18 @@ describe('CopywritingHelpers', () => {
         [0, '0.0% / 1x leverage']
     ])('labels a %s% purchasing LTV with its leverage 1 / (1 − LTV)', (ltvPercent, label) => {
         expect(window.CopywritingHelpers.getPurchasingLtvLabel(ltvPercent)).toBe(label);
+    });
+
+    // A difference of two shares, in percentage points, each share rounded to 0.1 first.
+    it.each([
+        [7, 5, '5.0%', '+2.0 points'],
+        [3.04, 5, '5.0%', '−2.0 points'],
+        [4.96, 5.04, '5.0%', '0.0 points'],
+        [12.34, 0, '0.0%', '+12.3 points']
+    ])('shows a %s% share beside plain DCA\'s %s%', (level, plain, plainText, pointsText) => {
+        const comparison = window.CopywritingHelpers.getPlainDcaComparison(level, plain);
+        expect(comparison).toContain(plainText);
+        expect(comparison.endsWith(pointsText)).toBe(true);
     });
 
     it('puts the median, deposits and the leverage impact into the strategy narrative', () => {
@@ -193,6 +211,65 @@ describe('CopywritingHelpers', () => {
         // The impact line compares medians (75,000 vs DCA's 50,000), not DCA's mean (60,000).
         expect(dynamicSummary.innerHTML).toContain('+$25,000');
         expect(dynamicSummary.innerHTML).toContain('median of $50,000');
+    });
+
+    it('shows plain DCA\'s ruin and survival on the shared paths at 0% and beside each level', async () => {
+        const { window: appWindow, document: appDocument } = await loadApp();
+        // The benchmark's own 20,000 scenarios survive 93%; on the levels' 10,000 paths, 94%.
+        const plainDca = { survivalRate: 94, ruinPercent: 6, scenarios: 10000 };
+        const benchmark = {
+            targetLTV: 0,
+            finalWealthArray: [1, 2],
+            finalWealthCategories: ['ruin', 'sucker'],
+            medianWealth: 50000,
+            survivalRate: 93,
+            totalDeposits: 190000,
+            trinaryStats: { ruinPercent: 7, suckerPercent: 93, profitPercent: 0 },
+            meanSecuritiesPath: [0, 1],
+            meanDebtPath: [0, 0],
+            months: 1,
+            plainDca
+        };
+        const strategy = {
+            targetLTV: 0.2,
+            finalWealthArray: [2, 4],
+            finalWealthCategories: ['ruin', 'profit'],
+            medianWealth: 75000,
+            survivalRate: 91,
+            totalDeposits: 190000,
+            trinaryStats: { ruinPercent: 9, suckerPercent: 20, profitPercent: 71 },
+            meanSecuritiesPath: [0, 2],
+            meanDebtPath: [0, 1],
+            months: 1,
+            plainDca
+        };
+
+        appWindow.displayResults({
+            benchmark,
+            plainDca,
+            strategies: [benchmark, strategy],
+            loanDetails: { initialEquity: 10000, monthlyBudget: 500, inflationRate: 0.035, years: 1, months: 1 }
+        });
+
+        // At 0% the level is plain DCA: its figures are the shared paths', not its own 20,000's.
+        const summary = appDocument.getElementById('dynamicSummary');
+        expect(summary.querySelector('.plain-dca-summary').textContent).toContain('6.0%');
+        expect(summary.querySelector('.plain-dca-summary').textContent).toContain('94.0%');
+        expect(appDocument.getElementById('survivalRate').textContent).toBe('94');
+        expect(appDocument.getElementById('dcaSurvivalComparison').hidden).toBe(true);
+
+        const slider = appDocument.getElementById('strategySlider');
+        slider.value = '1';
+        slider.dispatchEvent(new appWindow.Event('input', { bubbles: true }));
+
+        // At 20%: Ruin 9.0% beside plain DCA's 6.0%, +3.0 points; survival 91% beside 94%.
+        const comparison = summary.querySelector('.outcome-card-ruin .outcome-comparison').textContent;
+        expect(comparison).toContain('6.0%');
+        expect(comparison).toContain('+3.0 points');
+        expect(summary.querySelectorAll('.outcome-comparison')).toHaveLength(1);
+        expect(appDocument.getElementById('survivalRate').textContent).toBe('91');
+        expect(appDocument.getElementById('dcaSurvivalComparison').hidden).toBe(false);
+        expect(appDocument.getElementById('dcaSurvivalRate').textContent).toBe('94');
     });
 
     it('renders DCA without outcome overlays and colours leveraged outcomes by stats\' categories', async () => {

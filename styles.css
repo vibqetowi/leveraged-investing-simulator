@@ -307,6 +307,12 @@ body {
     color: #999;
 }
 
+/* A level's share beside plain DCA's: plain text, no verdict colour. */
+.outcome-comparison {
+    font-size: 0.8rem;
+    color: var(--md-text-muted);
+}
+
 .result-divider {
     margin: 20px 0;
     border: none;

@@ -373,9 +373,16 @@ function updateSummary(strategyIndex, isPartial = false) {
     const medianRealWealth = strategy.medianWealth ?? 0;
     const survivalRate = strategy.survivalRate ?? 0;
 
+    // Plain DCA on the levels' paths (simulationOrchestrator.js plainDcaOnSharedPaths):
+    // every level's figures are shown beside these.
+    const plainDca = strategy.plainDca ?? simulationResults.plainDca;
+
     // Base Case (0% LTV) Summary: No self-comparison, omit 3-zone grid and criteria table
     if (isBaseCase) {
-        summaryBox.innerHTML = `<div class="box box--info" style="margin-bottom: 1rem;">
+        const plainDcaLine = plainDca
+            ? `<p class="plain-dca-summary">${CopywritingHelpers.getPlainDcaSummary(plainDca.ruinPercent, plainDca.survivalRate)}</p>`
+            : '';
+        summaryBox.innerHTML = `${plainDcaLine}<div class="box box--info" style="margin-bottom: 1rem;">
             <strong>${isPartial ? '⏳ Background Processing:' : 'Results Ready:'}</strong> ${isPartial ? CopywritingHelpers.getBaselineProgressMessage() : CopywritingHelpers.getResultsReadyMessage()}
            </div>`;
         if (criteriaBox) criteriaBox.innerHTML = '';
@@ -407,6 +414,7 @@ function updateSummary(strategyIndex, isPartial = false) {
         <div class="outcome-grid">
             <div class="outcome-card outcome-card-ruin">
                 <div class="outcome-percent outcome-percent-ruin">${trinaryStats.ruinPercent.toFixed(1)}%</div>
+                ${plainDca ? `<div class="outcome-comparison">${CopywritingHelpers.getPlainDcaComparison(trinaryStats.ruinPercent, plainDca.ruinPercent)}</div>` : ''}
                 <div class="outcome-label">${CopywritingHelpers.getSuccessCriteriaLabel('ruin')}</div>
                 <div class="outcome-description">${CopywritingHelpers.getOutcomeDescription('ruin')}</div>
             </div>
@@ -583,17 +591,26 @@ function updateSliderPills(activeIndex) {
     const survivalRateSpan = document.getElementById('survivalRate');
     const outperformanceRateSpan = document.getElementById('outperformanceRate');
     const dcaMeanComparison = document.getElementById('dcaMeanComparison');
-    
+    const dcaSurvivalComparison = document.getElementById('dcaSurvivalComparison');
+    const dcaSurvivalRateSpan = document.getElementById('dcaSurvivalRate');
+
     if (selectedLtvSpan && survivalRateSpan && outperformanceRateSpan) {
         selectedLtvSpan.textContent = (selectedStrategy.targetLTV * 100).toFixed(1) + "%";
-        
-        const survivalRate = selectedStrategy.survivalRate;
-        const outperformanceRate = selectedStrategy.trinaryStats?.profitPercent || 0;
+
+        const plainDca = selectedStrategy.plainDca ?? simulationResults.plainDca;
         const isBaseline = activeIndex === 0 || Number(selectedStrategy.targetLTV ?? 0) === 0;
-        
+        // At 0% the level is plain DCA: its survival is plain DCA's on the levels' paths,
+        // the one number every other level is shown beside.
+        const survivalRate = isBaseline && plainDca ? plainDca.survivalRate : selectedStrategy.survivalRate;
+        const outperformanceRate = selectedStrategy.trinaryStats?.profitPercent || 0;
+
         survivalRateSpan.textContent = Math.round(survivalRate);
         outperformanceRateSpan.textContent = Math.round(outperformanceRate);
         dcaMeanComparison.hidden = isBaseline;
+        if (dcaSurvivalComparison && dcaSurvivalRateSpan) {
+            dcaSurvivalComparison.hidden = isBaseline || !plainDca;
+            dcaSurvivalRateSpan.textContent = plainDca ? Math.round(plainDca.survivalRate) : '--';
+        }
     }
 }
 
@@ -659,8 +676,9 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     Object.entries(copy).forEach(([id, text]) => setText(id, text));
 
-    // Outputs defines each outcome with the same words as the result cards.
-    ['skull', 'ruin', 'sucker', 'profit'].forEach((type) => {
+    // Outputs defines each outcome with the same words as the result cards. 💀 isn't
+    // announced there: it first appears in the results (docs/DEVELOPMENT.md, Copy).
+    ['ruin', 'sucker', 'profit'].forEach((type) => {
         setText(`outcome-label-${type}`, `${CopywritingHelpers.getSuccessCriteriaLabel(type)}:`);
         setText(`outcome-${type}`, CopywritingHelpers.getOutcomeDescription(type));
     });

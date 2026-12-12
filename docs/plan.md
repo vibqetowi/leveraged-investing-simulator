@@ -5,18 +5,20 @@ page's promise.** The page asks one question: given a margin account, a
 monthly budget and a horizon, how do the odds of ruin and of beating DCA
 change as more of each purchase is borrowed (`index.html:61-65`)? C2
 (#9) made the engine run that strategy; P (#10) measures "beating DCA"
-on the same market path; L (#11) makes the copy pass its read-through
-and promises what K, R and M deliver. The critical path is
-**R → K → M → J → release**; D, H and I come after. The project tests
+on the same market path; L (#11) made the copy pass its read-through
+and promise what K, R and M deliver; R (#14) shows plain DCA beside
+each level. The critical path is **V → K → M → H → J → release**; D
+and I come after. The page compares each level with plain DCA and
+judges none (Rule 2, [DEVELOPMENT.md](DEVELOPMENT.md#what-the-project-is-for)). The project tests
 one hypothesis
 ([DEVELOPMENT.md, What the project is for](DEVELOPMENT.md#what-the-project-is-for));
 the docs and copy lead the code
 ([DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)).
 
-State, checked 2026-12-11: `dev` at `33f193e` (P, #10), level with
-`origin/dev`; L is written and uncommitted. On `dev` and waiting for the
+State, checked 2026-12-11: `dev` at `6c4a2d1` (L, #11), level with
+`origin/dev`; R is written and uncommitted. On `dev` and waiting for the
 release: #4, #6, #7, #5 (five commits, `748ec7e` to `2a03138`), #8
-(`a04566a`), #9 (`313516a`), #10 (`33f193e`). Issues: L #11, J #13,
+(`a04566a`), #9 (`313516a`), #10 (`33f193e`), #11 (`6c4a2d1`). Issues: J #13,
 R #14, D #12; K and M have none yet. Each commit's message ends with
 `Closes #<n>`. The session "Base survival rate 94T%" in this folder
 investigates the market model and writes only
@@ -24,54 +26,62 @@ investigates the market model and writes only
 
 ## Commits
 
-- **L. The copy passes its read-through, and claims only what the
-  simulator keeps** (L.1 to L.14), #11: landed, uncommitted. Message:
-  `temp/commit-message-L.txt`. J.3's copy left out (J is on hold).
 - **R. Each level's ruin and survival beside plain DCA's** (R.1 to
-  R.4), #14: next, waiting for `/go R`. L wrote its copy and DataFlow.md.
-- **K. The 💀 outcome in the results** (K.1 to K.3): after R, before the
-  release. L wrote its copy and DataFlow.md.
+  R.4), #14: landed, uncommitted. Message: `temp/commit-message-R.txt`.
+- **V. No verdict or success-criteria code** (V.1 to V.6): next, after
+  R is committed; signed off, waiting for `/go V`. Lands before K,
+  which would otherwise extend `generateVerdict`.
+- **K. The 💀 outcome in the results** (K.1, K.2): after V; K.4 (the
+  surprise) answered and done in R. L wrote its copy and
+  DataFlow.md. Needs your `npm run asbuild` after the round (K.1
+  changes `assembly/stats.ts`).
 - **M. No new borrowing below a minimum equity** (M.1 to M.3): after K,
   before the release (your instruction). M.1 writes its copy and
   DataFlow.md, M.2 and M.3 the code.
+- **H. Merton inputs reach the engine** (H.1 to H.5): after M, before J
+  (your answer J4-A: J's defaults are Merton inputs).
 - **J. The market model's defaults and the jump overlay** (J.1 to
-  J.3), #13: on hold, waiting for your choice of defaults (below).
-  Every number on the page moves with it.
+  J.4), #13: after H; signed off (J4-A, Wu's fitted jumps). J.3's
+  wording for your sign-off comes first. Every number on the page
+  moves with it.
 - **Release `v0.4.0`**: squash #5's parts, pull request `dev` into `main`,
   merge, tag (Your steps).
 - **D. Discretionary reserve** (D.1 to D.4), #12: signed off; after the
   release. L.4 took its promise off the page; D puts it back.
-- **H. Merton inputs reach the engine** (H.1 to H.5): after the release.
 - **I. DataFlow.md follows the review** (I.1, I.2): after the release.
 
 ## Awaiting sign-off
 
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
-| J defaults | Which growth and volatility the Standard mode uses, and what the copy says they are. | [ ] | The cited study (Hanson & Westman 2002, `index.html:492`) holds neither 12.64%/13.75% nor a "jumps ignored" fit: it fits S&P 500 price-index daily log returns, 1992–2001, dividends excluded, and its whole-process moments annualise to a 10.1% log drift and 15.8% volatility, jumps included (the other session read `temp/hanson-westman-2002.pdf`; its report, section 0). Its jumps are about 55 small ±3% moves a year, not a 15–30% crash every 8 years. The pair more likely comes from Liuren Wu, "Jumps and Dynamic Asset Allocation", Rev. Quant. Finance & Accounting 20 (2003) 207–243, Table 2, as the fit with jumps ignored (search results only; the other session is getting the PDF). If confirmed, 12.64/13.75 is a no-jump fit, the double count stands, and `:492` cites the wrong paper. J's options then: keep the pair and compensate both moments (J1), or use Wu's jump-diffusion panel for GBM and Merton together. **Q** (the other session asks you once the table is read): which. | |
 
 ## Your steps
 
 ### Now
 
-- Check the three sources L added before you commit it: SPIVA U.S.
-  Year-End 2025 says most active large-cap funds trailed the S&P 500
-  over 15 years (about 90%, by secondary summaries; I couldn't open the
-  report itself); Damodaran's `histretSP` gives 1928–2025 compounded
-  returns of 10.02% for the S&P 500 and 6.63% for Baa bonds (search
-  results quoting the spreadsheet); Cont (2001), Quantitative Finance
-  1(2):223–236, names volatility clustering. Open the three links in
-  `index.html` and `scripts/copywritingHelper.js` and say if a figure
-  differs.
-- Commit L and push. CI runs `npm test` on the push; report a failed job.
+- `index.html` and `scripts/copywritingHelper.js` hold your own
+  uncommitted copy edits beside R's (the SPIVA and Damodaran sources
+  cut, the DCA heading renamed, the "Leveraged DCA" heading and the
+  "candidate for the perfect strategy" lines removed). R's commit adds
+  both files whole, so commit only once those edits are final, or say
+  so and they wait. Your "surprise" note is replaced by K.4's answer
+  (K4-A, done in R): Outputs no longer announces 💀, and the label and
+  definition are back, for K's card only.
+- Commit R and push. CI runs `npm test` on the push; report a failed
+  job (R's tests are unrun until then).
 
 ```powershell
-git -C "$HOME/Dev/Other/leveraged-investing-simulator" add docs/DataFlow.md docs/long_term_plan.md docs/plan.md index.html scripts/calculatorHandler.js scripts/copywritingHelper.js tests/unit/copywritingHelpers.test.js
-git -C "$HOME/Dev/Other/leveraged-investing-simulator" commit -F "$HOME/Dev/Other/leveraged-investing-simulator/temp/commit-message-L.txt"
+git -C "$HOME/Dev/Other/leveraged-investing-simulator" add docs/DataFlow.md docs/DEVELOPMENT.md docs/gap-audit.md docs/long_term_plan.md docs/plan.md index.html styles.css scripts/calculatorHandler.js scripts/copywritingHelper.js scripts/simulationOrchestrator.js scripts/simulationWorker.js tests/integration/orchestrator-worker-wasm.test.js tests/unit/copywritingHelpers.test.js
+git -C "$HOME/Dev/Other/leveraged-investing-simulator" commit -F "$HOME/Dev/Other/leveraged-investing-simulator/temp/commit-message-R.txt"
 git -C "$HOME/Dev/Other/leveraged-investing-simulator" push
 ```
 
-### Release `v0.4.0`, after R, K, M and J
+### After commit K
+
+- Run `npm run asbuild` (K.1 changes `assembly/stats.ts`; the tests load
+  the committed `build/`), then commit the rebuilt `build/` with K.
+
+### Release `v0.4.0`, after R, V, K, M, H and J
 
 - Squash #5's parts 2 to 5 into part 1, so `dev` keeps one commit per
   issue. I write the rebase when you get there.
@@ -86,81 +96,61 @@ git -C "$HOME/Dev/Other/leveraged-investing-simulator" push
 | R | Plain DCA's ruin and survival, on the same paths as every level, beside each level's; no verdict. | [x] | Your instruction. Same paths: a finance correction (R in full). | |
 | K | 💀: final net worth (securities − debt) at or below zero, a fourth outcome, drawn in black; Ruin keeps the rest of "at or below real deposits". | [x] | Your answer, through the other session: "end because debt collectors duh just yknow dont buy if youre negativem or at a level where a broker would never take you seriously". Four exclusive outcomes, so Ruin becomes "above zero and at or below deposits"; survival doesn't change. | |
 | M | No new borrowing, the initial loan included, while nominal net worth is below x; below x the deposit repays debt and buys only with cash; no forced sale for being below x. x = $5,000 nominal, the Standard mode's default, editable in both modes. | [x] | Your instruction and answers, through the other session: "some brokers dont even let you open margin without at least x in liquid assets … such that you dont get margin again until back at x so then youd be in plain sdca if you paid back until you hit x again"; "in standard mode 5k default but opejn input alweays"; "5k nom … completely arbitrary, write as mich ins the tooltip". No regulator sets it for Canada (CIRO's margin rates are percentages; the other session's search, unverified); Questrade asks $1,000 to open margin (secondary sources). | |
-| Scope | The release holds C2, P, L, R, K, M and J; D, H and I come after it. | [x] | Your answers for D and M. H: its inputs carry `is-hidden` (`index.html:181-201`) and nothing in `scripts/` removes it. | |
+| Scope | The release holds C2, P, L, R, V, K, M, H and J; D and I come after it. | [x] | Your answers for D, M, V and J.4 (J4-A needs H's Merton inputs). | |
+| V | No success criteria, verdict or "safe" target left in the code: the page compares each level with plain DCA and judges none. | [x] | Your instruction: "remove any sort of success criteria code remnants, we're not making value judgement (get sued), we're comparing against base". V in full lists every remnant. | |
+| J.4 | Wu's fitted jumps as the Standard mode's Merton defaults (J4-A): λ 0.2029, μ −0.0560, σ 0.0886. | [x] | Your answer. H moves before J. | |
+| K.4 | 💀 is an easter egg: its card appears only when the level has 💀 outcomes, and Outputs (before the calculator) doesn't list it. | [x] | Your answer: "the 4th square only appears if you actually have death outcomes as an easter egg". Replaces your "surprise" note in `copywritingHelper.js`. The outcome colours stay green, orange, red (your answer on V). | |
+| J.1 | The growth and volatility inputs are the whole model's: with jumps on, the diffusion's drift and variance are reduced by the jumps' own. | [x] | Bug fix: the defaults are Wu's whole-model figures and the engine adds jumps on top uncompensated, counting crash risk twice (J in full). Wu's own eq. (1) compensates the drift this way. | |
 | D.1 | The reserve input, % of the monthly budget, default 0%. | [x] | Your instruction. | |
 | D.2 | The reserve is paid in at the margin call only, before anything is sold. | [x] | Your answer. | |
 | D.3 | The reserve repays debt; unused, it isn't carried over. | [x] | Your answer. | |
 | H.1 | Merton's jump intensity, mean and volatility reach the engine as config values. | [x] | Bug fix ([review](architecture-review.md), finding 5). | |
 | H.2 | The engine draws jumps as Merton's model defines them. | [x] | The correct model (DEVELOPMENT.md, Finance and modelling questions). | |
 | H.3 | Tests for H, and the page's jump copy. | [x] | Follows from H.1 and H.2. | |
-| H.4 | Merton's default mean jump: `JUMP_MU` −0.258, not −0.225. | [x] | Bug fix, H in full. May change with J's defaults. | |
+| H.4 | Merton's default mean jump: `JUMP_MU` −0.258, not −0.225. | [x] | Superseded by J4-A: J.2 sets Wu's μ −0.0560 (and λ, σ). H.4 is not done. | |
 | H.5 | Custom mode shows each model's inputs only when that model is selected. | [x] | Your comment on the review's finding 5. | |
 | I.1 | `docs/DataFlow.md` follows the review's verdicts where the code is better. | [x] | Follows from DEVELOPMENT.md, Design docs lead the code. | |
 | I.2 | DataFlow.md marks each section Implemented, Planned (commit) or Long-term; the other oscillators and the stochastic prime are parked as one long-term project; the deposit-model part of the function names is cut. | [x] | Your answer: "other oscillators are parked". | |
 
 ## The items in full
 
-### L. The copy passes its read-through (L.1 to L.14), landed, uncommitted
-
-What changed from the text signed off with the `/go` (each a deviation
-from the previous plan, with its reason):
-
-- **L.2, L.7, L.9 sources**, written this round:
-  - L.2 (`index.html`, GBM): the old line said GBM's flaw is that each
-    month's return is independent of the last, "obviously completely
-    false". Returns are close to uncorrelated month to month; what
-    persists is the size of the swings (Cont 2001, the stylized facts).
-    Now: "Its weakness here: every month's swing is drawn from the same
-    volatility, independently of the last. In real markets a month's
-    return says little about the next one's, but the size of the swings
-    persists: large moves follow large moves, so calm and stormy periods
-    alternate (volatility clustering; Cont, 2001). Falls that bunch
-    together are what drive repeated margin calls, and GBM spreads them
-    out."
-  - L.7: "…equally valid, though most actively managed U.S. large-cap
-    funds trailed the S&P 500 over the 15 years to 2025 (SPIVA) and some
-    products can be expected to lose money." Scoped to what SPIVA
-    measures.
-  - L.9: "In the US, both have held for nearly a century: from 1928 to
-    2025 the S&P 500 compounded at about 10% a year, against about 6.6%
-    for Baa corporate bonds, what lower-investment-grade companies paid
-    to borrow (Damodaran)." A margin loan costs more than a Baa company
-    pays; the line claims only what the data shows.
-- **L.11, Ruin's definition**: the planned card text ended "Shown beside
-  plain DCA's ruin, with the difference in percentage points". The cards
-  show the description, and until R they don't show plain DCA's ruin, so
-  that sentence moved to Outputs' category intro, said once.
-- **L.14, 💀** (your answer, above): Outputs lists four exclusive
-  categories, 💀 first; `getOutcomeDescription('skull')` and the label
-  💀. The cards and histogram get it in K. Ruin's description is now
-  "above zero but at or below total real deposits".
-- **J.3 left out**: `index.html:253`, `:261`, `:402`, `:443`, `:444` and
-  `:492` (but L.1's cut) are unchanged, because J's premise is open.
-
-Files: `index.html`, `scripts/copywritingHelper.js`,
-`scripts/calculatorHandler.js` (fills Outputs' four definitions from the
-helpers), `tests/unit/copywritingHelpers.test.js` (each definition is
-filled), `docs/DataFlow.md` (one seed per Calculate; 💀; plain DCA's
-figures beside each level's), `docs/long_term_plan.md` (L.5.2).
-
-Read-through of the text before the calculator, as a visitor who opens
-no dropdown reads it: Order, Category, Transitions, Referents, Terms,
-Claims (each sourced or qualified), Once: pass. Outputs now promises
-what R (same paths, plain DCA beside) and K (💀) deliver; both are
-planned before the release.
-
-### R. Each level's ruin and survival beside plain DCA's (R.1 to R.4)
+### R. Each level's ruin and survival beside plain DCA's (R.1 to R.4), landed, uncommitted
 
 Your instruction: 7% ruin means little alone; if plain DCA ruins 5% of
 the time, the page says 7%, 2 points above plain DCA's 5%, and the reader
-judges. Today plain DCA's ruin and survival appear nowhere: at 0% the
-summary shows only "Results Ready" (`calculatorHandler.js:377-383`), and
-the cards show only the level's shares (`:407-423`).
+judges. Before R, plain DCA's ruin and survival appeared nowhere: at 0%
+the summary showed only "Results Ready", and the cards only the level's
+shares.
+
+**What landed, and where it differs from the items below** (each with
+its reason):
+
+- R.1: the worker also instantiates `sim.wasm` afresh for each request
+  (the compiled module is cached): Math.random seeds once per instance,
+  so a reused instance would ignore a second request's seed. A request
+  without a seed raises an error. `tests/helpers/simulationWorkerNode.js`
+  needed no change: it runs the real worker script.
+- R.2, how plain DCA's shared-path figures are computed: the benchmark
+  worker runs stats a second time on its first `simulationCount`
+  scenarios (`sharedScenarioCount`), a prefix of each state's block. No
+  extra simulation and no `assembly/` change, so no rebuild.
+  `aggregated.plainDca` (survival, Ruin %, scenario count) goes on every
+  strategy.
+- R.2, the card: the Ruin percent, then the line "plain DCA 5.0% · +2.0
+  points" (`.outcome-comparison`, muted text, in `styles.css`), from
+  `getPlainDcaComparison`. Each share is rounded to 0.1 before the
+  difference, so the three numbers on the card agree.
+- R.2, at 0%: the summary adds "Plain DCA: 6.0% Ruin, 94.0% survival."
+  (`getPlainDcaSummary`), and the slider's survival at 0% is the
+  shared-path figure, so 0% and every level's "plain DCA" show one
+  number. The 0% histogram still plots the benchmark's own 20,000.
+- R.2, the slider line: "… survival rate (plain DCA 94%) and …",
+  hidden at 0% (`index.html`, `#dcaSurvivalComparison`).
 
 Which plain-DCA number to compare with is a statistics question, so it's
-mine to settle (DEVELOPMENT.md, Finance and modelling questions). Each
-level runs on its own random paths today: every worker answers the
-WASM's `seed` import with `Math.random` (`scripts/simulationWorker.js:41`).
+mine to settle (DEVELOPMENT.md, Finance and modelling questions). Before
+R, each level ran on its own random paths: every worker answered the
+WASM's `seed` import with `Math.random`.
 
 **Verified this round** (`temp/as-math.ts`, AssemblyScript's
 `std/assembly/math.ts`, lines 391, 1418-1431): `Math.random` calls
@@ -198,9 +188,66 @@ against the 20,000-scenario benchmark, √(0.05·0.95/20,000 +
   workers with one seed give the same final wealth; at zero volatility
   and no jumps, every level's ruin equals plain DCA's);
   `tests/unit/` (the difference's text from hand-computed shares).
+  Written: the integration file has a same-seed run repeated and a new
+  seed differing (Merton on, 21 strategies), a 40-scenario benchmark
+  whose `plainDca` equals a 20-scenario benchmark's own figures, and
+  `plainDca` at zero volatility (100% survival, 0% Ruin, on every
+  strategy); `tests/unit/copywritingHelpers.test.js` has four
+  hand-computed differences and the card, slider and 0% summary
+  showing plain DCA's figures. Unrun: CI runs them on the push.
 - Docs: DataFlow.md, written in L.
 
-### K. The 💀 outcome in the results (K.1 to K.3)
+### V. No verdict or success-criteria code (V.1 to V.6)
+
+Your instruction (Signed off, V). What is left today, checked in the
+working tree on top of `6c4a2d1` with R's edits (line numbers shift
+when R lands):
+
+- `scripts/copywritingHelper.js:390-408` `generateVerdict`: a "verdict"
+  object (status, colour, icon, title, message, `spread` = Profit % −
+  Sucker %, `fixSuggestion`); only its title "Simulation results" is
+  rendered. `:410-415` `getSuccessCriteriaHeaders` ("Target Goal",
+  "Status") and `:444-449` `getSuccessCriteriaNoteText` ("A 51/49 split
+  is a coin flip; a 60/40 split is a strategy"): called nowhere.
+  `:417-428` `getSuccessCriteriaLabel`: the outcome names, under a
+  success-criteria name. (`getSuccessCriteriaThreshold`, "≤ 2%",
+  "≥ 20% Spread", is already gone in the working tree.)
+- `scripts/calculatorHandler.js:326-356` `findTargetStrategyIndex`:
+  picks the "safe" level for a survival target; called nowhere.
+  `:395`, `:407-411`: the verdict box ("Traffic Light").
+  `:372`, `:388`: the `#strategyCriteria` box, always empty.
+- `index.html:309`: `#strategyCriteria`.
+- `styles.css:226-235` `.result-verdict`; `:252-259` `.result-criteria`,
+  `.result-fixes`, `.result-sucker`, `.result-profit`, `.result-status*`;
+  `:322-342` `.result-criteria` and `.result-fixes`: no markup uses
+  them but the verdict box.
+- `tests/unit/copywritingHelpers.test.js:53-63` (the verdict's two
+  tests), `:192-195` (asserts `#strategyCriteria` stays empty).
+
+What stays: the Ruin, Sucker and Profit categories and their
+definitions (your copy; each is a fact about the scenario against
+deposits and plain DCA), and the median-wealth line against plain DCA.
+
+- V.1 `scripts/copywritingHelper.js`: delete `generateVerdict`,
+  `getSuccessCriteriaHeaders`, `getSuccessCriteriaNoteText`; rename
+  `getSuccessCriteriaLabel` to `getOutcomeLabel`.
+- V.2 `scripts/calculatorHandler.js`: delete `findTargetStrategyIndex`,
+  the verdict box and its `generateVerdict` call, and the
+  `#strategyCriteria` lines; call `getOutcomeLabel`.
+- V.3 `index.html`: delete `#strategyCriteria`.
+- V.4 `styles.css`: delete the rules listed above.
+- V.5 `tests/unit/copywritingHelpers.test.js`: delete the verdict tests
+  and the `#strategyCriteria` assertion; `getOutcomeLabel` in the
+  Outputs test; a test that the leveraged summary holds no
+  `.result-verdict`.
+- V.6 Docs: `docs/long_term_plan.md` project 2 drops what V deletes
+  (`findTargetStrategyIndex`, `#strategyCriteria`, the
+  `getSuccessCriteria*` helpers); `docs/architecture-review.md` and
+  DataFlow.md hold no verdict (checked).
+
+The outcome colours (green, orange, red) stay: your answer.
+
+### K. The 💀 outcome in the results (K.1, K.2, K.4)
 
 - K.1 `assembly/stats.ts`: a fourth category, final net worth ≤ 0, taken
   out of Ruin; counts still sum to the scenario count; the output carries
@@ -208,11 +255,24 @@ against the 20,000-scenario benchmark, √(0.05·0.95/20,000 +
   step). Tests: `tests/integration/orchestrator-worker-wasm.test.js`
   (a run with a forced wipe-out classifies 💀; at 0% LTV the share is 0).
 - K.2 `scripts/calculatorHandler.js`, `styles.css`: a 💀 card and a black
-  histogram trace, from `getSuccessCriteriaLabel('skull')` and
-  `getOutcomeDescription('skull')`. Tests:
-  `tests/unit/copywritingHelpers.test.js` (the card and the trace).
-- K.3 `scripts/copywritingHelper.js`: `generateVerdict` carries the 💀
-  share. Tests: the same file.
+  histogram trace, from `getOutcomeLabel('skull')` (V.1's name) and
+  `getOutcomeDescription('skull')`. The card renders only when the
+  level's 💀 share is above 0 (K.4); the grid then takes four columns,
+  three otherwise. Tests: `tests/unit/copywritingHelpers.test.js` (no
+  💀 card at a 0 share, one at a share above 0; the trace). Docs:
+  DataFlow.md's Outcome Categories says the card shows only then.
+  (K.3, the 💀 share in `generateVerdict`, is gone: V deletes it.)
+- K.4 💀 is a surprise (your answer: "i dont show skull itll jsut appear
+  after calculate this is deliberate bait and switch"): done in R, since
+  the note blocked R's commit. Outputs (`index.html`) dropped its 💀 line
+  and its category count ("one of four" became "mutually exclusive
+  categories"); the Outputs loop and its test cover Ruin, Sucker and
+  Profit, and a test checks Outputs has no 💀 line; the label and
+  definition are restored for K.2's card; the decision is in
+  DEVELOPMENT.md, Copy, and DataFlow.md's Outcome Categories. Left to
+  K.2: the card, shown only when the level has 💀 outcomes (your
+  answer, Signed off K.4, already in DEVELOPMENT.md), and the black
+  trace.
 
 ### M. No new borrowing below a minimum equity (M.1 to M.3)
 
@@ -239,23 +299,75 @@ dollars, not indexed. Today `recurringBuy` borrows at any net worth
   cash buys; at x: borrowing resumes; no sale); `tests/unit/` (default
   and validation).
 
-### J. The market model's defaults and the jump overlay (J.1 to J.3)
+### J. The market model's defaults and the jump overlay (J.1 to J.4)
 
-On hold. What holds today, at `33f193e`: the engine uses the growth and
+What holds today, at `6c4a2d1`: the engine uses the growth and
 volatility inputs as the GBM's own drift and volatility
 (`assembly/math.ts:38`) and applies the jump factor on top
 (`math.ts:44-49`). With the defaults 12.64% and 13.75% (`config.js:45-46`)
 the whole model's expected return is about 10.3% and its volatility
-about 16.6% (the other session's arithmetic, `temp/survival-rate-report.md`).
-The copy says 12.6% is a jump-free drift (`index.html:402`, `:443`) and
-also a no-jump fit (`:492`); the cited study supports neither (J
-defaults, above). Plain DCA's 94% survival comes from these numbers, not
-a bug.
+about 16.6%, annual, nominal (modelled: the other session's arithmetic,
+`temp/survival-rate-report.md`, section 2). Plain DCA's 94% survival
+comes from these numbers (a modelled figure, the page's own run).
 
-The fix stays the same whatever the defaults: the growth and volatility
-inputs are the whole model's, and with jumps on the diffusion's drift
-and variance are reduced by the jumps' own, so jumps change the paths'
-shape, not their mean or spread.
+**Where 12.64% and 13.75% come from, read 2026-12-11**
+(`temp/wu-2003.pdf`: Liuren Wu, "Jumps and Dynamic Asset Allocation",
+Fordham CRIF working paper 28, version of 2000-04-12, published in Rev.
+Quant. Finance & Accounting 20 (2003) 207–243;
+https://research.library.fordham.edu/crif_working_papers/28/):
+
+- Data: CRSP S&P 500 index, daily, 1962-07-03 to 1997-12-31, 8,938
+  observations (§I).
+- Model, eq. (1): dP/P = (μ − λg)dt + σdZ + (e^q − 1)dQ(λ), q ~
+  N(μq, σq²), g = E[e^q − 1]. "We adjust the diffusion drift by λg such
+  that the conditional drift of the asset price is kept at μ" (p. 7):
+  **μ is the whole process's expected return, jumps included.**
+- Table II, Panel A (daily, annualised, GMM matching the first five
+  moments): μ 0.1264, σ 0.1292, λ 0.2029, μq −0.0560, σq 0.0886.
+  Panel B (monthly): μ 0.1285, σ 0.1289, λ 0.4478, μq −0.0432, σq
+  0.0879.
+- §V.A, p. 35: "when the jump risk is ignored. The mean drift remains at
+  μ = 12.64%, but the volatility is adjusted to σ̂ = √(σ² + λ(μq² +
+  σq²)) = 13.75%." Checked: 0.1292² + 0.2029 × (0.0560² + 0.0886²) =
+  0.01669 + 0.00223 = 0.01892, √ = 13.76% (my arithmetic). The jumps
+  are 11.8% of the variance, as the paper says.
+
+So **12.64% and 13.75% are the whole model's mean and volatility**: a
+GBM matched to the same two moments as the jump-diffusion, crash risk
+inside both. Adding the page's crash overlay on top, uncompensated,
+counts crash risk twice, as the survival report found. `index.html:494`
+paraphrases Wu §V.A but cites Hanson & Westman (2002), which holds
+neither number (the survival report, section 0, read that PDF).
+`index.html:254`, `:262`, `:404`, `:445`, `:446` and `:494`'s last
+sentences say 12.6% is a jump-free drift that the jumps pull down to
+about 10%: by Wu's eq. (1), false. In Wu's fit the diffusion drift is
+μ − λg = 12.64% + 1.03% = 13.67%, and the total stays 12.64% (my
+arithmetic: g = e^(−0.056 + 0.0886²/2) − 1 = −5.07%).
+
+Breaks, not settled by the paper: Table IV's returns include
+distributions (dividends); Tables I and II don't say. Table I's
+annualised sample mean of daily returns is 12.64, the same digits as μ,
+and the table doesn't say whether it is of log or simple returns; if
+log, the arithmetic mean is about 1 point higher. The sample (1962–1997)
+is one 35-year window.
+
+**J.1 holds whatever J.4 picks:** the growth and volatility inputs are
+the whole model's; with jumps on, the diffusion's drift and variance are
+reduced by the jumps' own, so the jumps change the paths' shape, not
+their mean or spread. This is Wu's own construction.
+
+**Diagram J2, which jumps (J.4):**
+
+```mermaid
+flowchart LR
+    A["J4-A (recommended): Wu's fitted jumps<br/>λ 0.2029/yr (1.7%/month), log jump N(−5.6%, 8.86%)"] --> AX["diffusion 13.67% drift, 12.92% vol = Wu's own fit;<br/>one source for every default;<br/>needs H before the release"]
+    B["J4-B: the page's crash<br/>1/96 a month, uniform −15% to −30%"] --> BX["diffusion 15.45% drift, 10.19% vol;<br/>bigger, rarer crashes than any fit;<br/>H stays after the release"]
+```
+
+Both keep the whole model at 12.64% and 13.75% (J.1). In J4-A a jump
+two spreads below the mean is a 21% drop, three spreads 28% (my
+arithmetic); J4-B's crashes are always 15–30%. Diffusion figures above
+are my arithmetic, from J.1's formulas.
 
 **Diagram J1, how GBM and Merton combine:**
 
@@ -271,10 +383,17 @@ flowchart LR
   inputs. A volatility at or below the jumps' own raises an error that
   names it, shown on the page. Rebuild `build/` (your step). Tests:
   `tests/unit/assembly/math.test.js`.
-- J.2 `config.js`: the defaults, by your answer.
-- J.3 Copy: `index.html:253`, `:261`, `:402`, `:443`, `:444`, `:492`
-  say what the defaults are and where they come from; wording for your
-  sign-off. Docs: DataFlow.md's GBM and Merton sections.
+- J.2 `config.js`: growth 12.64 and volatility 13.75 stay (Wu, Table II
+  A and §V.A); the comments say "whole model, jumps included" and cite
+  Wu. With J4-A, `MERTON_PARAMS_DEFAULTS` become λ 0.2029, μ −0.0560,
+  σ 0.0886 (replacing H.4's −0.258).
+- J.3 Copy: `index.html:254`, `:262`, `:395`, `:404`, `:445`, `:446`,
+  `:494` (line numbers at `6c4a2d1`) say what the defaults are, cite Wu
+  instead of Hanson & Westman, and drop the "jump-free drift" claim;
+  wording for your sign-off before the `/go` that writes it. Docs:
+  DataFlow.md's GBM and Merton sections.
+- J.4 Your answer: J4-A, Wu's fitted jumps (J.2's Merton defaults). H
+  lands before J.
 
 ### D. Discretionary reserve (D.1 to D.4)
 

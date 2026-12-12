@@ -190,7 +190,7 @@ const CopywritingHelpers = {
                 <div class="info-box-content">
                     <ul class="compact-list">
                         <li><strong>Market Index DCA:</strong> Some Indices are better than others. For simplicity, I'm ignoring that.</li>
-                        <li><strong>Managed Portfolios:</strong> Anything where someone else makes the investment decisions: robo-advisors, mutual funds, private equity, private credit. The line is blurry: funds like XEQT, VBAL or CAGE rebalance by fixed rules, but can be sold anytime. I don't count them. No split here is clean.</li>
+                        <li><strong>Managed Portfolios:</strong> Anything where someone else makes the investment decisions: robo-advisors, mutual funds, private equity, private credit. The line is blurry: funds like XEQT, VBAL or CAGE rebalance by fixed rules, but can be sold anytime. I don't count them.</li>
                         <li><strong>Day Trading:</strong> Any active trading: options, bots, whatever.</li>
                         <li><strong>Wealth Management:</strong> Financial advisors, family offices generally don't promise excess returns after fees. Clients come for personalized solutions and benefits beyond returns.</li>
                     </ul>
@@ -205,10 +205,9 @@ const CopywritingHelpers = {
                 when prices are low, the same $20 buys more shares; when they're high, fewer.
             </p>
             <p>
-                DCA is relatively straightforward and safe.
-                This characterization is especially true with the recent rise of app-based
-                investing automations and ETFs. Setting it up is one recurring investment
-                in a brokerage app: an amount, a fund, a schedule.
+                DCA is relatively straightforward and safe, and app-based
+                investing automations and ETFs have made it trivial: a few taps, once,
+                and it runs for decades.
             </p>
 
             <h3 class="section-title-center">Problems with DCA and Potential Fixes</h3>
@@ -228,16 +227,14 @@ const CopywritingHelpers = {
             <p>
                 The fix for last decade risk is early exposure: getting money into the
                 market asap. The problem, of course, with what money?
-                In general, the years with the most time to compound are the years with the least to invest.
                 Borrowing to invest (leverage) is one answer.
             </p>
 
             <h3 class="section-title-center">One Fix: Leveraged DCA</h3>
             <p id="investor-behaviour">
                 Leveraged DCA keeps the same automation and changes one number: the recurring
-                investment is set higher than the budget, in a margin account.
-                <strong>A margin account allows borrowing against securities holdings</strong>,
-                so the broker lends whatever the deposit doesn't cover.
+                investment is set higher than the budget, in a <strong>margin account</strong>,
+                which lends against the securities it holds.
             </p>
             <p>An investor with a $1,000 monthly budget:</p>
             <ol class="compact-numbered">
@@ -246,11 +243,8 @@ const CopywritingHelpers = {
                 <li>sets a recurring investment of $2,000 a month into a broad market index fund.</li>
             </ol>
             <p>
-                Each month the deposit pays for half the purchase and the broker lends the other
-                half. The loan needs no cash up front: the fund units bought are the collateral for the loan
-                that bought them, up to the limit the broker sets for that fund. Half of every
-                purchase is borrowed: a <strong>purchasing LTV</strong> (loan-to-value) of 50%,
-                or 2x leverage: $2 of fund for every $1 of the investor's own.
+                The deposit pays for half of each purchase and the broker lends the other half:
+                a <strong>purchasing LTV</strong> (loan-to-value) of 50%, or 2x leverage.
             </p>
             <p>
                 Then the investor goes back to their life: no monitoring, no selling, no rebalancing.
@@ -267,12 +261,8 @@ const CopywritingHelpers = {
                         lower price.
                     </p>
                     <p>
-                        From a simulation perspective, this project is interested
-                        in realistic investor behaviour and outcomes. Constant LTV
-                        on the whole portfolio requires constant monitoring and rebalancing, and
-                        selling into every fall, which, in my opinion, few investors would keep up
-                        for 30 years. The simulator assumes that the investor sets a purchasing LTV
-                        and sticks to it.
+                        In my opinion, few investors would keep that up for 30 years, so the
+                        simulator holds the one number an investor sets once: the purchasing LTV.
                     </p>
                     <p>
                         As an aside, leveraged ETFs do the same every day: they get their leverage
@@ -286,22 +276,20 @@ const CopywritingHelpers = {
                 </div>
             </div>
 
-            <h3 class="section-title-center">Isn't This Insane?</h3>
-            <p id="why-margin">
-                Leverage amplifies every market move, up and down, and a loss takes a larger gain to undo.
-            </p>
-            <p id="ltv-drift">
-                The purchasing LTV is fixed; the portfolio's LTV isn't. A rise lowers it. A fall
-                raises it, and interest adds to the debt every month.
-            </p>
-            <p id="margin-call">
-                If debt gets too high relative to portfolio value, the
-                lender forces liquidation (margin call), which can leave the
-                investor with less than they initially deposited.
-                And when the account can't fund the next purchase, the broker skips it
+            <p id="how-it-breaks">
+                Leverage amplifies every market move, up and down. The purchasing LTV is fixed,
+                but the portfolio's LTV isn't: a fall shrinks the portfolio while the debt stays,
+                and interest adds to the debt every month. When it passes the broker's limit (the
+                margin-call LTV), the broker sells to cut the debt (a <strong>margin call</strong>),
+                after the fall, which can leave the investor with less than they deposited; until
+                the account can fund it again, the recurring investment is skipped
                 (<a href="https://help.wealthsimple.com/hc/en-ca/articles/9544942923547-Set-up-a-recurring-investment"
                     target="_blank">Wealthsimple</a>).
-                Leverage sounds (and is) risky.
+            </p>
+            <p id="drag">
+                Volatility costs it as well: each swing costs compounded growth, and the cost
+                grows with the square of leverage, so past some level more borrowing lowers the
+                typical outcome.
             </p>
 
             <div class="box box--info" id="margin-maths">
@@ -332,9 +320,6 @@ const CopywritingHelpers = {
                         f = V ÷ E = 1 ÷ (1 − L)
                     </div>
                     <p>
-                        The simulator uses LTV throughout because the inputs and outputs are percentages.
-                    </p>
-                    <p>
                         <strong>Leverage amplifies losses more than gains.</strong> Each year, equity earns the market's return on all of V and pays interest on D:
                     </p>
                     <div class="formula">
@@ -348,24 +333,24 @@ const CopywritingHelpers = {
                 </div>
             </div>
 
-            <h3 class="section-title-center">What the Simulator Calculates</h3>
-            <p id="thesis">
-                On paper, leverage pays whenever the market's return beats the loan's rate.
-                The drag above works against it.
+            <h3 class="section-title-center">Isn't This Insane?</h3>
+            <div id="when-it-pays">
+                <p>Leverage sounds (and is) reckless unless two assumptions hold:</p>
+                <ul class="compact-list">
+                    <li>Broad market indexes trend upward over multi-decade periods.</li>
+                    <li>Their returns exceed the cost of borrowing.</li>
+                </ul>
+            </div>
+            <p id="question">
+                <strong>So how insane is it? Given a margin account, a monthly budget and a time
+                horizon: how do the odds of ruin and of beating DCA change as more of each
+                purchase is borrowed?</strong>
             </p>
             <p>
-                I'm interested in whether it pays in a setup an investor actually runs: one
-                recurring investment in a margin account, a broker that sells after a fall, and
-                purchases that stop when the account can't fund them.
-            </p>
-            <p>
-                <strong>Given a margin account, monthly budget, and a time horizon, the question becomes: how do the odds of ruin and of beating DCA change as more of each purchase is borrowed?</strong>
-            </p>
-            <p>
-                Too low and there are low chances of excess returns. Too high and liquidation happens in the first major crash. The simulator runs thousands of randomized market scenarios across the full spectrum, from 0% (plain DCA) to the max purchasing LTV, to estimate outcome probabilities.
-            </p>
-            <p id="mean-vs-median">
-                <strong>More leverage raises the average outcome, not the typical one.</strong> Past a point, the drag lowers the median while a few lucky paths keep lifting the mean, so the results show both.
+                Too low and there are low chances of excess returns. Too high and liquidation
+                happens in the first major crash. The simulator runs thousands of randomized market
+                scenarios (a Monte Carlo simulation) at each purchasing LTV, from 0% (plain DCA) to
+                the max, and counts how each one ends.
             </p>
         `;
     },  

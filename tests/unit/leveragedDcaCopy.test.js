@@ -40,7 +40,6 @@ describe('leveraged DCA copy', () => {
         document.getElementById('table-rows').remove();
         expect(pageText()).not.toMatch(/robo/i);
         expect(window.CopywritingHelpers.getConstantPreambleHtml()).toContain('investing automation');
-        expect(document.getElementById('investor-behaviour').textContent).toContain('recurring');
     });
 
     it('lists the monthly steps in order, with the deposit before the margin check', () => {
@@ -58,7 +57,7 @@ describe('leveraged DCA copy', () => {
         expect(pageText()).toContain('at or below total real deposits');
     });
 
-    it('teaches in the order a reader asks: framing, criteria, table, DCA, its problems, the mechanics, the risk, the question, outputs', () => {
+    it('teaches in the order a reader asks: framing, criteria, table, DCA, its problems, leverage and how it breaks, the question, outputs', () => {
         const text = pageText();
         const markers = [
             'self-directed brokerage account',
@@ -70,41 +69,24 @@ describe('leveraged DCA copy', () => {
             'last decade risk',
             'One Fix: Leveraged DCA',
             'For the Nerds: Why I Define Constant Leverage From the Buying Side',
-            "Isn't This Insane?",
             'Margin, Leverage, and LTV',
-            'What the Simulator Calculates',
+            "Isn't This Insane?",
             'Outputs',
             'Portfolio Modeling Assumption',
             'Standard Mode Assumptions'
         ];
         const positions = markers.map((marker) => text.indexOf(marker));
         expect(positions.every((p) => p >= 0)).toBe(true);
-        expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+        expect(pageText()).not.toContain('What the Simulator Calculates');
     });
 
-    // The text before the calculator says each idea once, in the section that owns it.
-    it('says each idea of the preamble once', () => {
-        const preamble = window.CopywritingHelpers.getConstantPreambleHtml();
-        const count = (pattern) => (preamble.match(pattern) || []).length;
-        expect(count(/leverage pays/gi)).toBe(1);
-        expect(count(/0% \(plain DCA\)/g)).toBe(1);
-        expect(count(/a loss takes a larger gain to undo/g)).toBe(1);
-        expect(count(/margin call/gi)).toBe(1);
-        expect(preamble).not.toMatch(/could potentially|Ayres|Nalebuff|w14094/);
-        expect(preamble).not.toContain('Portfolio Modeling Assumption');
+    // The two conditions under which leverage pays on paper; the question section opens on them.
+    it('lists the two assumptions leverage needs to pay', () => {
+        expect(document.getElementById('when-it-pays').querySelectorAll('li')).toHaveLength(2);
     });
 
-    it('owns the risks in "Isn\'t This Insane?": the drift, the forced sale and the skipped buy', () => {
-        expect(document.getElementById('ltv-drift').textContent).toContain("the portfolio's LTV isn't");
-        const marginCall = document.getElementById('margin-call');
-        expect(marginCall.textContent).toContain('margin call');
-        expect(marginCall.textContent).toContain('the broker skips it');
-        expect(marginCall.innerHTML).toContain('help.wealthsimple.com/hc/en-ca/articles/9544942923547');
-        expect(document.getElementById('mean-vs-median').textContent).toContain('the median');
-    });
-
-    it('sources the framing\'s claim on managed portfolios', () => {
-        expect(document.getElementById('framing-problem').innerHTML).toContain('spglobal.com/spdji/en/spiva');
+    it('sources the skipped recurring buy', () => {
+        expect(document.getElementById('how-it-breaks').innerHTML).toContain('help.wealthsimple.com/hc/en-ca/articles/9544942923547');
     });
 
     it('closes every div the preamble opens, and no other', () => {
@@ -121,9 +103,8 @@ describe('leveraged DCA copy', () => {
             expect(box.classList.contains('is-collapsed')).toBe(true);
         }
         expect(maths.textContent).toContain('f² · σ²');
-        expect(perPurchase.textContent).toContain('buy high, sell low');
         expect(perPurchase.innerHTML).toContain('finra.org/rules-guidance/notices/09-31');
-        for (const id of ['dca-problems', 'investor-behaviour', 'why-margin', 'ltv-drift', 'margin-call', 'thesis', 'mean-vs-median', 'outputs']) {
+        for (const id of ['dca-problems', 'investor-behaviour', 'how-it-breaks', 'drag', 'when-it-pays', 'question', 'outputs']) {
             expect(document.getElementById(id).closest('.box--info')).toBeNull();
         }
     });

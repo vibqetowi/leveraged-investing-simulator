@@ -194,7 +194,7 @@ Merton is a jump-diffusion overlay on an oscillator, not a standalone oscillator
 - Spread (fixed; prime_rate is state).
 - Inflation rate.
 - Margin call LTV threshold.
-- Random seed and random-state configuration.
+- Random seed and random-state configuration: one seed per Calculate, drawn by the orchestrator and passed to every worker, so every level and the benchmark run on the same market paths (the benchmark's first `scenarioCount` scenarios are the levels' paths). AssemblyScript's `Math.random` calls the `seed` import once per instance and is deterministic from it, so the worker answers `seed` with the request's seed.
 
 ### stats.wasm
 
@@ -209,7 +209,8 @@ Merton is a jump-diffusion overlay on an oscillator, not a standalone oscillator
 - Monthly average leveraged net worth.
 - Monthly average securities and debt.
 - Benchmark comparisons.
-- Mutually exclusive Ruin, Sucker, and Profit categories.
+- Mutually exclusive 💀, Ruin, Sucker, and Profit categories.
+- Plain DCA's ruin and survival beside each level's, and the difference in percentage points.
 - Strategy summaries and chart-ready arrays.
 
 The stats input header carries the UI-configured retained, median, and high wealth
@@ -217,7 +218,7 @@ percentiles plus the histogram bin count. These values are defined in `config.js
 copied into each strategy input by the calculator, and passed through the worker;
 stats.wasm does not define distribution policy.
 
-**Outcome Categories:** Defined from final real wealth. Ruin is final real wealth at or below total real deposits. A survivor is Profit when it ends above its own `dca_twin`, plain DCA on the same market path deflated the same way, else Sucker: beating DCA means ending richer than plain DCA would have in the same market, not above DCA's mean over other paths. The benchmark has no twin and can't beat itself: its survivors are Sucker. Counts must be mutually exclusive and sum to the scenario count. Survival is final real wealth greater than total real deposits. Equality is not survival. The output gives each histogram value its category, and the chart colours by it.
+**Outcome Categories:** Defined from final real wealth. 💀 is final net worth (securities − debt) at or below zero, drawn in black. Ruin is final real wealth above zero and at or below total real deposits. A survivor is Profit when it ends above its own `dca_twin`, plain DCA on the same market path deflated the same way, else Sucker: beating DCA means ending richer than plain DCA would have in the same market, not above DCA's mean over other paths. The benchmark has no twin and can't beat itself: its survivors are Sucker. Counts must be mutually exclusive and sum to the scenario count. Survival is final real wealth greater than total real deposits. Equality is not survival. The output gives each histogram value its category, and the chart colours by it.
 
 ### simulationWorker.js
 

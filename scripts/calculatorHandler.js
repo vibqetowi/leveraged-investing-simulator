@@ -659,6 +659,12 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     Object.entries(copy).forEach(([id, text]) => setText(id, text));
 
+    // Outputs defines each outcome with the same words as the result cards.
+    ['skull', 'ruin', 'sucker', 'profit'].forEach((type) => {
+        setText(`outcome-label-${type}`, `${CopywritingHelpers.getSuccessCriteriaLabel(type)}:`);
+        setText(`outcome-${type}`, CopywritingHelpers.getOutcomeDescription(type));
+    });
+
     const constantPreamble = document.getElementById('constant-leverage-dca-copy');
     const lifecyclePreamble = document.getElementById('lifecycle-investing-copy');
 

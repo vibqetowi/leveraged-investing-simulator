@@ -179,11 +179,11 @@ const CopywritingHelpers = {
                         <td class="cell-orange">Kinda (Fees, but benefits beyond returns)</td>
                     </tr>
                     <tr class="comparison-table-row">
-                        <td>Leveraged DCA</td>
+                        <td>Leveraged DCA (DCA with part of each purchase borrowed)</td>
                         <td class="cell-orange">Kinda</td>
                         <td class="cell-orange">Kinda</td>
                         <td class="cell-green">Yes (According to models)</td>
-                        <td class="cell-orange">Kinda (Interest is tax deductible)</td>
+                        <td class="cell-orange">Kinda (Interest can be tax deductible)</td>
                     </tr>
                     <tr class="comparison-table-row">
                         <td>US Congress</td>
@@ -220,29 +220,12 @@ const CopywritingHelpers = {
                 and it runs for decades.
             </p>
 
-            <h3 class="section-title-center">Problems with DCA and a Potential Fix</h3>
-            <p id="dca-problems">
-                DCA contains a structural inefficiency: late crashes can dominate outcomes
-                because dollar-weighted exposure concentrates at the end of the timeline,
-                when the most money has been deposited.
-            </p>
-            <p>
-                An investor putting $500 a month into DCA has $6,000 invested after one year
-                and $180,000 after thirty, before any growth. The same 40% crash costs $2,400
-                in year one and $72,000 in year thirty.
-            </p>
-            <p>
-                <strong>This is colloquially known as "last decade risk."</strong>
-            </p>
-            <p>
-                The fix for last decade risk is early exposure: getting money into the
-                market asap. The problem, of course: with what money?
-                Borrowing to invest (leverage) is one answer.
-            </p>
+            <h3 class="section-title-center">Leveraged DCA</h3>
             <p id="investor-behaviour">
                 Leveraged DCA keeps the same automation and changes one number: the recurring
                 investment is set higher than the amount deposited each month, in a
-                <strong>margin account</strong>, which lends against the securities it holds.
+                <strong>margin account</strong>, which lends against the securities it holds:
+                borrowing to invest, or leverage.
             </p>
             <p>
                 On paper, that makes leveraged DCA a candidate for the perfect strategy:
@@ -259,19 +242,23 @@ const CopywritingHelpers = {
                 </ul>
             </div>
             <p id="drag">
-                Both have held for nearly a century. While they do, each borrowed dollar
+                In the US, both have held for nearly a century: from 1928 to 2025 the
+                S&amp;P 500 compounded at about 10% a year, against about 6.6% for Baa
+                corporate bonds, what lower-investment-grade companies paid to borrow
+                (<a href="https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histretSP.html"
+                    target="_blank">Damodaran</a>). While they do, each borrowed dollar
                 earns more than it costs on average, so according to models, the more of
-                each purchase is borrowed, the higher the returns.
+                each purchase is borrowed, the higher the expected return.
             </p>
             <p>
-                Second, leverage amplifies losses more than gains: with too much borrowed,
-                the first major crash could have the broker sell the portfolio to repay
-                its loan.
+                Second, the catch. Leverage amplifies losses more than gains: with too much
+                borrowed, the first major crash could have the broker sell the portfolio to
+                repay its loan.
             </p>
             <p>
                 So between too little borrowed and too much, there is theoretically a
-                level that maximises returns without flying too close to the sun. Finding
-                it is why this simulator exists.
+                level that maximises growth without flying too close to the sun. Testing
+                where it sits is why this simulator exists.
             </p>
 
             <div class="box box--info" id="margin-maths">
@@ -339,8 +326,8 @@ const CopywritingHelpers = {
             <p id="how-it-breaks">
                 The purchasing LTV is fixed, but the portfolio's LTV isn't: a fall shrinks
                 the portfolio while the debt stays, and interest adds to the debt every month. When the portfolio's LTV passes the
-                broker's limit (the margin-call LTV), the broker makes a <strong>margin call</strong>:
-                it sells securities to cut the debt, at the prices the fall left, which can leave
+                broker's limit (the margin-call LTV), the broker makes a <strong>margin call</strong>
+                and sells securities to cut the debt, at the prices the fall left, which can leave
                 the investor with less than they deposited. And when the account can't fund the
                 recurring investment, the broker skips it
                 (<a href="https://help.wealthsimple.com/hc/en-ca/articles/9544942923547-Set-up-a-recurring-investment"
@@ -442,6 +429,7 @@ const CopywritingHelpers = {
      */
     getSuccessCriteriaLabel(type) {
         const labels = {
+            skull: '💀',
             ruin: 'Ruin',
             sucker: 'Sucker',
             profit: 'Profit'
@@ -454,7 +442,8 @@ const CopywritingHelpers = {
      */
     getOutcomeDescription(type) {
         const descriptions = {
-            ruin: 'Ended with real net worth at or below total real deposits (did not preserve contributions).',
+            skull: 'Ended with net worth (securities − debt) at or below zero: nothing left, or debt the securities can\'t repay.',
+            ruin: 'Ended with real net worth above zero but at or below total real deposits (lost money in real terms).',
             sucker: 'Ended above total real deposits, but at or below plain DCA in the same simulated market.',
             profit: 'Ended above total real deposits and above plain DCA in the same simulated market.'
         };

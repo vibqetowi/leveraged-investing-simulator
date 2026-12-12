@@ -37,6 +37,15 @@ describe('CopywritingHelpers', () => {
         }
     });
 
+    // Outputs and the result cards share one definition per outcome (getOutcomeDescription).
+    it.each(['skull', 'ruin', 'sucker', 'profit'])('fills Outputs\' %s definition from the outcome helpers', (type) => {
+        expect(document.getElementById(`outcome-label-${type}`).textContent)
+            .toBe(`${window.CopywritingHelpers.getSuccessCriteriaLabel(type)}:`);
+        expect(document.getElementById(`outcome-${type}`).textContent)
+            .toBe(window.CopywritingHelpers.getOutcomeDescription(type));
+        expect(window.CopywritingHelpers.getOutcomeDescription(type)).not.toBe('');
+    });
+
     it('includes the raw error message in the simulation error copy', () => {
         expect(window.CopywritingHelpers.getSimulationErrorMessage('worker crashed')).toBe('Simulation failed: worker crashed');
     });

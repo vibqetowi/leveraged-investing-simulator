@@ -210,11 +210,11 @@ const CopywritingHelpers = {
                 and it runs for decades.
             </p>
 
-            <h3 class="section-title-center">Problems with DCA and Potential Fixes</h3>
+            <h3 class="section-title-center">Problems with DCA and a Potential Fix</h3>
             <p id="dca-problems">
                 DCA contains a structural inefficiency: late crashes can dominate outcomes
-                because dollar-weighted exposure concentrates at the end of the timeline
-                when deposits are largest.
+                because dollar-weighted exposure concentrates at the end of the timeline,
+                when the most money has been deposited.
             </p>
             <p>
                 An investor putting $500 a month into DCA has $6,000 invested after one year
@@ -226,70 +226,31 @@ const CopywritingHelpers = {
             </p>
             <p>
                 The fix for last decade risk is early exposure: getting money into the
-                market asap. The problem, of course, with what money?
+                market asap. The problem, of course: with what money?
                 Borrowing to invest (leverage) is one answer.
             </p>
-
-            <h3 class="section-title-center">One Fix: Leveraged DCA</h3>
             <p id="investor-behaviour">
                 Leveraged DCA keeps the same automation and changes one number: the recurring
-                investment is set higher than the budget, in a <strong>margin account</strong>,
-                which lends against the securities it holds.
-            </p>
-            <p>An investor with a $1,000 monthly budget:</p>
-            <ol class="compact-numbered">
-                <li>opens a margin account;</li>
-                <li>sets a recurring deposit of $1,000 a month;</li>
-                <li>sets a recurring investment of $2,000 a month into a broad market index fund.</li>
-            </ol>
-            <p>
-                The deposit pays for half of each purchase and the broker lends the other half:
-                a <strong>purchasing LTV</strong> (loan-to-value) of 50%, or 2x leverage.
+                investment is set higher than the amount deposited each month, in a
+                <strong>margin account</strong>, which lends against the securities it holds.
             </p>
             <p>
-                Then the investor goes back to their life: no monitoring, no selling, no rebalancing.
+                On paper, that makes leveraged DCA a candidate for the perfect strategy:
+                according to models, it beats DCA.
             </p>
 
-            <div class="box box--info" id="leverage-per-purchase">
-                <h3 class="section-title-left">For the Nerds: Why I Define Constant Leverage From the Buying Side</h3>
-                <div class="info-box-content">
-                    <p>
-                        <strong>Holding constant leverage on the whole portfolio
-                         means trading with the market's last move: buy high, sell low.</strong> After a rise the
-                        portfolio's LTV falls, so holding it constant means borrowing to buy more at
-                        the higher price; after a fall it rises, so holding it means selling at the
-                        lower price.
-                    </p>
-                    <p>
-                        In my opinion, few investors would keep that up for 30 years, so the
-                        simulator holds the one number an investor sets once: the purchasing LTV.
-                    </p>
-                    <p>
-                        As an aside, leveraged ETFs do the same every day: they get their leverage
-                        through derivatives (contracts such as swaps, which aren't free) and reset it
-                        daily, so over longer periods their return can differ significantly from the
-                        multiple
-                        (<a href="https://www.finra.org/rules-guidance/notices/09-31"
-                            target="_blank">FINRA</a>). Leveraged DCA at a 67% purchasing
-                        LTV is not 3x SPY.
-                    </p>
-                </div>
+            <h3 class="section-title-center">Isn't This Insane? ...Kinda?</h3>
+            <div id="when-it-pays">
+                <p>Leverage sounds (and is) reckless unless two assumptions hold:</p>
+                <ul class="compact-list">
+                    <li>Broad market indexes trend upward over multi-decade periods.</li>
+                    <li>Their returns exceed the cost of borrowing.</li>
+                </ul>
             </div>
-
-            <p id="how-it-breaks">
-                Leverage amplifies every market move, up and down. The purchasing LTV is fixed,
-                but the portfolio's LTV isn't: a fall shrinks the portfolio while the debt stays,
-                and interest adds to the debt every month. When it passes the broker's limit (the
-                margin-call LTV), the broker sells to cut the debt (a <strong>margin call</strong>),
-                after the fall, which can leave the investor with less than they deposited; until
-                the account can fund it again, the recurring investment is skipped
-                (<a href="https://help.wealthsimple.com/hc/en-ca/articles/9544942923547-Set-up-a-recurring-investment"
-                    target="_blank">Wealthsimple</a>).
-            </p>
             <p id="drag">
-                Volatility costs it as well: each swing costs compounded growth, and the cost
-                grows with the square of leverage, so past some level more borrowing lowers the
-                typical outcome.
+                Even when both hold, volatility drags on a leveraged portfolio: each swing
+                costs compounded growth, and the cost grows with the square of leverage, so
+                past some level more borrowing lowers the typical outcome.
             </p>
 
             <div class="box box--info" id="margin-maths">
@@ -333,25 +294,65 @@ const CopywritingHelpers = {
                 </div>
             </div>
 
-            <h3 class="section-title-center">Isn't This Insane?</h3>
-            <div id="when-it-pays">
-                <p>Leverage sounds (and is) reckless unless two assumptions hold:</p>
-                <ul class="compact-list">
-                    <li>Broad market indexes trend upward over multi-decade periods.</li>
-                    <li>Their returns exceed the cost of borrowing.</li>
-                </ul>
-            </div>
-            <p id="question">
-                <strong>So how insane is it? Given a margin account, a monthly budget and a time
-                horizon: how do the odds of ruin and of beating DCA change as more of each
-                purchase is borrowed?</strong>
+            <h3 class="section-title-center">How the Simulator Models It</h3>
+            <p>
+                The simulator hypothetically runs leveraged DCA in simulated markets to explore
+                whether an investor could potentially run it safely.
             </p>
             <p>
-                Too low and there are low chances of excess returns. Too high and liquidation
-                happens in the first major crash. The simulator runs thousands of randomized market
-                scenarios (a Monte Carlo simulation) at each purchasing LTV, from 0% (plain DCA) to
-                the max, and counts how each one ends.
+                Each simulated investor sets it up as a real investor could. For example, one
+                with a $1,000 monthly budget would:
             </p>
+            <ol class="compact-numbered">
+                <li>open a margin account;</li>
+                <li>set a recurring deposit of $1,000 a month;</li>
+                <li>set a recurring investment of $2,000 a month into a broad market index fund.</li>
+            </ol>
+            <p>
+                The deposit pays for half of each purchase and the broker lends the other half:
+                a <strong>purchasing LTV</strong> (loan-to-value) of 50%, or 2x leverage.
+            </p>
+            <p>
+                Then the investor goes back to their life: no monitoring, no selling, no rebalancing.
+            </p>
+            <p id="how-it-breaks">
+                Leverage amplifies every market move, up and down. The purchasing LTV is fixed,
+                but the portfolio's LTV isn't: a fall shrinks the portfolio while the debt stays,
+                and interest adds to the debt every month. When the portfolio's LTV passes the
+                broker's limit (the margin-call LTV), the broker makes a <strong>margin call</strong>:
+                it sells securities to cut the debt, at the prices the fall left, which can leave
+                the investor with less than they deposited. And when the account can't fund the
+                recurring investment, the broker skips it
+                (<a href="https://help.wealthsimple.com/hc/en-ca/articles/9544942923547-Set-up-a-recurring-investment"
+                    target="_blank">Wealthsimple</a>).
+            </p>
+
+            <div class="box box--info" id="leverage-per-purchase">
+                <h3 class="section-title-left">For the Nerds: Why I Define Constant Leverage From the Buying Side</h3>
+                <div class="info-box-content">
+                    <p>
+                        <strong>Holding constant leverage on the whole portfolio
+                         means trading with the market's last move: buy high, sell low.</strong> After a rise the
+                        portfolio's LTV falls, so holding it constant means borrowing to buy more at
+                        the higher price; after a fall it rises, so holding it means selling at the
+                        lower price.
+                    </p>
+                    <p>
+                        In my opinion, few investors would keep that up for 30 years, so the
+                        simulator holds constant what an investor sets once: the size of each
+                        purchase against the deposit, its purchasing LTV.
+                    </p>
+                    <p>
+                        As an aside, leveraged ETFs do the same every day: they get their leverage
+                        through derivatives (contracts such as swaps, which aren't free) and reset it
+                        daily, so over longer periods their return can differ significantly from the
+                        multiple
+                        (<a href="https://www.finra.org/rules-guidance/notices/09-31"
+                            target="_blank">FINRA</a>). Leveraged DCA at a 67% purchasing
+                        LTV is not 3x SPY.
+                    </p>
+                </div>
+            </div>
         `;
     },  
     

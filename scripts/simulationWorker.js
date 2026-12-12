@@ -66,6 +66,7 @@ function marshalInputs(inputs) {
     view[7] = inputs.inflation;
     view[8] = inputs.simulationCount;
     view[9] = inputs.stateCount || 3;
+    view[10] = inputs.withDcaTwin ? 1 : 0;
 
     const months = Math.round(inputs.years * 12);
     const depositsView = new Float64Array(simMemory.buffer, simInstance.exports.getDepositsPtr(), months + 1);
@@ -82,7 +83,9 @@ function expectedPointCount(scenarios, months) {
     return scenarios * (months + 1);
 }
 
-function validateRawResults(rawResults) {
+// The raw output is the header, the state tensors, then, for a leveraged strategy
+// (withDcaTwin), each scenario's final DCA twin value.
+function validateRawResults(rawResults, withDcaTwin) {
     const headerSize = 9;
     const months = Math.floor(rawResults[1]);
     const scenarios = Math.floor(rawResults[2]);
@@ -93,21 +96,23 @@ function validateRawResults(rawResults) {
         throw new Error('Invalid raw tensor header');
     }
 
-    const expectedSize = headerSize + stateCount * points;
+    const twinCount = withDcaTwin ? scenarios : 0;
+    const expectedSize = headerSize + stateCount * points + twinCount;
     if (rawResults.length !== expectedSize) {
         throw new Error(`Invalid raw tensor length: expected ${expectedSize}, received ${rawResults.length}`);
     }
 
-    return { months, scenarios, stateCount, points };
+    return { months, scenarios, stateCount, points, twinCount };
 }
 
-function runStats(rawResults, benchmarkMean, totalRealDeposits, statsConfig) {
-    const { months, scenarios, stateCount, points } = validateRawResults(rawResults);
+function runStats(rawResults, withDcaTwin, totalRealDeposits, statsConfig) {
+    const { months, scenarios, stateCount, points, twinCount } = validateRawResults(rawResults, withDcaTwin);
     if (stateCount !== 3) {
         throw new Error(`Unsupported state count: ${stateCount}`);
     }
 
-    const inputSize = 10 + (points * stateCount);
+    const tensorSize = points * stateCount;
+    const inputSize = 10 + tensorSize + twinCount;
     const view = new Float64Array(statsMemory.buffer, statsInstance.exports.getInputPtr(), inputSize);
     view.fill(0);
     view[0] = months;
@@ -115,14 +120,13 @@ function runStats(rawResults, benchmarkMean, totalRealDeposits, statsConfig) {
     view[2] = rawResults[3]; // equity, informational
     view[3] = totalRealDeposits;
     view[4] = rawResults[4]; // inflation
-    view[5] = benchmarkMean || 0;
+    view[5] = twinCount > 0 ? 1 : 0; // hasDcaTwin
     view[6] = statsConfig.retainedPercentile;
     view[7] = statsConfig.medianPercentile;
     view[8] = statsConfig.highPercentile;
     view[9] = statsConfig.histogramBins;
-    view.set(rawResults.subarray(9, 9 + points), 10);
-    view.set(rawResults.subarray(9 + points, 9 + 2 * points), 10 + points);
-    view.set(rawResults.subarray(9 + 2 * points, 9 + 3 * points), 10 + 2 * points);
+    // Securities, debt, liquidation, then the DCA twins: the raw layout after its header.
+    view.set(rawResults.subarray(9, 9 + tensorSize + twinCount), 10);
     return copyOutput(statsInstance, statsMemory, statsInstance.exports.runStats());
 }
 
@@ -151,12 +155,13 @@ self.onmessage = async function (event) {
         perfMark('run-simulation-end');
         perfMeasure('run-simulation', 'run-simulation-start', 'run-simulation-end');
 
-        const tensor = validateRawResults(rawResults);
+        const withDcaTwin = Boolean(inputs.withDcaTwin);
+        const tensor = validateRawResults(rawResults, withDcaTwin);
 
         perfMark('run-stats-start');
         const statsResults = runStats(
             rawResults,
-            inputs.benchmarkMean,
+            withDcaTwin,
             inputs.totalRealDeposits,
             inputs.statsConfig
         );

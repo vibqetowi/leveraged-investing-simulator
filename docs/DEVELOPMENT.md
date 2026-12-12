@@ -139,7 +139,14 @@ of the user's is named with its reason.
 Two agent sessions may work on different commits of the plan at once, so
 each commit's message is `temp/commit-message-<commit>.txt`, and its
 commit steps name its paths in `git add`, never `-A`. Two open commits
-that change one file land one after the other. `dev` keeps one commit per
+that change one file land one after the other.
+
+**Only clean work reaches git.** The user's notes (a draft line, a
+comment to the agent, left in a tracked file such as the copy) never
+reach a commit: the commit that touches that file replaces them, or they
+wait in the working tree for it, and no commit steps are given while a
+file they name still holds one. Before giving commit steps, the agent
+reads the diff of every file they add for such notes. `dev` keeps one commit per
 issue: a fixup or a mixed commit is rebased before the release pull
 request (the user runs it, CLAUDE.md CONSENT-7).
 

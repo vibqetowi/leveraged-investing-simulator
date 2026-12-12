@@ -131,6 +131,7 @@ describe('CopywritingHelpers', () => {
         const benchmark = {
             targetLTV: 0,
             finalWealthArray: [1, 2, 3],
+            finalWealthCategories: ['ruin', 'ruin', 'ruin'],
             medianWealth: 50000,
             expectedWealth: 60000,
             survivalRate: 92,
@@ -144,6 +145,7 @@ describe('CopywritingHelpers', () => {
         const strategy = {
             targetLTV: 0.2,
             finalWealthArray: [2, 4, 6],
+            finalWealthCategories: ['ruin', 'ruin', 'ruin'],
             medianWealth: 75000,
             survivalRate: 88,
             totalDeposits: 190000,
@@ -184,13 +186,15 @@ describe('CopywritingHelpers', () => {
         expect(dynamicSummary.innerHTML).toContain('median of $50,000');
     });
 
-    it('renders DCA without outcome overlays and partitions leveraged outcomes using deposits and the DCA mean', async () => {
+    it('renders DCA without outcome overlays and colours leveraged outcomes by stats\' categories', async () => {
         const { window: appWindow, document: appDocument } = await loadApp();
         const newPlot = vi.fn();
         appWindow.Plotly = { newPlot };
+        // Plain DCA has no twin: stats calls its survivors Sucker, plotted as above deposits.
         const benchmark = {
             targetLTV: 0,
             finalWealthArray: [90, 100, 110, 150],
+            finalWealthCategories: ['ruin', 'ruin', 'sucker', 'sucker'],
             medianWealth: 110,
             expectedWealth: 120,
             survivalRate: 50,
@@ -200,9 +204,12 @@ describe('CopywritingHelpers', () => {
             meanDebtPath: [0, 0],
             months: 1
         };
+        // Each value's outcome is its own scenario's against its DCA twin: 110 beat its twin,
+        // 150 didn't. A split against DCA's mean (120) would have put them the other way round.
         const strategy = {
             targetLTV: 0.1,
             finalWealthArray: [90, 100, 110, 150],
+            finalWealthCategories: ['ruin', 'ruin', 'profit', 'sucker'],
             medianWealth: 110,
             expectedWealth: 115,
             benchmarkExpected: 120,
@@ -237,8 +244,8 @@ describe('CopywritingHelpers', () => {
         expect(leveragedTraces[0].marker.color).toBe(appWindow.getComputedStyle(appDocument.documentElement).getPropertyValue('--md-chart-dca-overlay').trim());
         expect(leveragedTraces[0].opacity).toBe(Number(appWindow.getComputedStyle(appDocument.documentElement).getPropertyValue('--md-chart-dca-overlay-opacity').trim()));
         expect(leveragedTraces[1].x).toEqual([90, 100]);
-        expect(leveragedTraces[2].x).toEqual([110]);
-        expect(leveragedTraces[3].x).toEqual([150]);
+        expect(leveragedTraces[2].x).toEqual([150]);
+        expect(leveragedTraces[3].x).toEqual([110]);
         expect(leveragedTraces[1].marker.color).toBe(appWindow.getComputedStyle(appDocument.documentElement).getPropertyValue('--md-error').trim());
         expect(leveragedTraces[2].marker.color).toBe(appWindow.getComputedStyle(appDocument.documentElement).getPropertyValue('--md-warning-border').trim());
         expect(leveragedTraces[3].marker.color).toBe(appWindow.getComputedStyle(appDocument.documentElement).getPropertyValue('--md-success').trim());
@@ -251,6 +258,7 @@ describe('CopywritingHelpers', () => {
         const benchmark = {
             targetLTV: 0,
             finalWealthArray: [9000, 11000],
+            finalWealthCategories: ['ruin', 'sucker'],
             medianWealth: 11000,
             expectedWealth: 11500,
             survivalRate: 50,
@@ -263,6 +271,7 @@ describe('CopywritingHelpers', () => {
         const strategy = {
             targetLTV: 0.1,
             finalWealthArray: [9000, 13000],
+            finalWealthCategories: ['ruin', 'profit'],
             medianWealth: 13000,
             expectedWealth: 12000,
             benchmarkExpected: 11500,

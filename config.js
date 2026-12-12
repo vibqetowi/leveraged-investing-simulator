@@ -76,6 +76,7 @@ const MERTON_PARAMS_DEFAULTS = {
 // Default Input Values
 const DEFAULT_INPUTS = {
     LOAN_PERIOD: STANDARD_MODE_DEFAULTS.PERIOD_YEARS,
+    MAX_LOAN_PERIOD: 33,       // Longest Simulation Period (years): the DCA benchmark's 20,000 runs fill the 24M-value buffers at 33 (calculateRequiredBufferSize)
     MONTHLY_BUDGET: 500,       // Default monthly budget ($)
     STARTING_DEPOSIT: 10000,   // Default collateral value ($)
     STARTING_LTV: 40.0,        // Default max purchasing LTV (%)
@@ -96,20 +97,20 @@ const UI_CONSTANTS = {
 };
 
 /**
- * Calculate required WASM tensor buffer size for one worker.
- * Formula: raw header + state variables * scenarios * (months + 1)
- * 
+ * Calculate the largest WASM tensor buffer one worker needs, at the longest Simulation Period.
+ * The benchmark: raw header + state variables * scenarios * (months + 1).
+ * A leveraged strategy: the same, plus one final DCA twin value per scenario.
+ *
  * WARNING: If you change simulation counts, the buffer must be large enough!
  */
 function calculateRequiredBufferSize() {
     const rawHeaderSize = 9;
     const stateCount = 3;
-    const months = DEFAULT_INPUTS.LOAN_PERIOD * 12;
-    const maxScenarios = Math.max(
-        UI_CONSTANTS.BASE_CASE_SIMULATIONS,
-        UI_CONSTANTS.SIMULATION_COUNT
-    );
-    const totalRequired = rawHeaderSize + stateCount * maxScenarios * (months + 1);
+    const months = DEFAULT_INPUTS.MAX_LOAN_PERIOD * 12;
+    const benchmarkSize = rawHeaderSize + stateCount * UI_CONSTANTS.BASE_CASE_SIMULATIONS * (months + 1);
+    const strategySize = rawHeaderSize + stateCount * UI_CONSTANTS.SIMULATION_COUNT * (months + 1)
+        + UI_CONSTANTS.SIMULATION_COUNT;
+    const totalRequired = Math.max(benchmarkSize, strategySize);
     const allocated = 24000000;
     
     return {

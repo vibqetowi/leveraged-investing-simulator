@@ -95,6 +95,12 @@ technical.
 - **Brandbook §5.3.8:** the page shows the odds and the reader judges;
   an opinion is said as "I" (§5.3.4).
 
+- **The copy is read, never tested.** No test asserts its wording, its
+  terms or the order of its sections: a test can't tell whether a text
+  reads right, and wording isn't compared (development-shared.md,
+  Tests). The read-through below is the check. Tests cover only what the
+  markup does: every div closed, every dropdown starting collapsed.
+
 ### The read-through, before any copy is shown
 
 A change to the copy is shown to the user as the whole text in the

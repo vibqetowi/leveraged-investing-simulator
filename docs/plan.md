@@ -14,23 +14,22 @@ they come. Every purchase is made at the same purchasing LTV, whatever
 the portfolio's own LTV is. The docs and copy lead the code
 ([DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)).
 
-State, checked 2026-12-11: `dev` at `0023105` (#5 part 3), one commit
-ahead of `origin/dev`, seven ahead of `origin/main`. Uncommitted: R,
-landed (`docs/DEVELOPMENT.md`, `docs/plan.md`, `README.md`,
-`index.html`, `scripts/copywritingHelper.js`,
-`tests/unit/leveragedDcaCopy.test.js`; message
-`temp/commit-message-R.txt`). Open issues: #4 (bug fixes, `ac73b09`),
-#6 (architecture review, `8c1ac7e`), #7 (brandbook, `20b231a`), each
-landed on `dev` and closed when the release reaches `main`; #5
-(leveraged DCA in the docs and copy): parts 1 (`748ec7e`), 2
-(`62ccab1`) and 3 (`0023105`) committed, part 4 is R. N, F, H, C2, D, L
-and I open their issues under their `/go`.
+State, checked 2026-12-11 after `git fetch --prune`: `dev` at `86af32a`
+(#5 part 4, R), pushed, eight ahead of `origin/main`. Uncommitted: S,
+landed (`tests/unit/copywritingHelpers.test.js`, `docs/DEVELOPMENT.md`,
+`docs/plan.md`; `tests/unit/leveragedDcaCopy.test.js` to delete;
+message `temp/commit-message-S.txt`). Open issues: #4 (bug fixes,
+`ac73b09`), #6 (architecture review, `8c1ac7e`), #7 (brandbook,
+`20b231a`), each landed on `dev` and closed when the release reaches
+`main`; #5 (leveraged DCA in the docs and copy): parts 1 (`748ec7e`), 2
+(`62ccab1`), 3 (`0023105`) and 4 (`86af32a`) committed. N, F, H, C2, D,
+L and I open their issues under their `/go`.
 
 ## Commits
 
-- **R. The hypothesis, conveyed and tested** (#5 part 4): landed,
-  uncommitted. The text before the calculator as `temp/preamble-R.md`
-  gives it; squashed into #5's commit before the release.
+- **S. No tests of the copy** (S.1): landed, uncommitted. Your
+  instruction (2026-12-11): copy is read, not tested. Squashed into
+  #5's commit before the release, with R.
 - **N. The benchmark runs again** (N.1 to N.3): next, `/go N`. Bug fix;
   N.1 and N.2 signed off, N.3 waits for your rerun of the integration
   tests.
@@ -57,16 +56,17 @@ and I open their issues under their `/go`.
 
 ### Now
 
-- Commit R and push `dev` (`0023105` isn't pushed either), so CI's
-  Tests job runs on both; report a failed job.
+- Commit S (it deletes `tests/unit/leveragedDcaCopy.test.js` with
+  `git rm`, which I can't run) and push `dev`; report a failed Tests
+  job.
 - Run the integration file alone and report pass or fail with its
   duration: it settles N.3.
 - `/gh`, to post the corrected #5 body (`temp/gh/5.md`).
 
 ### Before the next release
 
-- Squash #5's parts 2, 3 and 4 (R) into part 1, so `dev` keeps one
-  commit per issue. I write the rebase once R is committed.
+- Squash #5's parts 2, 3, 4 (R) and S into part 1, so `dev` keeps one
+  commit per issue. I write the rebase once S is committed.
 
 ### After commits H, C2 and D
 
@@ -80,6 +80,7 @@ and I open their issues under their `/go`.
 
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
+| S.1 | Remove every test of the copy's wording, terms and section order. | [x] | Your instruction: copy can't be tested, only read. [S in full](#s-no-tests-of-the-copy-s1). | |
 | N.1 | The benchmark passes `statsConfig`, as the page does. | [x] | Bug fix: CI's performance job fails on it ("reading 'retainedPercentile'", run 48897468763). | |
 | N.2 | One test harness for the orchestrator, shared by the integration test and the benchmark. | [x] | CRAFT-3: the benchmark's copy of it drifted, which is N.1's bug. | |
 | F.3 | `_config.yml` excludes all of `docs/` from the Pages site, not only `docs/DataFlow.md`. | [x] | Your answer (2026-12-11): none of `docs/` is for the page's reader. | |
@@ -109,37 +110,26 @@ and I open their issues under their `/go`.
 
 ## The items in full
 
-### R. The hypothesis, conveyed and tested (R.2 to R.9)
+### S. No tests of the copy (S.1)
 
-**Landed, uncommitted (2026-12-11).** The text before the calculator
-is `temp/preamble-R.md` word for word, with its read-through; delete
-that file once R is committed. Changed from the plan as written: R.2's
-marker is "Problems with DCA and a Potential Fix", R.8's heading (the
-plan's list said "and Potential Fixes"); R.7 took the recommended
-wording (below).
+Landed, uncommitted. A test can't tell whether a text reads right;
+wording isn't compared (development-shared.md, Tests); the
+read-through is the check (DEVELOPMENT.md, Copy).
 
-**R8-order, the page after R:**
-
-```mermaid
-flowchart TB
-    A["1 What Would the Perfect Wealth Strategy Look Like?"] --> B["2 Common Investing Strategies Compared"]
-    B --> C["3 Investing 101: Dollar Cost Averaging"]
-    C --> D["4 Problems with DCA and a Potential Fix: last decade risk, borrowing, leveraged DCA, on paper a candidate"]
-    D --> E["5 Isn't This Insane? ...Kinda?: assumptions, drag, maths box"]
-    E --> F["6 How the Simulator Models It: what it explores, the example investor, purchasing LTV, how it breaks, Nerds box"]
-    F --> G["7 Outputs: the one question, why no formula, Monte Carlo, the results"]
-```
-
-- R.2 `tests/unit/leveragedDcaCopy.test.js`: the order test checks
-  each section's marker comes after the one before.
-- R.7 `README.md`'s first sentence: "A browser-based simulator that
-  tests a hypothesis: on paper, leveraged dollar-cost averaging is a
-  candidate for the perfect long-term wealth strategy, and according to
-  models it beats plain dollar-cost averaging."
-- R.8 `scripts/copywritingHelper.js` `getConstantPreambleHtml`, and
-  "in this framework" in `index.html`.
-- R.9 `index.html` `#outputs`: the question, path dependence and the
-  Monte Carlo line sit under the Outputs heading.
+- S.1.1 `tests/unit/leveragedDcaCopy.test.js`: deleted (your `git rm`).
+  Its two tests of what the markup does move to
+  `tests/unit/copywritingHelpers.test.js`: the preamble closes every
+  div it opens; every dropdown starts collapsed (now every `.box--info`,
+  as `scripts/calculatorHandler.js:660` collapses them all).
+- S.1.2 `tests/unit/copywritingHelpers.test.js`: the wording checks go
+  ("Standard Mode", "Leveraged DCA", "Placeholder", "simulated DCA
+  mean", "Results Ready", "Background Processing", "Simulation
+  results", "DCA mean"); the values, the layout and the behaviour stay.
+- S.1.3 `docs/DEVELOPMENT.md`, Copy: "The copy is read, never tested."
+- Kept, as not copy: `modeDescriptionCopy.test.js` and `navTabs.test.js`
+  (the right text is shown for the mode or tab), the input validation
+  error message (an error's message is compared), the chart trace
+  names (which series is which).
 
 ### N. The benchmark runs again (N.1 to N.3)
 

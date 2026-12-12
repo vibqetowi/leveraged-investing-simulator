@@ -35,12 +35,14 @@
             <p id="framing-problem">
                 When I opened my self-directed brokerage account,
                 the app marketed everything at once: robo-advisors, options,
-                managed portfolios, etc. All were framed as equally valid despite most statistically
-                underperforming indices and some where one should expect to lose money.
+                managed portfolios, etc. All were framed as equally valid, though most actively
+                managed U.S. large-cap funds trailed the S&amp;P 500 over the 15 years to 2025
+                (<a href="https://www.spglobal.com/spdji/en/spiva/article/spiva-us-year-end-2025/"
+                    target="_blank">SPIVA</a>) and some products can be expected to lose money.
             </p>
             <p>
                 <strong>It's easy to get sucked into products that aren't
-                built to serve the long-term interests of the investor</strong> so I became interested in which product could be valuable and arrived 
+                built to serve the long-term interests of the investor</strong>, so I became interested in which product could be valuable and arrived 
                 at the following framework for evaluating long-term wealth accumulation
                  strategies:
             </p>
@@ -69,21 +71,22 @@
             </p>
             <p>
                 The simulator runs thousands of randomized market scenarios (a Monte Carlo
-                simulation) at each purchasing LTV, from 0% (plain DCA) to the max, and computes
-                these results:
+                simulation) at each purchasing LTV, from 0% (plain DCA) to the max set in the
+                calculator, all on the same market paths, and computes these results:
             </p>
             <div>
                 <ul class="compact-list">
-                <li><strong>Survival probability:</strong> Percentage of scenarios ending strictly above total real deposits. Deposits escalate with inflation (the monthly budget is entered in today's dollars), and all wealth values are expressed in today's purchasing power.</li>
-                <li><strong>Wealth distribution:</strong> For surviving scenarios, final wealth compared to plain DCA with the same real monthly budget.</li>
-                <li><strong>Outcome Probability Distribution:</strong> 
+                <li><strong>Survival probability:</strong> Percentage of scenarios ending strictly above total real deposits, shown beside plain DCA's. Deposits escalate with inflation (the monthly budget is entered in today's dollars), and all wealth values are expressed in today's purchasing power.</li>
+                <li><strong>Wealth distribution:</strong> Final real wealth of every scenario, ruined ones included, up to the 95th percentile, against plain DCA with the same real monthly budget.</li>
+                <li><strong>Outcome Probability Distribution:</strong>
                     <p>
-                        Every simulation classifies into one of three mutually exclusive categories at the end of the simulation period:
+                        Every scenario is classified into one of four mutually exclusive categories at the end of the simulation period; the Ruin share is shown beside plain DCA's, with the difference in percentage points:
                     </p>
-                    <ul class="compact-list nested-list">
-                        <li><strong>Ruin:</strong> Ended with real net worth at or below total real deposits (lost money).</li>
-                        <li><strong>Sucker:</strong> Ended strictly above total real deposits but underperformed DCA.</li>
-                        <li><strong>Profit:</strong> Ended strictly above total real deposits and outperformed the DCA baseline in real terms.</li>
+                    <ul class="compact-list nested-list" id="outcome-definitions">
+                        <li><strong id="outcome-label-skull"></strong> <span id="outcome-skull"></span></li>
+                        <li><strong id="outcome-label-ruin"></strong> <span id="outcome-ruin"></span></li>
+                        <li><strong id="outcome-label-sucker"></strong> <span id="outcome-sucker"></span></li>
+                        <li><strong id="outcome-label-profit"></strong> <span id="outcome-profit"></span></li>
                     </ul>
                 </li>
                 </ul>
@@ -296,7 +299,7 @@
 
             <div style="margin-top: 16px; padding: 12px; background: #e3f2fd; border-radius: 4px; border-left: 4px solid #2196F3; font-size: 0.85rem; color: #555;">
                 <p style="margin: 0;">
-                    <strong>Current Position:</strong> Purchasing LTV of <strong><span id="selectedLtv">--</span></strong>, with <strong><span id="survivalRate">--</span>%</strong> survival rate<span id="dcaMeanComparison"> and <strong><span id="outperformanceRate">--</span>%</strong> probability of ending above plain DCA in the same simulated market</span>.
+                    <strong>Current Position:</strong> Purchasing LTV of <strong><span id="selectedLtv">--</span></strong>, with <strong><span id="survivalRate">--</span>%</strong> survival rate<span id="dcaMeanComparison"> and <strong><span id="outperformanceRate">--</span>%</strong> Profit (above deposits and above plain DCA in the same simulated market)</span>.
                 </p>
             </div>
         </div>
@@ -356,7 +359,7 @@
             <li><strong>Run market movements:</strong> Generate the monthly return or shock process for the securities portion of the portfolio. The simulator can swap in different market models without changing the rest of the logic.</li>
             <li><strong>Interest accrual:</strong> Debt grows by the monthly cost of borrowing.</li>
             <li><strong>Deposit:</strong> The monthly budget pays down debt directly. Deposits escalate with the inflation rate so that the real monthly contribution remains constant in today's dollars.</li>
-            <li><strong>Check margin:</strong> If LTV exceeds the threshold, the discretionary reserve repays debt first; if that's not enough, the lender forces a liquidation to restore the margin requirement.</li>
+            <li><strong>Check margin:</strong> If LTV exceeds the threshold, the lender forces a liquidation to restore the margin requirement.</li>
             <li><strong>Recurring investment:</strong> The fixed purchase is bought on margin if the account can fund it without crossing the margin call threshold. Otherwise it is skipped this month.</li>
         </ol>
 <div class="box box--info" style="margin-top: 24px;">
@@ -381,7 +384,8 @@
     </p>
 
     <p>
-        GBM is the standard base process in quantitative finance. Its weakness: it assumes each month's return is independent of the previous one. This is obviously completely false, even at the intuitive level.
+        GBM is the standard base process in quantitative finance. Its weakness here: every month's swing is drawn from the same volatility, independently of the last. In real markets a month's return says little about the next one's, but the size of the swings persists: large moves follow large moves, so calm and stormy periods alternate (volatility clustering;
+        <a href="https://ideas.repec.org/a/taf/quantf/v1y2001i2p223-236.html" target="_blank">Cont, 2001</a>). Falls that bunch together are what drive repeated margin calls, and GBM spreads them out.
     </p>
     <h4>Tail Models (crashes)</h4>
     <p>
@@ -463,17 +467,17 @@
             <li><strong>Taxes:</strong> Capital gains taxes, dividend taxes, interest deductibility not modeled. Tax treatment varies by jurisdiction and can significantly impact returns.</li>
             <li><strong>Fees & Transaction Costs:</strong> Management fees, trading commissions, bid-ask spreads excluded.</li>
             <li><strong>Behavioral Factors:</strong> Panic-selling during downturns, inability to maintain deposits during job loss, psychological stress not modeled.</li>
-            <li><strong>No Voluntary Sales:</strong> Simulation never adjusts strategy or sells voluntarily. Real investors would deleverage proactively, which would reduce ruin probability.</li>
+            <li><strong>No Voluntary Sales:</strong> The simulated investor never adjusts the strategy or sells; only margin calls sell.</li>
             <li><strong>Monthly Margin Checks:</strong> Lenders check LTV daily; the simulator checks monthly, so dips that recover within a month never trigger a margin call.</li>
             <li><strong>One Margin Threshold:</strong> Brokers set a margin requirement per security. The simulator uses the margin call threshold both for margin calls and for whether a recurring investment can be funded.</li>
-            <li><strong>No Backtest Mode:</strong> All market paths are synthetic, generated from parametric models (GBM + jump overlay). A future backtest mode will replay realized historical monthly sequences directly, eliminating parameter-calibration disputes entirely.</li>
+            <li><strong>No Backtest Mode:</strong> All market paths are synthetic, generated from parametric models (GBM + jump overlay).</li>
         </ul>
 
   
         <h3 class="section-title-left">Economic Theory & Model Variants</h3>
         
         <div class="reference" id="reference-leverage">
-            <strong><a href="https://www.investopedia.com/terms/c/carry.asp" target="_blank">Leverage & The Spread</a>:</strong> Leveraged investing depends on <strong>positive carry</strong>: borrowing at <span id="interest-reference-1"></span> to invest at <span id="growth-reference-1"></span> captures the <span id="spread-reference-1"></span> spread on borrowed capital. The spread accrues only when markets rise; in declines, debt costs <span id="interest-reference-1b"></span> while asset value falls.
+            <strong><a href="https://www.investopedia.com/terms/c/carry.asp" target="_blank">Leverage & The Spread</a>:</strong> Leveraged investing depends on <strong>positive carry</strong>: borrowing at <span id="interest-reference-1"></span> to invest at <span id="growth-reference-1"></span> captures the <span id="spread-reference-1"></span> spread on borrowed capital, on average. In any month the market can return less than the interest; in declines, debt still costs <span id="interest-reference-1b"></span> while asset value falls.
         </div>
 
         <div class="reference">
@@ -489,7 +493,7 @@
         </div>
 
         <div class="reference">
-            <strong><a href="https://www.researchgate.net/publication/237335508_Jump-Diffusion_Stock_Return_Models_in_Finance_Stochastic_Process_Density_with_Uniform-Jump_Amplitude" target="_blank">S&amp;P 500 Jump-Diffusion Calibration</a>:</strong> The Standard Mode diffusion drift (~12.6%) derives from empirical jump-diffusion fits to S&amp;P 500 returns (e.g., Hanson &amp; Westman, 2002, and related calibrations). When jumps are ignored, the same calibration consolidates volatility to ~13.8% while the drift remains at ~12.6%. The diffusion parameters exclude crash effects; the Merton overlay captures jumps separately. This prevents understating expected returns while preserving realistic crash behavior. A future backtest mode will replay realized historical sequences directly, eliminating calibration disputes entirely.
+            <strong><a href="https://www.researchgate.net/publication/237335508_Jump-Diffusion_Stock_Return_Models_in_Finance_Stochastic_Process_Density_with_Uniform-Jump_Amplitude" target="_blank">S&amp;P 500 Jump-Diffusion Calibration</a>:</strong> The Standard Mode diffusion drift (~12.6%) derives from empirical jump-diffusion fits to S&amp;P 500 returns (e.g., Hanson &amp; Westman, 2002, and related calibrations). When jumps are ignored, the same calibration consolidates volatility to ~13.8% while the drift remains at ~12.6%. The diffusion parameters exclude crash effects; the Merton overlay captures jumps separately. This prevents understating expected returns while preserving realistic crash behavior.
         </div>
 
         <div class="reference">

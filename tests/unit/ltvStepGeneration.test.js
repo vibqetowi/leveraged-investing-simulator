@@ -30,34 +30,41 @@ function loadOrchestrator() {
     return context;
 }
 
+const leverageOf = (ltvPercent) => 100 / (100 - ltvPercent);
+
+function leverageRatios(steps) {
+    return steps.slice(1).map((ltv, i) => leverageOf(ltv) / leverageOf(steps[i]));
+}
+
 describe('generateLTVSteps', () => {
-    it('starts at 0 and produces 2% increments up to 50% with floor(50/20) = 2', () => {
-        const context = loadOrchestrator();
-        const steps = context.generateLTVSteps(50);
+    it('runs 0% to 98% (1x to 50x) in 20 steps of the same leverage ratio, 50^(1/20) = 1.21604', () => {
+        const steps = loadOrchestrator().generateLTVSteps(98);
+        expect(steps).toHaveLength(21);
         expect(steps[0]).toBe(0);
-        expect(steps).toEqual([0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50]);
-        expect(steps[steps.length - 1]).toBe(50);
+        expect(steps[20]).toBe(98);
+        // 1 − 50^(−1/20) = 1 − 0.822340 = 17.766%
+        expect(steps[1]).toBeCloseTo(17.766, 2);
+        leverageRatios(steps).forEach((ratio) => expect(ratio).toBeCloseTo(1.21604, 4));
     });
 
-    it('uses 2% steps for a 40% max LTV (floor(40/20) = 2)', () => {
-        const context = loadOrchestrator();
-        const steps = context.generateLTVSteps(40);
-        expect(steps).toEqual([0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40]);
+    it('runs 0% to 50% (1x to 2x) in 20 steps of ratio 2^(1/20) = 1.03526', () => {
+        const steps = loadOrchestrator().generateLTVSteps(50);
+        expect(steps).toHaveLength(21);
+        expect(steps[0]).toBe(0);
+        expect(steps[20]).toBe(50);
+        // 1 − 2^(−1/2) = 29.289% at the midpoint, 1.414x
+        expect(steps[10]).toBeCloseTo(29.289, 2);
+        leverageRatios(steps).forEach((ratio) => expect(ratio).toBeCloseTo(1.03526, 4));
     });
 
-    it('uses 1% step for 33% (floor(33/20) = 1) and ends cleanly at 33%', () => {
-        const context = loadOrchestrator();
-        const steps = context.generateLTVSteps(33);
-        expect(steps[0]).toBe(0);
-        expect(steps).toContain(1);
-        expect(steps).toContain(32);
-        expect(steps[steps.length - 1]).toBe(33);
+    it('keeps the base case alone at a 0% max', () => {
+        expect(loadOrchestrator().generateLTVSteps(0)).toEqual([0]);
     });
 
-    it('keeps the base case explicit in a low max LTV scenario (floor(20/20) = 1)', () => {
-        const context = loadOrchestrator();
-        const steps = context.generateLTVSteps(20);
-        expect(steps[0]).toBe(0);
-        expect(steps).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+    it('caps the max at 99% (100x)', () => {
+        const steps = loadOrchestrator().generateLTVSteps(100);
+        expect(steps[20]).toBe(99);
+        // 100^(1/20) = 1.25893
+        leverageRatios(steps).forEach((ratio) => expect(ratio).toBeCloseTo(1.25893, 4));
     });
 });

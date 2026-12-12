@@ -49,10 +49,26 @@ describe('Standard vs Custom mode field locking', () => {
         expect(document.getElementById('tailModelSelect').value).toBe('merton');
     });
 
-    it('caps the LTV slider max at 50 in standard mode and 100 in custom mode', () => {
-        expect(Number(document.getElementById('ltvSlider').max)).toBe(window.STANDARD_MODE_DEFAULTS.MAX_LTV);
+    it('locks the max purchasing LTV at 40% in standard mode and opens 0 to 99% by 0.1 in custom mode', () => {
+        const ltvSlider = document.getElementById('ltvSlider');
+        expect(Number(ltvSlider.max)).toBe(40);
+        expect(Number(ltvSlider.value)).toBe(40);
+        expect(ltvSlider.readOnly).toBe(true);
         document.getElementById('customMode').click();
-        expect(Number(document.getElementById('ltvSlider').max)).toBe(100);
+        expect(Number(ltvSlider.min)).toBe(0);
+        expect(Number(ltvSlider.max)).toBe(99);
+        expect(ltvSlider.step).toBe('0.1');
+        expect(ltvSlider.readOnly).toBe(false);
+    });
+
+    it('labels the max purchasing LTV with its leverage', () => {
+        const display = document.getElementById('ltvDisplay');
+        expect(display.textContent).toBe('40.0% / 1.7x leverage');
+        document.getElementById('customMode').click();
+        const ltvSlider = document.getElementById('ltvSlider');
+        ltvSlider.value = '98';
+        ltvSlider.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(display.textContent).toBe('98.0% / 50x leverage');
     });
 
     it('clamps the LTV slider down to the standard-mode max when switching back from a higher custom value', () => {

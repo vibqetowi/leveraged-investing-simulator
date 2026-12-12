@@ -194,8 +194,6 @@ personal project.
   squashed, so `dev` and `main` never diverge and each issue's commit stays
   on `main`.
 - `main` is not protected, by choice: the rule holds by convention.
-- `main` before this rule: `v0.1.0` to `v0.3.0`, then `81ef2ff`, the
-  untagged Claude Code setup commit.
 
 ```mermaid
 flowchart LR

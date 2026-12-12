@@ -140,8 +140,8 @@ Each precompiled composite simulator binds one oscillator and one jump mechanism
 
 1. **Oscillator:** Call the bound `runOscillator_*` mechanism and apply its multiplicative factor to `securities`.
 2. **Jump Overlay:** Call the bound `runJump_*` mechanism and apply its multiplicative factor to `securities`.
-3. **Apply Interest:** `debt *= (1 + (prime_rate + spread) / 12)`
-4. **Deposit:** `deposits[month]` (the budget `B`) repays `debt`, as cash landing in a margin account does.
+3. **Apply Interest:** `debt *= (1 + (prime_rate + spread) / 12)`, when `debt` is above zero.
+4. **Deposit:** `deposits[month]` (the budget `B`) repays `debt`, as cash landing in a margin account does. What it leaves over is cash, held as `debt` below zero: it earns nothing, and it is the first part of the month's purchase. So at `L = 0` the deposit buys itself and no debt arises, and after a margin call that sold everything, deposits repay the shortfall before anything is bought.
 5. **Margin Check:** With `m` the margin-call LTV, the available margin is `A = m × securities − debt`. If `A < 0`, the discretionary reserve is paid in first: only what the call needs, up to the reserve share of `B`, used to repay `debt`. If that's not enough, the lender sells just enough `securities` to repay `debt` down to `m`. An unused reserve is not carried to the next month.
 6. **Recurring Investment:** Read `ltv_schedule[month]` (the purchasing LTV `L`). The purchase is `C = B / (1 − L)`, drawn wholly on margin. It goes through if the buying power `A / (1 − m)` covers it (the same as "after the buy, LTV ≤ m"), adding `C` to both `securities` and `debt`; otherwise it is skipped this month. After a margin call `A` is 0, so the buy is skipped. Nothing is borrowed to bring the portfolio's LTV back to `L`.
 

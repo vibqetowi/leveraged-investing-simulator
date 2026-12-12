@@ -120,7 +120,7 @@ function setMode(mode) {
     const standardDefaults = getStandardDefaults();
 
     if (isStandard) {
-        // Standard Mode: locked Max Test LTV (defaults to 40%)
+        // Standard Mode: locked max purchasing LTV (40%)
         if (ltvSlider) {
             ltvSlider.max = standardDefaults.MAX_LTV;
             ltvSlider.value = standardDefaults.MAX_LTV;
@@ -148,9 +148,9 @@ function setMode(mode) {
         // Calculate loan amount from LTV and collateral
         updateLoanFromSlider();
     } else {
-        // Custom Mode: unlocked Max Test LTV (up to 100%)
+        // Custom Mode: unlocked max purchasing LTV, 0 to 99% by 0.1
         if (ltvSlider) {
-            ltvSlider.max = 100;
+            ltvSlider.max = DEFAULT_INPUTS.CUSTOM_MAX_LTV;
             setInputLocked(ltvSlider, false);
         }
         if (loanAmountInput) {
@@ -168,11 +168,18 @@ function updateLoanFromSlider() {
     const ltv = parseFloat(ltvEl.value) || 0;
     const collateral = parseFloat(document.getElementById('assetValue').value) || 0;
     const loanAmount = (collateral * ltv / 100).toFixed(0);
-    
-    const display = document.getElementById('ltvDisplay');
-    if (display) display.innerText = ltv;
+
+    updateLtvDisplay(ltv);
     const loanAmountInput = document.getElementById('loanAmount');
     if (loanAmountInput) loanAmountInput.value = loanAmount;
+}
+
+/**
+ * Show the max purchasing LTV with its leverage ratio beside the input
+ */
+function updateLtvDisplay(ltvPercent) {
+    const display = document.getElementById('ltvDisplay');
+    if (display) display.textContent = CopywritingHelpers.getPurchasingLtvLabel(ltvPercent);
 }
 
 /**
@@ -186,8 +193,7 @@ function updateLoanFromDirectInput() {
     // Update input and display
     const ltvEl = document.getElementById('ltvSlider');
     if (ltvEl) ltvEl.value = Math.round(ltv);
-    const display = document.getElementById('ltvDisplay');
-    if (display) display.innerText = Math.round(ltv);
+    updateLtvDisplay(Math.round(ltv));
 }
 
 /**
@@ -720,10 +726,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (ltvEl) {
         ltvEl.value = DEFAULT_INPUTS.STARTING_LTV;
     }
-    const ltvDisplay = document.getElementById('ltvDisplay');
-    if (ltvDisplay) {
-        ltvDisplay.innerText = DEFAULT_INPUTS.STARTING_LTV;
-    }
+    updateLtvDisplay(DEFAULT_INPUTS.STARTING_LTV);
     
     // Calculate and set initial loan amount
     const initialLoanAmount = (DEFAULT_INPUTS.STARTING_DEPOSIT * DEFAULT_INPUTS.STARTING_LTV / 100).toFixed(0);
@@ -781,8 +784,8 @@ function renderHistogram(strategyIndex) {
             outcomes[wealth <= totalDeposits ? 'ruin' : 'survived'].push(wealth);
         });
         traces.push(
-            { x: outcomes.ruin, type: 'histogram', histnorm: 'probability', name: 'DCA Ruin', opacity: ruinOpacity, marker: { color: chartColors.ruin } },
-            { x: outcomes.survived, type: 'histogram', histnorm: 'probability', name: 'DCA Survived', opacity: outcomeOpacity, marker: { color: chartColors.dcaSurvival } }
+            { x: outcomes.ruin, type: 'histogram', histnorm: 'probability', name: 'DCA below deposits', opacity: ruinOpacity, marker: { color: chartColors.ruin } },
+            { x: outcomes.survived, type: 'histogram', histnorm: 'probability', name: 'DCA above deposits', opacity: outcomeOpacity, marker: { color: chartColors.dcaSurvival } }
         );
     } else {
         traces.push({

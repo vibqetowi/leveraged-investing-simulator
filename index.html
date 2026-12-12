@@ -232,7 +232,8 @@
                 <label>Max Purchasing LTV (%) <div class="tooltip-icon">?</div></label>
                 <div class="tooltip-popup">The simulator automatically tests a full spectrum of strategies from <strong>0%</strong> (DCA baseline) up to this maximum LTV, using roughly 20 pretty steps so the range is smooth and readable. In Standard Mode this value is locked at <span id="max-ltv-tooltip"></span>. In Custom Mode it is unlocked for custom exploration.</div>
             </div>
-            <input type="number" id="ltvSlider" step="1" value="40" min="0" max="100">
+            <input type="number" id="ltvSlider" step="0.1" value="40" min="0" max="99">
+            <span id="ltvDisplay" class="ltv-display"></span>
         </div>
         <input type="hidden" id="loanAmount" value="0">
         <div class="input-group" id="interestRateGroup">
@@ -512,7 +513,7 @@
         </div>
 
         <div class="reference">
-            <strong><a href="https://www.nber.org/system/files/working_papers/w5793/w5793.pdf" target="_blank">Lifecycle Investing</a>:</strong> Ayres & Nalebuff's paper is a classic argument for using leverage earlier in life, when the investor has more time and human capital to absorb drawdowns.
+            <strong><a href="https://www.nber.org/papers/w14094" target="_blank">Lifecycle Investing</a>:</strong> Ayres & Nalebuff's paper is a classic argument for using leverage earlier in life, when the investor has more time and human capital to absorb drawdowns.
         </div>
 
 </div>

@@ -60,6 +60,16 @@ describe('CopywritingHelpers', () => {
         expect(window.CopywritingHelpers.getMaxLTVText()).toBe(`${window.STANDARD_MODE_DEFAULTS.MAX_LTV}%`);
     });
 
+    it.each([
+        [98, '98.0% / 50x leverage'],
+        [99, '99.0% / 100x leverage'],
+        [50, '50.0% / 2x leverage'],
+        [40, '40.0% / 1.7x leverage'],
+        [0, '0.0% / 1x leverage']
+    ])('labels a %s% purchasing LTV with its leverage 1 / (1 − LTV)', (ltvPercent, label) => {
+        expect(window.CopywritingHelpers.getPurchasingLtvLabel(ltvPercent)).toBe(label);
+    });
+
     it('puts the median, deposits and the leverage impact into the strategy narrative', () => {
         const narrative = window.CopywritingHelpers.getStrategySummaryNarrative(0.1, 90, 64000, 60000, 4000, 50000);
         expect(narrative.outcomes).toContain('$64,000 against $50,000 in deposits');

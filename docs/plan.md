@@ -1,29 +1,35 @@
 # Plan
 
-Goal, in order: **CI for the release workflow (F) → Merton inputs (H) →
-leveraged DCA engine (C2) → discretionary reserve (D) → copy after the
-calculator keeps only planned promises (L) → DataFlow.md follows the
-review (I).** The simulator models one behaviour: an investor with a
+Goal, in order: **the text before the calculator rethought (M) → the
+benchmark runs again (N) → CI for the release workflow (F) → Merton
+inputs (H) → leveraged DCA engine (C2) → discretionary reserve (D) →
+copy after the calculator keeps only planned promises (L) → DataFlow.md
+follows the review (I).** The simulator models one behaviour: an investor with a
 monthly budget and a margin account sets a recurring buy larger than the
 budget, lets the margin account lend the difference, and meets margin
 calls when they come. Every purchase is made at the same purchasing LTV,
 whatever the portfolio's own LTV is. The docs and copy lead the code
 ([DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)).
 
-State, checked 2026-12-11: `dev` at `09744ad`, one commit ahead of
-`origin/dev`. C1 part 2 is written and uncommitted (below). Open issues:
-#4 (bug fixes, `ac73b09`), #6 (architecture review, `8c1ac7e`), #7
-(brandbook, `20b231a`), each landed on `dev` and closed when the release
-reaches `main`; #5 (C1), closed by part 2's commit. F, H, C2, D, L and I
-open their issues under their `/go`.
+State, checked 2026-12-11: `dev` at `62ccab1` (#5 part 2, "Say each
+idea of the text before the calculator once"), with M uncommitted on
+it. Open issues: #4 (bug fixes, `ac73b09`), #6
+(architecture review, `8c1ac7e`), #7 (brandbook, `20b231a`), each landed
+on `dev` and closed when the release reaches `main`; #5 (leveraged DCA
+in the docs and copy): parts 1 (`748ec7e`) and 2 (`62ccab1`) landed,
+part 3 is M. N, F, H, C2, D, L and I open their issues under their `/go`.
 
 ## Commits
 
-- **C1 part 2. The text before the calculator, MECE** (#5): landed,
-  uncommitted. Message in `temp/commit-message-C1.txt`, ends
-  `Closes #5`; squashed into part 1 before the release.
-- **F. CI for the release workflow** (F.1 to F.3): next, signed off,
-  waiting for `/go F`.
+- **M. The text before the calculator, rethought** (#5 part 3): landed,
+  uncommitted (`index.html`, `scripts/copywritingHelper.js`,
+  `tests/unit/leveragedDcaCopy.test.js`, `docs/plan.md`); message in
+  `temp/commit-message-M.txt`. Squashed into #5's commit before the
+  release.
+- **N. The benchmark runs again** (N.1 to N.3): next. Bug fix; N.1 and
+  N.2 signed off, N.3 waits for your rerun of the integration tests.
+- **F. CI for the release workflow** (F.1 to F.3): signed off, after N
+  (both change the benchmark's CI job).
 - **H. Merton inputs reach the engine** (H.1 to H.4): signed off; before
   C2 (both change `math.ts`).
 - **C2. Leverage engine: leveraged DCA** (C2.1 to C2.12): signed off;
@@ -39,23 +45,25 @@ open their issues under their `/go`.
 
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
+| N.3 | Raise the integration tests' timeout from 20 s to 60 s. | [ ] | Only if your rerun of the file alone passes (Your steps, Now): then the timeouts are contention, 26 Node workers each compiling the WASM while other test files run, and a timeout is not a compared output (development-shared.md, Tests). If it fails alone too, I diagnose instead. | |
 
 ## Your steps
 
-### Now: test and commit C1 part 2
+### Now
 
-- Run the suite: the hook refused `npm test` to me although
-  `.claude/agent-profile.json` lists it (C1 report).
-- Rebuild `build/`: C1.52 changed comments in `assembly/index.ts` and
-  `assembly/stats.ts`, and `build/sim.wasm.map` and `build/stats.wasm.map`
-  carry their source text.
+- Commit M and push `dev`, so CI's Tests job runs on it: the push also
+  settles whether the three integration timeouts you saw happen on CI
+  too (they passed on `09744ad`). Then `/gh` posts `temp/gh/5.md` as
+  issue #5's body (its part 3 paragraph describes M as first planned).
+- Run the integration file alone and report pass or fail with its
+  duration: it settles N.3.
 - `git branch -D backup/pre-rewrite`, once you no longer need the
   pre-rewrite history.
 
 ### Before the next release
 
-- Squash C1 part 2 into part 1, so `dev` keeps one commit per issue. I
-  write the rebase when part 2 is committed.
+- Squash #5's parts 2 and 3 (M) into part 1, so `dev` keeps one commit
+  per issue. I write the rebase once M is committed.
 
 ### After commits H, C2 and D
 
@@ -69,6 +77,8 @@ open their issues under their `/go`.
 
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
+| N.1 | The benchmark passes `statsConfig`, as the page does. | [x] | Bug fix: CI's performance job fails on it ("reading 'retainedPercentile'", run 48897468763). | |
+| N.2 | One test harness for the orchestrator, shared by the integration test and the benchmark. | [x] | CRAFT-3: the benchmark's copy of it drifted, which is N.1's bug. | |
 | F.3 | `_config.yml` excludes all of `docs/` from the Pages site, not only `docs/DataFlow.md`. | [x] | Your answer (2026-12-11): none of `docs/` is for the page's reader. | |
 | L.1 | Cut the "future backtest mode … eliminating calibration disputes entirely" promise (`index.html:444`, `:467`). | [x] | Your answer: cut both. | |
 | I.2 | DataFlow.md marks each section Implemented, Planned (commit) or Long-term; the other oscillators (GARCH, MS-GARCH, Heston) and the stochastic prime are parked as one long-term project; the saga IDs and the deposit-model part of the function names are cut. | [x] | Your answer: "other oscillators are parked". The rest takes my recommendation ([I in full](#i-dataflowmd-follows-the-review-i1-i2)). | |
@@ -96,32 +106,32 @@ open their issues under their `/go`.
 
 ## The items in full
 
-### C1 part 2. The text before the calculator, MECE (landed, uncommitted)
+### N. The benchmark runs again (N.1 to N.3)
 
-Written under `/go C1`, 2026-12-11, as C1-lines was proposed (C1.55
-taken with the `/go`):
+CI's performance job fails because the worker reads `statsConfig`
+(added in `ba0f512`) and the benchmark doesn't send it (run 48897468763: "Strategy 0:
+TypeError: Cannot read properties of undefined (reading
+'retainedPercentile')"). `tests/perf/performanceBenchmark.js:102-123`
+builds its inputs without it; the integration test
+(`tests/integration/orchestrator-worker-wasm.test.js:100-107`) has it.
+Both files carry their own `loadOrchestrator` and Node worker wrapper.
 
-- `scripts/copywritingHelper.js`: sections reordered (mechanics, Nerds
-  box, "Isn't This Insane?", maths box, "What the Simulator Calculates");
-  lines L2.2, L3.1 to L3.5, L4.1 to L4.5, L5.1, L5.4, L5.5 as proposed;
-  Ayres and Nalebuff cut (C1.54); the stray `</div>` removed (C1.51).
-- `index.html`: L1.1 and L1.2 (K1, K2); the Portfolio Modeling
-  Assumption box moved before Standard Mode Assumptions (L2.3).
-- K2's source: the SPIVA U.S. Year-End 2024 scorecard
-  (`spglobal.com/spdji/en/spiva/article/spiva-us-year-end-2024`). From
-  S&P's page as a search result showed it, 2026-12-11: over the 15 years
-  to December 2024, no category had a majority of active managers
-  outperform. The page itself wasn't read in full (the fetch failed).
-- C1.52: `documentation/DataFlow.md` → `docs/DataFlow.md` in
-  `assembly/index.ts`, `assembly/stats.ts`, `config.js`,
-  `scripts/simulationOrchestrator.js`; `_config.yml` excludes
-  `docs/DataFlow.md` (F.3 proposes all of `docs/`).
-- Tests, `tests/unit/leveragedDcaCopy.test.js`: the order test follows the
-  new outline; new tests: each idea once, the risks section's three
-  facts and its Wealthsimple link, the SPIVA link, the preamble's divs
-  balanced. Not run (Your steps).
-- Docs: `docs/gap-audit.md` gap 3 closed (the citation is cut);
-  `docs/DEVELOPMENT.md`, Checks, says the hook refuses `npm test`.
+**The local timeouts (your run, 2026-12-11):** the three tests that
+timed out are the integration file's. `62ccab1` changed only comments in
+the code it runs (`git show 62ccab1`) and not `build/sim.wasm` (only its
+`.map`), and CI ran the same tests green on `09744ad`. So part 2 didn't
+cause them; each test starts 26 Node workers that compile the WASM at
+once ([architecture review](architecture-review.md), finding 2), and the
+run took 95 s with 75% in imports. Unverified: whether the file passes
+alone on your machine (Your steps).
+
+- N.1 `tests/perf/performanceBenchmark.js`: inputs come from N.2's
+  builder, with `statsConfig`.
+- N.2 `tests/helpers/orchestratorHarness.js`: `loadOrchestrator`,
+  `createNodeWorkerConstructor`, `buildSimulationInputs(overrides)`;
+  the integration test and the benchmark call it. Tests: the
+  integration test is its test.
+- N.3 the integration tests' timeout 60 s (row awaiting your rerun).
 
 ### F. CI for the release workflow (F.1 to F.3)
 

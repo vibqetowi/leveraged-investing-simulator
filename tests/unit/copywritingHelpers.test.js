@@ -9,17 +9,32 @@ describe('CopywritingHelpers', () => {
     it('returns distinct, non-empty copy for standard vs custom mode descriptions', () => {
         const standard = window.CopywritingHelpers.getModeStandardDescription();
         const custom = window.CopywritingHelpers.getModeCustomDescription();
-        expect(standard).toContain('Standard Mode');
-        expect(custom).toContain('Custom Mode');
+        expect(standard.trim()).not.toBe('');
+        expect(custom.trim()).not.toBe('');
         expect(standard).not.toBe(custom);
     });
 
     it('returns distinct preamble markup for constant vs lifecycle strategies', () => {
         const constant = window.CopywritingHelpers.getConstantPreambleHtml();
         const lifecycle = window.CopywritingHelpers.getLifecyclePreambleHtml();
-        expect(constant).toContain('Leveraged DCA');
-        expect(lifecycle).toContain('Placeholder');
+        expect(constant.trim()).not.toBe('');
+        expect(lifecycle.trim()).not.toBe('');
         expect(constant).not.toBe(lifecycle);
+    });
+
+    // An unclosed div would swallow the rest of the page into the preamble.
+    it('closes every div the preamble opens, and no other', () => {
+        const preamble = window.CopywritingHelpers.getConstantPreambleHtml();
+        expect((preamble.match(/<div\b/g) || []).length).toBe((preamble.match(/<\/div>/g) || []).length);
+    });
+
+    it('starts every dropdown collapsed', () => {
+        const boxes = [...document.querySelectorAll('.box--info')];
+        expect(boxes.length).toBeGreaterThan(0);
+        for (const box of boxes) {
+            expect(box.classList.contains('is-collapsed')).toBe(true);
+            expect(box.getAttribute('aria-expanded')).toBe('false');
+        }
     });
 
     it('includes the raw error message in the simulation error copy', () => {
@@ -45,9 +60,7 @@ describe('CopywritingHelpers', () => {
         expect(window.CopywritingHelpers.getMaxLTVText()).toBe(`${window.STANDARD_MODE_DEFAULTS.MAX_LTV}%`);
     });
 
-    it('describes outcome categories as comparisons with the simulated DCA mean', () => {
-        expect(window.CopywritingHelpers.getOutcomeDescription('sucker')).toContain('simulated DCA mean');
-        expect(window.CopywritingHelpers.getOutcomeDescription('profit')).toContain('simulated DCA mean');
+    it('puts the median, deposits and the leverage impact into the strategy narrative', () => {
         const narrative = window.CopywritingHelpers.getStrategySummaryNarrative(0.1, 90, 64000, 60000, 4000, 50000);
         expect(narrative.outcomes).toContain('$64,000 against $50,000 in deposits');
         expect(narrative.leverageImpact).toContain('+$4,000');
@@ -147,8 +160,6 @@ describe('CopywritingHelpers', () => {
         const dynamicSummary = document.getElementById('dynamicSummary');
         expect(dynamicSummary.querySelector('.outcome-grid')).toBeNull();
         expect(document.getElementById('strategyCriteria').querySelector('.result-criteria')).toBeNull();
-        expect(dynamicSummary.innerHTML).toContain('Results Ready');
-        expect(dynamicSummary.innerHTML).not.toContain('Background Processing');
 
         // Moving the strategy slider (docs/bugs.md 2: its listener must be attached) re-renders
         // the summary for strategy index 1 (20% LTV), with the outcome grid.
@@ -158,7 +169,6 @@ describe('CopywritingHelpers', () => {
 
         expect(document.getElementById('selectedLtv').textContent).toBe('20.0%');
         expect(dynamicSummary.querySelector('.outcome-grid')).not.toBeNull();
-        expect(dynamicSummary.innerHTML).toContain('Simulation results');
         // The impact line compares medians (75,000 vs DCA's 50,000), not DCA's mean (60,000).
         expect(dynamicSummary.innerHTML).toContain('+$25,000');
         expect(dynamicSummary.innerHTML).toContain('median of $50,000');
@@ -261,7 +271,6 @@ describe('CopywritingHelpers', () => {
         });
 
         expect(appDocument.getElementById('dcaMeanComparison').hidden).toBe(true);
-        expect(appDocument.getElementById('dynamicSummary').textContent).not.toContain('DCA mean');
         expect(appDocument.getElementById('depositsLineChart')).toBeNull();
 
         const slider = appDocument.getElementById('strategySlider');

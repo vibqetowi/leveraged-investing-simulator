@@ -88,7 +88,7 @@ async function runOneConfig(config) {
     }
 
     // Per-worker entries are named "strategy-N:run-simulation" / "strategy-N:run-stats"; roll them
-    // up into one representative figure per config instead of tracking all 21-26 individually.
+    // up into one representative figure per config instead of tracking all 21 individually.
     const simDurations = phaseTimings.filter((e) => e.name.endsWith(':run-simulation')).map((e) => e.duration);
     const statsDurations = phaseTimings.filter((e) => e.name.endsWith(':run-stats')).map((e) => e.duration);
 

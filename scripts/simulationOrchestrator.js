@@ -95,30 +95,28 @@ function runStrategyWorker(strategyIndex, inputs, WorkerConstructor = Worker) {
     });
 }
 
+const LTV_STEP_INTERVALS = 20;
+const MAX_PURCHASING_LTV_PERCENT = 99;
+
 /**
- * Generates a spectrum of LTV strategies starting explicitly at 0% (base case) and ending at maxLTVPercent.
- * Conceptual specification:
- * 1. Compute rawStep = maxLTV / 20
- * 2. Floor rawStep (Math.floor(maxLTV / 20)), with a minimum step of 0.5%
- * 3. Add steps consecutively until hitting max or within 0.5% of max
- * 4. Append max if not already the final step
+ * The purchasing LTVs (%) of the strategies, from 0% (the DCA base case) to maxLTVPercent,
+ * spaced evenly in leverage 1 / (1 − LTV) on a log scale: each step multiplies the leverage
+ * by the same ratio, so 0% to 98% runs 1x to 50x in 20 steps. Even LTV steps would crowd the
+ * strategies at low leverage and leave one or two between 10x and 50x.
  */
 function generateLTVSteps(maxLTVPercent) {
-    const safeMax = Number.isFinite(maxLTVPercent) ? Math.max(0, maxLTVPercent) : 0;
+    const safeMax = Number.isFinite(maxLTVPercent)
+        ? Math.min(Math.max(0, maxLTVPercent), MAX_PURCHASING_LTV_PERCENT)
+        : 0;
     if (safeMax === 0) return [0];
 
-    const flooredStep = Math.floor(safeMax / 20);
-    const stepPercent = Math.max(0.5, flooredStep);
+    const maxLeverage = 100 / (100 - safeMax);
     const steps = [0];
-
-    for (let value = stepPercent; value <= safeMax - 0.5; value += stepPercent) {
-        steps.push(Number(value.toFixed(6)));
+    for (let i = 1; i < LTV_STEP_INTERVALS; i++) {
+        const leverage = Math.pow(maxLeverage, i / LTV_STEP_INTERVALS);
+        steps.push(Number((100 * (1 - 1 / leverage)).toFixed(6)));
     }
-
-    if (steps[steps.length - 1] !== safeMax) {
-        steps.push(Number(safeMax.toFixed(6)));
-    }
-
+    steps.push(safeMax);
     return steps;
 }
 

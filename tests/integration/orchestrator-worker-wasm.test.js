@@ -51,10 +51,11 @@ describe('orchestrator to worker to WASM integration', () => {
             WorkerConstructor: createNodeWorkerConstructor(workerInstances)
         });
 
-        expect(workerInstances).toHaveLength(26);
+        // 0% to 50% in 20 steps of leverage: 21 strategies, one worker each.
+        expect(workerInstances).toHaveLength(21);
         expect(result).not.toBeNull();
         expect(result.benchmark).not.toBeNull();
-        expect(result.strategies).toHaveLength(26);
+        expect(result.strategies).toHaveLength(21);
         expect(result.benchmark.months).toBe(12);
         expect(result.benchmark.scenarios).toBe(1);
         expect(result.benchmark.finalWealthArray).toHaveLength(1);

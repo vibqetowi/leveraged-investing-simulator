@@ -2,10 +2,9 @@
 
 [DataFlow.md](DataFlow.md) (the design aimed at) weighed against the code,
 section by section: what the doc says, what the code does, which is better,
-and what to do. Checked on 2026-11-09 against `dev` at `81ef2ff` plus the
-uncommitted commits E (bug fixes) and C1 (DataFlow.md's leveraged-DCA
-rewrite). Commit B of [docs/plan.md](plan.md). Until a point here is acted
-on, [DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)
+and what to do. Checked on 2026-11-09 against the code of `ac73b09` and
+the design of `748ec7e`. Until a point here is acted on,
+[DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)
 still holds for it.
 
 ## Bottom line
@@ -17,22 +16,14 @@ matter:
 
 | # | Finding                                                                                                                                                                                            | Cost of leaving it                                                                                                                                                                                                                  | Recommendation                                                                                                                                            | Plan                                                                                                                                                                                 |
 | - | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1 | Every worker holds the full raw tensor (every scenario × every month × 3 states) three times: in `sim.wasm`'s 192 MB output buffer, in a JS copy, and in `stats.wasm`'s 192 MB input buffer. | About 260 MB written per strategy worker, ~5 GB across the 20 that run at once; likely a large part of the 2–4 s `wasm-init` per worker in your log (unmeasured); and a hard cap: a 40-year loan overflows the buffer and fails. | Stats need far less than the tensor. Accumulate them while simulating, and drop the tensor (diagram R1).                                                  | G.1 becnhmark first before any fix                                                                                                                                                   |
-| 2 | Each worker fetches and compiles both WASM modules itself, and 21 workers start at once whatever the machine's core count.                                                                         | Compile time paid 21 times; cores oversubscribed.                                                                                                                                                                                   | Compile once in the orchestrator and hand the module to a pool of `navigator.hardwareConcurrency` workers.                                              | G.2                                                                                                                                                                                  |
-| 3 | The 20 leveraged strategies wait for the whole DCA run before they start (~3 s of a ~13.6 s run in your log), though only their stats need DCA's mean.                                             | ~20% of the run spent waiting.                                                                                                                                                                                                      | Start all simulations together; only each strategy's outcome split waits for DCA's mean.                                                                  | G.3                                                                                                                                                                                  |
-| 4 | When a worker fails, the others run on (up to their 10-minute timeout) and the error surfaces only after `Promise.all` rejects.                                                                  | Wasted CPU after a failure.                                                                                                                                                                                                         | Terminate the others on the first failure. The doc's request IDs and job state machine aren't needed while the Calculate button is disabled during a run. | G.4                                                                                                                                                                                  |
-| 5 | Custom mode's Merton inputs (jump intensity, mean, volatility) are editable but never read; the engine hard-codes its jumps (`math.ts:43-49`).                                                   | The page lets you change parameters that change nothing.                                                                                                                                                                            | Pass them to the engine, as Merton's model defines them. A bug fix.                                                                                       | H comment: tyou should change the inputs of the calculator intlleigently dependinf on the simulation engine chosen <br /><br />whicy are we expisoing endpoints that are useless??? |
+| 1 | Every worker holds the full raw tensor (every scenario × every month × 3 states) three times: in `sim.wasm`'s 192 MB output buffer, in a JS copy, and in `stats.wasm`'s 192 MB input buffer. | About 260 MB written per strategy worker, ~5 GB across the 20 that run at once; likely a large part of the 2–4 s `wasm-init` per worker in your log (unmeasured); and a hard cap: a simulation period past 33 years overflows the DCA benchmark's buffer and fails. | Stats need far less than the tensor. Accumulate them while simulating, and drop the tensor (diagram R1).                                                  | [Long-term project 3](long_term_plan.md), benchmark first; the period is capped at 33 years meanwhile ([plan](plan.md), P.6)                                                                                                                                                   |
+| 2 | Each worker fetches and compiles both WASM modules itself, and 21 workers start at once whatever the machine's core count.                                                                         | Compile time paid 21 times; cores oversubscribed.                                                                                                                                                                                   | Compile once in the orchestrator and hand the module to a pool of `navigator.hardwareConcurrency` workers.                                              | Long-term project 3                                                                                                                                                                                  |
+| 3 | The 20 leveraged strategies wait for the whole DCA run before they start (~3 s of a ~13.6 s run in your log), though only their stats need DCA's mean.                                             | ~20% of the run spent waiting.                                                                                                                                                                                                      | Start all simulations together; only each strategy's outcome split waits for DCA's mean. Once that split is made against each scenario's own DCA twin ([plan](plan.md), P), only the summary's median line needs the DCA run.                                                                  | Long-term project 3                                                                                                                                                                                  |
+| 4 | When a worker fails, the others run on (up to their 10-minute timeout) and the error surfaces only after `Promise.all` rejects.                                                                  | Wasted CPU after a failure.                                                                                                                                                                                                         | Terminate the others on the first failure. The doc's request IDs and job state machine aren't needed while the Calculate button is disabled during a run. | Long-term project 3                                                                                                                                                                                  |
+| 5 | Custom mode's Merton inputs (jump intensity, mean, volatility) are never read; the engine hard-codes its jumps (`math.ts:43-49`). Their groups also carry `is-hidden` and nothing shows them, so no reader sees them today.                                                   | Custom mode can't change the crash model.                                                                                                                                                                            | Pass them to the engine, as Merton's model defines them. A bug fix.                                                                                       | [Plan](plan.md), H (H.5 shows each model's inputs only when it is selected)   |
 
 The rest are doc corrections (the code is better, or the doc contradicts
-itself): commit I.
-
-```mermaid
-flowchart LR
-    B["B: this review"] --> G["G: leaner, faster pipeline (proposal)"]
-    B --> H["H: Merton inputs reach the engine (bug fix)"]
-    B --> I["I: DataFlow.md follows these verdicts (docs, after C1)"]
-    B --> C2["C2: findings for the engine change"]
-```
+itself): [plan](plan.md), I.
 
 ## 1. Saga and fan-out
 
@@ -58,15 +49,15 @@ can't overlap another: Calculate is disabled until it ends). Cancelling on
 failure is right and cheap.
 
 **Recommendation:** keep promises, no IDs. Start every simulation at once
-and make only the stats step wait for DCA's mean (G.3); terminate the rest
-on the first failure (G.4). The doc describes that (I).
+and make only the stats step wait for DCA's mean; terminate the rest
+on the first failure (both long-term project 3). The doc describes that (I).
 
 ```mermaid
 flowchart TB
     subgraph Today["Today"]
         T1["DCA: sim + stats (~3 s)"] --> T2["20 strategies: sim + stats, in parallel"]
     end
-    subgraph Rec["Recommended (G.3)"]
+    subgraph Rec["Recommended (project 3)"]
         R1["all 21 sims start together"] --> R2["DCA stats → DCA mean"]
         R1 --> R3["each strategy's stats wait only for DCA mean"]
         R2 --> R3
@@ -126,12 +117,9 @@ schedule means (the purchasing LTV), not how it's built.
 
 ## 5. Monthly step order and the engine change (C2)
 
-The doc already describes leveraged DCA (C1's rewrite); the code still
-holds the portfolio at a target LTV (`math.ts:153-211`). Closing that gap
-is C2. The architecture needs no change for it: the purchase rule lives in
-one place, `runGenericSimulationTemplate` (`math.ts:172-173`, `deposit` and
-`purchaseToRestoreTargetLTV`), and the schedule already carries one LTV per
-month. Three findings for C2 (sent to the session planning it):
+Settled by C2 (issue #9), which made `runGenericSimulationTemplate`
+follow the doc's step order; the architecture needed no change for it.
+Its three findings, all in C2:
 
 - **A wiped-out account.** When a fall leaves debt above the securities,
   the margin call sells everything and debt remains (`math.ts:190`). Under
@@ -160,7 +148,7 @@ month. Three findings for C2 (sent to the session planning it):
 | `stats.wasm`                | mean, median, p90, survival, outcome categories summing to all scenarios, histogram | matches since E.12 (all runs counted, histogram trimmed)                                                  | keep                                                  |
 | `simulationWorker.js`       | raw tensors stay in the worker                                                      | they do, but copied through JS (`simulationWorker.js:77-79, 104-127`)                                   | finding 1                                             |
 | `simulationOrchestrator.js` | saga                                                                                | two tiers, no IDs, no cancel                                                                              | section 1                                             |
-| `calculatorHandler.js`      | reads inputs, resolves the provider                                                 | matches; also writes to a `summaryCurrentLtv` element `index.html` doesn't have (lines 360-363, dead) | drop the dead lines with G or H                       |
+| `calculatorHandler.js`      | reads inputs, resolves the provider                                                 | matches; also writes to a `summaryCurrentLtv` element `index.html` doesn't have (lines 360-363, dead) | dead code: [long-term project 2](long_term_plan.md)   |
 | `math.wasm`                 | not in the doc                                                                      | built by `asbuild:math`, loaded by nothing                                                              | already parked: `docs/long_term_plan.md`, project 2 |
 
 **Seed:** runs use `Math.random()` seeded per instance, so no two runs are
@@ -178,7 +166,7 @@ scenarios. All of it can be accumulated while simulating.
 
 **Recommendation:** replace it with "every scenario contributes to every
 statistic", and make the per-month sums and per-scenario results the
-contract (G.1, then I).
+contract (long-term project 3, then I).
 
 **R1, what crosses from simulation to stats:**
 
@@ -188,7 +176,7 @@ flowchart TB
         A1["sim.wasm writes S × (M+1) × 3 values (86 MB at S = 10,000, M = 360)"] --> A2["JS copies them (86 MB)"] --> A3["stats.wasm input buffer (86 MB of 192 MB)"]
         A3 --> A4["stats sort S final wealths, sum per month"]
     end
-    subgraph Rec["Recommended (G.1): accumulate while simulating"]
+    subgraph Rec["Recommended (project 3): accumulate while simulating"]
         B1["sim keeps, per scenario: final wealth, margin-call flag (2 × S values)"]
         B2["sim keeps, per month: sum of securities, sum of debt (2 × (M+1) values)"]
         B1 --> B3["stats: sort S values, divide sums by S (~0.2 MB in all)"]
@@ -198,12 +186,12 @@ flowchart TB
 
 The figures are computed from the code's buffer sizes and your run's
 dimensions (10,000 scenarios, 360 months, 3 states), not measured; the
-~5 GB is the 20 strategy workers of the second tier at ~260 MB each. G.1
-also removes the 24-million-value cap, and with it the failure at loan
-periods past about 39 years (20,000 DCA scenarios × 481 months × 3 =
-28.9M).
+~5 GB is the 20 strategy workers of the second tier at ~260 MB each. Project 3
+also removes the 24-million-value cap, and with it the failure at
+simulation periods past 33 years (20,000 DCA scenarios × 409 months × 3
+= 24.5M at 34 years).
 
-**G1, what calls what after G (a large refactor, so diagrams before code):**
+**G1, what calls what after long-term project 3 (a large refactor, so diagrams before code):**
 
 ```mermaid
 sequenceDiagram
@@ -226,7 +214,7 @@ sequenceDiagram
 ## What this review doesn't settle
 
 - Whether indirect calls in the hot loop cost anything measurable
-  (section 2): `npm run perf` before and after G answers it.
+  (section 2): `npm run perf` before and after project 3 answers it.
 - The browser's actual memory use: the figures above are arithmetic. The
   DevTools Memory panel during a run would confirm them; a step for the
-  user, after G if wanted.
+  user, after project 3 if wanted.

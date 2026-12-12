@@ -89,6 +89,16 @@ const CopywritingHelpers = {
     },
 
     /**
+     * Label of a purchasing LTV with its leverage ratio, 1 / (1 − LTV):
+     * 98 → "98.0% / 50x leverage", 40 → "40.0% / 1.7x leverage"
+     */
+    getPurchasingLtvLabel(ltvPercent) {
+        const ltv = Number.isFinite(ltvPercent) ? Math.min(Math.max(ltvPercent, 0), 99) : 0;
+        const leverage = Number((100 / (100 - ltv)).toFixed(1));
+        return `${ltv.toFixed(1)}% / ${leverage}x leverage`;
+    },
+
+    /**
      * Calculate spread between growth and effective borrowing rate
      */
     getSpreadText() {

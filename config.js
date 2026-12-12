@@ -45,7 +45,7 @@ const STANDARD_MODE_DEFAULTS = {
     GROWTH_RATE: 12.64,         // Historical S&P 500 return (%)
     VOLATILITY: 13.75,         // Standard deviation of annual returns (%)
     MARGIN_CALL_LTV: 60.0,    // Conservative liquidation threshold (%)
-    MAX_LTV: 40             // Maximum LTV allowed in Standard Mode (%)
+    MAX_LTV: 40             // Max purchasing LTV, locked in Standard Mode (%)
 };
 
 function getEffectiveBorrowingRate(primeRate = STANDARD_MODE_DEFAULTS.PRIME_RATE, spreadRate = STANDARD_MODE_DEFAULTS.SPREAD_RATE) {
@@ -78,8 +78,8 @@ const DEFAULT_INPUTS = {
     LOAN_PERIOD: STANDARD_MODE_DEFAULTS.PERIOD_YEARS,
     MONTHLY_BUDGET: 500,       // Default monthly budget ($)
     STARTING_DEPOSIT: 10000,   // Default collateral value ($)
-    STARTING_LTV: 40.0,        // Default max test LTV (%)
-    MAX_LTV: 50.0              // Default max test LTV (%)
+    STARTING_LTV: 40.0,        // Default max purchasing LTV (%)
+    CUSTOM_MAX_LTV: 99.0       // Highest max purchasing LTV in Custom Mode (%): 100x leverage; the engine clamps at 0.99
 };
 
 // UI Constants

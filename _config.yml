@@ -7,7 +7,7 @@ exclude:
   - package-lock.json
   - assembly/
   - asconfig.json
-  - docs/DataFlow.md
+  - docs/
   - LICENCE
   - README.md
   - .gitignore

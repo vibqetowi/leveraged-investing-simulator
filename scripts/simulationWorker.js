@@ -1,11 +1,21 @@
 /**
  * WASM bridge for one strategy. The simulator returns raw tensors; the stats
  * module consumes that tensor and returns chart-ready aggregates.
+ *
+ * Every request carries the run's seed. AssemblyScript's Math.random asks the `seed`
+ * import once per instance and is deterministic from it, so each request runs on a
+ * fresh sim.wasm instance that answers `seed` with the request's: every strategy of a
+ * run then draws the same market paths (docs/DataFlow.md, math's Configuration).
+ * With sharedScenarioCount, the response also carries the stats of the first that many
+ * scenarios: the benchmark's figures on the paths every leveraged strategy ran.
  */
+const RAW_HEADER_SIZE = 9; // assembly/contracts.ts RAW_HEADER_SIZE
+let simModule = null;
 let simInstance = null;
 let statsInstance = null;
 let simMemory = null;
 let statsMemory = null;
+let requestSeed = null;
 
 // Dev-only performance tracing (no-op unless the worker's own origin is localhost,
 // e.g. `npm run dev`). Workers get their own timeline track in DevTools Performance.
@@ -33,22 +43,32 @@ function perfMeasure(label, startMark, endMark) {
     } catch (e) { /* ignore */ }
 }
 
-async function loadModule(path) {
+async function compileModule(path) {
     const response = await fetch(path);
     if (!response.ok) throw new Error(`Failed to fetch ${path}: HTTP ${response.status}`);
-    const buffer = await response.arrayBuffer();
-    return (await WebAssembly.instantiate(buffer, {
-        env: { abort: () => {}, seed: () => Math.random() }
-    })).instance;
+    return WebAssembly.compile(await response.arrayBuffer());
 }
 
+function instantiate(module) {
+    return WebAssembly.instantiate(module, {
+        env: {
+            abort: () => {},
+            seed: () => {
+                if (requestSeed === null) throw new Error('The simulation request carries no seed');
+                return requestSeed;
+            }
+        }
+    });
+}
+
+// sim.wasm is instantiated afresh for each request, so its Math.random seeds from that
+// request; stats.wasm draws nothing and stays loaded.
 async function initWasm() {
-    if (!simInstance) {
-        simInstance = await loadModule('../build/sim.wasm');
-        simMemory = simInstance.exports.memory;
-    }
+    if (!simModule) simModule = await compileModule('../build/sim.wasm');
+    simInstance = await instantiate(simModule);
+    simMemory = simInstance.exports.memory;
     if (!statsInstance) {
-        statsInstance = await loadModule('../build/stats.wasm');
+        statsInstance = await instantiate(await compileModule('../build/stats.wasm'));
         statsMemory = statsInstance.exports.memory;
     }
 }
@@ -86,7 +106,7 @@ function expectedPointCount(scenarios, months) {
 // The raw output is the header, the state tensors, then, for a leveraged strategy
 // (withDcaTwin), each scenario's final DCA twin value.
 function validateRawResults(rawResults, withDcaTwin) {
-    const headerSize = 9;
+    const headerSize = RAW_HEADER_SIZE;
     const months = Math.floor(rawResults[1]);
     const scenarios = Math.floor(rawResults[2]);
     const stateCount = Math.floor(rawResults[8]);
@@ -105,28 +125,43 @@ function validateRawResults(rawResults, withDcaTwin) {
     return { months, scenarios, stateCount, points, twinCount };
 }
 
-function runStats(rawResults, withDcaTwin, totalRealDeposits, statsConfig) {
-    const { months, scenarios, stateCount, points, twinCount } = validateRawResults(rawResults, withDcaTwin);
+// Stats of the run's first scenarioCount scenarios (all of them, or a prefix). Each state's
+// block, and the twins, are laid out scenario by scenario, so a prefix of each is those
+// scenarios: the same paths a run of scenarioCount with the same seed draws.
+function runStats(rawResults, tensor, scenarioCount, totalRealDeposits, statsConfig) {
+    const { months, scenarios, stateCount, points, twinCount } = tensor;
     if (stateCount !== 3) {
         throw new Error(`Unsupported state count: ${stateCount}`);
     }
+    if (!Number.isInteger(scenarioCount) || scenarioCount < 1 || scenarioCount > scenarios) {
+        throw new Error(`Invalid stats scenario count: ${scenarioCount} of ${scenarios}`);
+    }
 
-    const tensorSize = points * stateCount;
-    const inputSize = 10 + tensorSize + twinCount;
+    const statsHeaderSize = 10;
+    const blockSize = scenarioCount * (months + 1);
+    const statsTwinCount = twinCount > 0 ? scenarioCount : 0;
+    const inputSize = statsHeaderSize + blockSize * stateCount + statsTwinCount;
     const view = new Float64Array(statsMemory.buffer, statsInstance.exports.getInputPtr(), inputSize);
     view.fill(0);
     view[0] = months;
-    view[1] = scenarios;
+    view[1] = scenarioCount;
     view[2] = rawResults[3]; // equity, informational
     view[3] = totalRealDeposits;
     view[4] = rawResults[4]; // inflation
-    view[5] = twinCount > 0 ? 1 : 0; // hasDcaTwin
+    view[5] = statsTwinCount > 0 ? 1 : 0; // hasDcaTwin
     view[6] = statsConfig.retainedPercentile;
     view[7] = statsConfig.medianPercentile;
     view[8] = statsConfig.highPercentile;
     view[9] = statsConfig.histogramBins;
     // Securities, debt, liquidation, then the DCA twins: the raw layout after its header.
-    view.set(rawResults.subarray(9, 9 + tensorSize + twinCount), 10);
+    for (let state = 0; state < stateCount; state++) {
+        const from = RAW_HEADER_SIZE + state * points;
+        view.set(rawResults.subarray(from, from + blockSize), statsHeaderSize + state * blockSize);
+    }
+    if (statsTwinCount > 0) {
+        const from = RAW_HEADER_SIZE + stateCount * points;
+        view.set(rawResults.subarray(from, from + statsTwinCount), statsHeaderSize + stateCount * blockSize);
+    }
     return copyOutput(statsInstance, statsMemory, statsInstance.exports.runStats());
 }
 
@@ -135,7 +170,9 @@ self.onmessage = async function (event) {
     const workerStart = performance.now();
     perfEntries = [];
     try {
-        const wasWasmCold = !simInstance || !statsInstance;
+        if (!Number.isFinite(inputs.seed)) throw new Error('The simulation request carries no seed');
+        requestSeed = inputs.seed;
+        const wasWasmCold = !simModule || !statsInstance;
         perfMark('wasm-init-start');
         await initWasm();
         perfMark('wasm-init-end');
@@ -161,10 +198,15 @@ self.onmessage = async function (event) {
         perfMark('run-stats-start');
         const statsResults = runStats(
             rawResults,
-            withDcaTwin,
+            tensor,
+            tensor.scenarios,
             inputs.totalRealDeposits,
             inputs.statsConfig
         );
+        const sharedScenarioCount = inputs.sharedScenarioCount ?? tensor.scenarios;
+        const sharedStatsResults = sharedScenarioCount === tensor.scenarios
+            ? statsResults
+            : runStats(rawResults, tensor, sharedScenarioCount, inputs.totalRealDeposits, inputs.statsConfig);
         perfMark('run-stats-end');
         perfMeasure('run-stats', 'run-stats-start', 'run-stats-end');
 
@@ -175,6 +217,7 @@ self.onmessage = async function (event) {
             months: tensor.months,
             scenarios: tensor.scenarios,
             statsResults,
+            sharedStatsResults,
             computeTime: performance.now() - workerStart,
             timings: PERF_TRACE_ENABLED ? perfEntries : undefined,
             targetLTV: inputs.targetLTV ?? 0

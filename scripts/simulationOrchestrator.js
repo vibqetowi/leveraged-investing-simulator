@@ -78,6 +78,7 @@ function runStrategyWorker(strategyIndex, inputs, WorkerConstructor = Worker) {
                 months: event.data.months,
                 scenarios: event.data.scenarios,
                 statsResults: event.data.statsResults,
+                sharedStatsResults: event.data.sharedStatsResults,
                 strategyIndex,
                 computeTime: event.data.computeTime,
                 timings: event.data.timings,
@@ -122,13 +123,18 @@ function generateLTVSteps(maxLTVPercent) {
 
 /**
  * Run simulation using one worker per generated strategy step.
- * Each worker processes one strategy independently.
+ * Each worker processes one strategy independently, from the run's one seed: every
+ * strategy draws the same market paths, and the benchmark's first simulationCount
+ * scenarios are the leveraged strategies' paths. Plain DCA's ruin and survival on those
+ * paths (aggregated.plainDca) are what each level is shown beside. options.seed fixes
+ * the seed (tests); otherwise each Calculate draws one.
  */
 async function runSimulationWithAdapter(uiInputs, options = {}) {
     const strategyCount = options.strategyCount ?? UI_CONSTANTS.NUM_STRATEGIES;
     const WorkerConstructor = options.WorkerConstructor ?? Worker;
     const simulationCount = options.simulationCountOverride ?? uiInputs.simulationCount;
     const baselineSimulationCount = options.baselineSimulationCountOverride ?? uiInputs.baselineSimulationCount;
+    const seed = options.seed ?? Math.random();
     const strategyLTVs = generateLTVSteps((uiInputs.maxLTV ?? 0) * 100);
     const actualStrategyCount = Math.max(strategyCount, strategyLTVs.length);
     console.log(`[Integration] Starting simulation with ${actualStrategyCount} workers...`);
@@ -164,6 +170,9 @@ async function runSimulationWithAdapter(uiInputs, options = {}) {
                 inflation: uiInputs.inflation,
                 marginCallLTV: uiInputs.marginCallLTV,
                 simulationCount: isBenchmark ? baselineSimulationCount : simulationCount,
+                seed,
+                // The benchmark's stats on the leveraged strategies' paths, beside its own.
+                sharedScenarioCount: isBenchmark ? Math.min(simulationCount, baselineSimulationCount) : undefined,
                 providerId: uiInputs.providerId,
                 stateCount: 3,
                 // A leveraged strategy is judged against plain DCA on each of its own market paths.
@@ -191,8 +200,11 @@ async function runSimulationWithAdapter(uiInputs, options = {}) {
                 const baselineData = unmarshalStrategyResults(benchmarkStats, benchmarkResult.months, benchmarkResult.scenarios);
                 baselineData.targetLTV = 0;
                 baselineData.initialLoan = 0;
+                const plainDca = plainDcaOnSharedPaths(benchmarkResult);
+                baselineData.plainDca = plainDca;
                 const partialAggregated = {
                     benchmark: baselineData,
+                    plainDca,
                     strategies: [baselineData],
                     loanDetails: {
                         loanAmount: uiInputs.loanAmount,
@@ -260,6 +272,7 @@ async function runSimulationWithAdapter(uiInputs, options = {}) {
 function aggregateWorkerResults(workerResults, uiInputs, totalTime) {
     const aggregated = {
         benchmark: null,
+        plainDca: null,
         strategies: [],
         loanDetails: {
             loanAmount: uiInputs.loanAmount,
@@ -289,10 +302,16 @@ function aggregateWorkerResults(workerResults, uiInputs, totalTime) {
         
         if (isBenchmark) {
             aggregated.benchmark = strategyData;
+            aggregated.plainDca = plainDcaOnSharedPaths(result);
         }
         aggregated.strategies.push(strategyData);
-        
+
     }
+
+    // Every level is shown beside plain DCA on its own paths: one number for the whole run.
+    aggregated.strategies.forEach((strategy) => {
+        strategy.plainDca = aggregated.plainDca;
+    });
     
     // Post-process
     if (aggregated.benchmark && aggregated.benchmark.expectedWealth > 0) {
@@ -307,6 +326,23 @@ function aggregateWorkerResults(workerResults, uiInputs, totalTime) {
     }
     
     return aggregated;
+}
+
+/**
+ * Plain DCA's survival rate and Ruin share (%) on the leveraged strategies' paths: the
+ * benchmark worker's stats of its first simulationCount scenarios (sharedStatsResults).
+ */
+function plainDcaOnSharedPaths(benchmarkResult) {
+    const shared = unmarshalStrategyResults(
+        benchmarkResult.sharedStatsResults ?? benchmarkResult.statsResults,
+        benchmarkResult.months,
+        benchmarkResult.scenarios
+    );
+    return {
+        survivalRate: shared.survivalRate,
+        ruinPercent: shared.trinaryStats.ruinPercent,
+        scenarios: shared.scenarios
+    };
 }
 
 // stats.wasm's outcome category codes (assembly/contracts.ts OUTCOME_*), by code.

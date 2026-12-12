@@ -94,6 +94,11 @@ technical.
   Excess returns are claimed only "according to models".
 - **Brandbook §5.3.8:** the page shows the odds and the reader judges;
   an opinion is said as "I" (§5.3.4).
+- **💀 is a surprise, by the author's choice.** Outputs, before the
+  calculator, defines Ruin, Sucker and Profit and doesn't announce 💀
+  (net worth at or below zero), nor give the number of categories. 💀
+  first appears in the results, defined on its own card, shown only for
+  a level that has 💀 outcomes.
 
 - **The copy is read, never tested.** No test asserts its wording, its
   terms or the order of its sections: a test can't tell whether a text

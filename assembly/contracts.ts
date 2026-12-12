@@ -21,11 +21,25 @@ export const CONFIG_YEARS: i32 = 6;
 export const CONFIG_INFLATION: i32 = 7;
 export const CONFIG_SCENARIO_COUNT: i32 = 8;
 export const CONFIG_STATE_COUNT: i32 = 9;
+// 1 when the output carries each scenario's final DCA twin value (leveraged strategies), 0 for the benchmark.
+export const CONFIG_DCA_TWIN: i32 = 10;
 
-// Flat per-step state buffer indices (recorded into the output tensor each month).
+// Flat per-step state buffer indices. The first CONFIG_STATE_COUNT are recorded into the
+// output tensor each month; the DCA twin is not, only its final value (CONFIG_DCA_TWIN).
 export const STATE_SECURITIES: i32 = 0;
 export const STATE_DEBT: i32 = 1;
 export const STATE_LIQUIDATION: i32 = 2;
+// Plain DCA on the same market path: the same factors and deposits, no debt.
+export const STATE_DCA_TWIN: i32 = 3;
+export const STATE_BUFFER_SIZE: i32 = 4;
+
+// Stats input header slot: 1 when each scenario's final DCA twin follows the three state tensors.
+export const STATS_HAS_DCA_TWIN: i32 = 5;
+
+// Outcome category codes, one per histogram value in the stats output.
+export const OUTCOME_RUIN: f64 = 0.0;
+export const OUTCOME_SUCKER: f64 = 1.0;
+export const OUTCOME_PROFIT: f64 = 2.0;
 
 // Oscillators and jumps return multiplicative factors. Stateful mechanisms may
 // update internal model state before returning their factor. Account mechanics

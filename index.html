@@ -63,10 +63,6 @@
                 budget and a time horizon, how do the odds of ruin and of beating DCA change as
                 more of each purchase is borrowed?</strong>
             </p>
-            <p>
-                With too little borrowed, the chances of excess returns are low; with too much,
-                margin calls could sell the portfolio in the first major crash.
-            </p>
             <p id="path-dependence">
                 Margin calls and skipped buys depend on the order of the market's returns, not
                 only their average, so no formula gives these odds.
@@ -209,7 +205,7 @@
                 <label>Simulation Period (Years) <div class="tooltip-icon">?</div></label>
                 <div class="tooltip-popup">Investment time horizon in years. Longer periods increase recovery probability from market downturns but extend exposure to adverse events. Outcome distribution changes with this parameter.</div>
             </div>
-            <input type="number" id="loanPeriod">
+            <input type="number" id="loanPeriod" min="0">
         </div>
         <div class="input-group" id="monthlyBudgetGroup">
             <div class="label-wrapper">
@@ -300,7 +296,7 @@
 
             <div style="margin-top: 16px; padding: 12px; background: #e3f2fd; border-radius: 4px; border-left: 4px solid #2196F3; font-size: 0.85rem; color: #555;">
                 <p style="margin: 0;">
-                    <strong>Current Position:</strong> Purchasing LTV of <strong><span id="selectedLtv">--</span></strong>, with <strong><span id="survivalRate">--</span>%</strong> survival rate<span id="dcaMeanComparison"> and <strong><span id="outperformanceRate">--</span>%</strong> probability of ending above the simulated DCA mean</span>.
+                    <strong>Current Position:</strong> Purchasing LTV of <strong><span id="selectedLtv">--</span></strong>, with <strong><span id="survivalRate">--</span>%</strong> survival rate<span id="dcaMeanComparison"> and <strong><span id="outperformanceRate">--</span>%</strong> probability of ending above plain DCA in the same simulated market</span>.
                 </p>
             </div>
         </div>

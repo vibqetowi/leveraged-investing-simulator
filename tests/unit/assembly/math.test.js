@@ -27,7 +27,7 @@ beforeAll(async () => {
     sim = instance.exports;
 }, TIMEOUT_MS);
 
-function runOneScenario({ equity, months = 12, budget, ltv, marginCallLTV = 0.6, annualRate = 0, growth = 0 }) {
+function runOneScenario({ equity, months = 12, budget, ltv, marginCallLTV = 0.6, annualRate = 0, growth = 0, withDcaTwin = 0 }) {
     const { memory, getInputPtr, getDepositsPtr, getLtvSchedulePtr, getOutputPtr, runSimulation } = sim;
 
     const config = new Float64Array(memory.buffer, getInputPtr(), 20);
@@ -42,6 +42,7 @@ function runOneScenario({ equity, months = 12, budget, ltv, marginCallLTV = 0.6,
     config[7] = 0; // inflation
     config[8] = 1; // scenarios
     config[9] = 3; // states
+    config[10] = withDcaTwin; // 1: the output ends with the scenario's final DCA twin value
 
     const ltvAt = typeof ltv === 'function' ? ltv : () => ltv;
     new Float64Array(memory.buffer, getDepositsPtr(), months + 1).fill(budget);
@@ -53,7 +54,14 @@ function runOneScenario({ equity, months = 12, budget, ltv, marginCallLTV = 0.6,
     const output = new Float64Array(memory.buffer, getOutputPtr(), size);
     // Copied out, so a later run on the shared instance can't change them.
     const state = (index) => Array.from(output.subarray(RAW_HEADER_SIZE + index * (months + 1), RAW_HEADER_SIZE + (index + 1) * (months + 1)));
-    return { securities: state(0), debt: state(1), marginCall: state(2) };
+    const tensorEnd = RAW_HEADER_SIZE + 3 * (months + 1);
+    return {
+        securities: state(0),
+        debt: state(1),
+        marginCall: state(2),
+        size,
+        dcaTwin: size > tensorEnd ? output[tensorEnd] : undefined
+    };
 }
 
 describe('leveraged DCA monthly step', { timeout: TIMEOUT_MS }, () => {
@@ -157,6 +165,48 @@ describe('leveraged DCA monthly step', { timeout: TIMEOUT_MS }, () => {
         expect(debt[5]).toBeCloseTo(0, 6);
         expect(securities[6]).toBeCloseTo(150, 6);
         expect(debt[6]).toBeCloseTo(0, 6);
+    });
+
+    it('ends with the DCA twin only when asked for it', async () => {
+        // 12 months, one scenario: 9 header values and 3 × 13 state values, then one twin value.
+        const without = await runOneScenario({ equity: 1000, budget: 100, ltv: 0.5 });
+        expect(without.size).toBe(9 + 3 * 13);
+        const withTwin = await runOneScenario({ equity: 1000, budget: 100, ltv: 0.5, withDcaTwin: 1 });
+        expect(withTwin.size).toBe(9 + 3 * 13 + 1);
+    });
+
+    it('runs the DCA twin as plain DCA on the same market path, whatever the leverage', async () => {
+        // Flat market: the twin starts at the 1,000 deposit and adds 100 a month: 2,200 after 12.
+        const flat = await runOneScenario({ equity: 1000, budget: 100, ltv: 0.5, withDcaTwin: 1 });
+        expect(flat.dcaTwin).toBeCloseTo(2200, 6);
+
+        // The market halves every month. The 50% strategy's first margin call sells it down to
+        // S = 250, D = 150 (net 100), while the twin, with no debt, is never sold:
+        // T(n) = 0.5 × T(n − 1) + 100 from 1,000: 600, 400, 300, 250, 225, 212.5, 206.25,
+        // 203.125, 201.5625, 200.78125, 200.390625, 200.1953125.
+        const crash = await runOneScenario({
+            equity: 1000,
+            budget: 100,
+            ltv: 0.5,
+            growth: 12 * Math.log(0.5),
+            withDcaTwin: 1
+        });
+        expect(crash.marginCall[1]).toBe(1);
+        expect(crash.securities[1] - crash.debt[1]).toBeCloseTo(100, 6);
+        expect(crash.dcaTwin).toBeCloseTo(200.1953125, 6);
+    });
+
+    it('makes the twin equal the strategy at 0%, to the last bit', async () => {
+        // 1% a month growth: both apply the same factor, then the same deposit, in the same order.
+        const { securities, debt, dcaTwin } = await runOneScenario({
+            equity: 1000,
+            budget: 100,
+            ltv: 0,
+            growth: 12 * Math.log(1.01),
+            withDcaTwin: 1
+        });
+        expect(debt[12]).toBe(0);
+        expect(securities[12] - debt[12]).toBe(dcaTwin);
     });
 
     it('caps the purchasing LTV at 99%', async () => {

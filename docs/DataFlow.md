@@ -100,6 +100,7 @@ The sim holds this struct in WASM memory. Math functions read and mutate it in p
 | `regime` | u32 | Latent regime index s_t | MS-GARCH transitions it. Single-regime models ignore. |
 | `securities` | f64[] | Portfolio value path | All models write output here. |
 | `debt` | f64[] | Loan balance path | All models write output here. |
+| `dca_twin` | f64 | Plain DCA on the same market path: the month's oscillator and jump factors, then the whole deposit, no debt | All models. Not recorded per month; a leveraged strategy's output carries its final value per scenario, the benchmark's doesn't. |
 | `target_ltv` | f64 | Purchasing LTV: the share of each month's purchase that is borrowed | Constant strategy ignores. Lifecycle updates it monthly. Any value from 0 to 0.99 (100x). |
 | `prime_rate` | f64 | Current prime rate | Interest = prime + spread. Stochastic in future. |
 | `inflation` | f64 | Current inflation rate | Inflation-adjusted deposits read this. |
@@ -138,8 +139,8 @@ with 0% (plain DCA) first.
 
 Each precompiled composite simulator binds one oscillator and one jump mechanism to the shared template. For example, `sim_gbm_merton_const_const` binds `runOscillator_gbm`, `runJump_merton`, constant deposits, and constant LTV. The template does not know the concrete mechanism names. Each month it executes:
 
-1. **Oscillator:** Call the bound `runOscillator_*` mechanism and apply its multiplicative factor to `securities`.
-2. **Jump Overlay:** Call the bound `runJump_*` mechanism and apply its multiplicative factor to `securities`.
+1. **Oscillator:** Call the bound `runOscillator_*` mechanism and apply its multiplicative factor to `securities` and to `dca_twin`.
+2. **Jump Overlay:** Call the bound `runJump_*` mechanism and apply its multiplicative factor to `securities` and to `dca_twin`, then add `deposits[month]` to `dca_twin`.
 3. **Apply Interest:** `debt *= (1 + (prime_rate + spread) / 12)`, when `debt` is above zero.
 4. **Deposit:** `deposits[month]` (the budget `B`) repays `debt`, as cash landing in a margin account does. What it leaves over is cash, held as `debt` below zero: it earns nothing, and it is the first part of the month's purchase. So at `L = 0` the deposit buys itself and no debt arises, and after a margin call that sold everything, deposits repay the shortfall before anything is bought.
 5. **Margin Check:** With `m` the margin-call LTV, the available margin is `A = m × securities − debt`. If `A < 0`, the discretionary reserve is paid in first: only what the call needs, up to the reserve share of `B`, used to repay `debt`. If that's not enough, the lender sells just enough `securities` to repay `debt` down to `m`. An unused reserve is not carried to the next month.
@@ -170,7 +171,9 @@ Merton is a jump-diffusion overlay on an oscillator, not a standalone oscillator
 - Record the state returned by that behavior.
 - Return raw state paths.
 
-**Output Shape:** `scenarioCount * (monthCount + 1)` values per state variable.
+**Output Shape:** `scenarioCount * (monthCount + 1)` values per state variable, then, for a leveraged strategy, `scenarioCount` final `dca_twin` values.
+
+**Longest run:** the buffers hold 24,000,000 values, so the Simulation Period stops at 33 years: the benchmark's 20,000 scenarios need `20,000 × (33 × 12 + 1) × 3` = 23.8M values (`config.js`, `calculateRequiredBufferSize`).
 
 ### math
 
@@ -214,7 +217,7 @@ percentiles plus the histogram bin count. These values are defined in `config.js
 copied into each strategy input by the calculator, and passed through the worker;
 stats.wasm does not define distribution policy.
 
-**Outcome Categories:** Defined from final real wealth and the configured benchmark. Counts must be mutually exclusive and sum to the scenario count. Survival is final real wealth greater than total real deposits. Equality is not survival.
+**Outcome Categories:** Defined from final real wealth. Ruin is final real wealth at or below total real deposits. A survivor is Profit when it ends above its own `dca_twin`, plain DCA on the same market path deflated the same way, else Sucker: beating DCA means ending richer than plain DCA would have in the same market, not above DCA's mean over other paths. The benchmark has no twin and can't beat itself: its survivors are Sucker. Counts must be mutually exclusive and sum to the scenario count. Survival is final real wealth greater than total real deposits. Equality is not survival. The output gives each histogram value its category, and the chart colours by it.
 
 ### simulationWorker.js
 

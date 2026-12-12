@@ -615,7 +615,13 @@ function validateInputs() {
             }
         }
     }
-    
+
+    const years = parseFloat(document.getElementById('loanPeriod')?.value);
+    if (years > DEFAULT_INPUTS.MAX_LOAN_PERIOD) {
+        alert(`The Simulation Period can be at most ${DEFAULT_INPUTS.MAX_LOAN_PERIOD} years: a longer one doesn't fit the simulator's memory.`);
+        return false;
+    }
+
     return true;
 }
 
@@ -718,6 +724,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Initialize input values from config
     document.getElementById('loanPeriod').value = DEFAULT_INPUTS.LOAN_PERIOD;
+    document.getElementById('loanPeriod').max = DEFAULT_INPUTS.MAX_LOAN_PERIOD;
     document.getElementById('monthlyBudget').value = DEFAULT_INPUTS.MONTHLY_BUDGET;
     document.getElementById('assetValue').value = DEFAULT_INPUTS.STARTING_DEPOSIT;
     
@@ -754,7 +761,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-// Plotly owns histogram binning; stats owns the scenario population and values.
+// Plotly owns histogram binning; stats owns the scenario population, its values and
+// each value's outcome (finalWealthCategories): the chart doesn't classify again.
+function splitByOutcome(strategy) {
+    const outcomes = { ruin: [], sucker: [], profit: [] };
+    strategy.finalWealthArray.forEach((wealth, index) => {
+        outcomes[strategy.finalWealthCategories[index]].push(wealth);
+    });
+    return outcomes;
+}
+
 function renderHistogram(strategyIndex) {
     if (!simulationResults || typeof Plotly === 'undefined') return;
     const strategy = simulationResults.strategies[strategyIndex];
@@ -773,19 +789,15 @@ function renderHistogram(strategyIndex) {
     const ruinOpacity = Number(styles.getPropertyValue('--md-chart-ruin-opacity').trim());
     const outcomeOpacity = Number(styles.getPropertyValue('--md-chart-outcome-opacity').trim());
     const dcaOverlayOpacity = Number(styles.getPropertyValue('--md-chart-dca-overlay-opacity').trim());
-    const totalDeposits = Number(strategy.totalDeposits ?? 0);
-    const benchmarkMean = Number(strategy.benchmarkExpected ?? benchmark.expectedWealth ?? 0);
+    const outcomes = splitByOutcome(strategy);
 
     const traces = [];
 
     if (isBaseline) {
-        const outcomes = { ruin: [], survived: [] };
-        strategy.finalWealthArray.forEach((wealth) => {
-            outcomes[wealth <= totalDeposits ? 'ruin' : 'survived'].push(wealth);
-        });
+        // Plain DCA can't beat itself: its survivors are all Sucker, shown as above deposits.
         traces.push(
             { x: outcomes.ruin, type: 'histogram', histnorm: 'probability', name: 'DCA below deposits', opacity: ruinOpacity, marker: { color: chartColors.ruin } },
-            { x: outcomes.survived, type: 'histogram', histnorm: 'probability', name: 'DCA above deposits', opacity: outcomeOpacity, marker: { color: chartColors.dcaSurvival } }
+            { x: [...outcomes.sucker, ...outcomes.profit], type: 'histogram', histnorm: 'probability', name: 'DCA above deposits', opacity: outcomeOpacity, marker: { color: chartColors.dcaSurvival } }
         );
     } else {
         traces.push({
@@ -799,12 +811,6 @@ function renderHistogram(strategyIndex) {
     }
 
     if (!isBaseline) {
-        const outcomes = { ruin: [], sucker: [], profit: [] };
-        strategy.finalWealthArray.forEach((wealth) => {
-            if (wealth <= totalDeposits) outcomes.ruin.push(wealth);
-            else if (wealth > benchmarkMean) outcomes.profit.push(wealth);
-            else outcomes.sucker.push(wealth);
-        });
         traces.push(
             { x: outcomes.ruin, type: 'histogram', histnorm: 'probability', name: 'Ruin', opacity: ruinOpacity, marker: { color: chartColors.ruin } },
             { x: outcomes.sucker, type: 'histogram', histnorm: 'probability', name: 'Sucker', opacity: outcomeOpacity, marker: { color: chartColors.sucker } },

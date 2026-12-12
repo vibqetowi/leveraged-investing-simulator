@@ -166,6 +166,8 @@ async function runSimulationWithAdapter(uiInputs, options = {}) {
                 simulationCount: isBenchmark ? baselineSimulationCount : simulationCount,
                 providerId: uiInputs.providerId,
                 stateCount: 3,
+                // A leveraged strategy is judged against plain DCA on each of its own market paths.
+                withDcaTwin: !isBenchmark,
                 statsConfig: uiInputs.statsConfig,
                 targetLTV: targetLTV / 100
             });
@@ -183,7 +185,6 @@ async function runSimulationWithAdapter(uiInputs, options = {}) {
             perfMeasure('baseline-wait', 'baseline-wait-start', 'baseline-wait-end');
             perfMergeRemote('strategy-0', benchmarkResult.timings);
             const benchmarkStats = benchmarkResult.statsResults;
-            const benchmarkMean = benchmarkStats[6];
 
             // If a progress callback was supplied, unmarshal Tier 1 results and notify caller immediately
             if (typeof options.onBaselineComplete === 'function') {
@@ -212,10 +213,7 @@ async function runSimulationWithAdapter(uiInputs, options = {}) {
                 }
             }
 
-            // Tier 2: Pass the benchmark mean to remaining strategies and execute in parallel
-            for (let i = 1; i < strategyInputs.length; i++) {
-                strategyInputs[i].benchmarkMean = benchmarkMean;
-            }
+            // Tier 2: the leveraged strategies, in parallel. Each carries its own DCA twin.
             perfMark('tier2-wait-start');
             const strategyResults = await Promise.all(
                 strategyInputs.slice(1).map((inputs, offset) => runStrategyWorker(offset + 1, inputs, WorkerConstructor))
@@ -311,6 +309,9 @@ function aggregateWorkerResults(workerResults, uiInputs, totalTime) {
     return aggregated;
 }
 
+// stats.wasm's outcome category codes (assembly/contracts.ts OUTCOME_*), by code.
+const OUTCOME_NAMES = ['ruin', 'sucker', 'profit'];
+
 /**
  * Unmarshal WASM output for a single strategy
  */
@@ -347,12 +348,17 @@ function unmarshalStrategyResults(statsBuffer, months, scenarios) {
         netWorthSeries.push(statsBuffer[pos++]);
     }
     // finalWealthArray is the histogram's trimmed lower part; the outcome counts cover every run.
-    const finalWealthArray = Array.from(statsBuffer.subarray(pos));
+    // finalWealthCategories gives each of its values' outcome, as stats classified it.
+    const histogramCount = Math.floor(statsBuffer[pos++]);
+    const finalWealthArray = Array.from(statsBuffer.subarray(pos, pos + histogramCount));
+    pos += histogramCount;
+    const finalWealthCategories = Array.from(statsBuffer.subarray(pos, pos + histogramCount), (code) => OUTCOME_NAMES[code]);
     const countedRuns = ruinCount + suckerCount + profitCount;
     const effectiveScenarios = countedRuns > 0 ? countedRuns : scenarios;
 
     return {
         survivalRate, medianWealth, p90Wealth, expectedWealth, standardDeviation, finalWealthArray,
+        finalWealthCategories,
         histogramBins: {
             numBins,
             binMin,

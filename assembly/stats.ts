@@ -1,16 +1,21 @@
 import {
     tensorIndex,
     statsStateOffset,
+    STATS_HAS_DCA_TWIN,
     STATS_RETAINED_PERCENTILE,
     STATS_MEDIAN_PERCENTILE,
     STATS_HIGH_PERCENTILE,
-    STATS_HISTOGRAM_BINS
+    STATS_HISTOGRAM_BINS,
+    OUTCOME_RUIN,
+    OUTCOME_SUCKER,
+    OUTCOME_PROFIT
 } from './contracts';
 
 // Stats consumes the raw real-state tensor emitted by sim.
-// Input: [months, scenarios, equity, totalRealDeposits, inflation, benchmarkMean,
+// Input: [months, scenarios, equity, totalRealDeposits, inflation, hasDcaTwin,
 //         retainedPercentile, medianPercentile, highPercentile, histogramBins,
-//         securities[S*(M+1)], debt[S*(M+1)], liquidation[S*(M+1)]]
+//         securities[S*(M+1)], debt[S*(M+1)], liquidation[S*(M+1)],
+//         dcaTwin[S] (only when hasDcaTwin is 1: each scenario's final nominal DCA twin)]
 // totalRealDeposits is computed by the JS orchestrator from its own deposits schedule
 // (see docs/DataFlow.md "Schedule Optimization") rather than reconstructed here,
 // since the nominal monthly deposit is no longer a single constant.
@@ -18,7 +23,13 @@ import {
 //          expected, survivorCount, marginCallCount,
 //          ruinCount, suckerCount, profitCount, standardDeviation,
 //          numBins, binMin, binMax, ...binCounts (numBins),
-//          meanSecurities/debt/netWorth triples, finalWealth[]]
+//          meanSecurities/debt/netWorth triples,
+//          histogramCount (n), finalWealth[n], outcomeCategory[n] (OUTCOME_* codes)]
+//
+// Outcomes: Ruin at or below total real deposits; otherwise Profit when the scenario
+// ends above its own DCA twin (plain DCA on the same market path, deflated the same
+// way), else Sucker. Without a twin the strategy is plain DCA itself, which can't
+// beat itself: its survivors are Sucker.
 let inputBuffer: StaticArray<f64> = new StaticArray<f64>(24000000);
 let outputBuffer: StaticArray<f64> = new StaticArray<f64>(1000000);
 
@@ -51,7 +62,7 @@ export function runStats(): i32 {
     // inputBuffer[2] (equity) is informational only; totalRealDeposits already includes it.
     const totalRealDeposits = inputBuffer[3];
     const inflation = inputBuffer[4];
-    const benchmarkMean = inputBuffer[5];
+    const hasDcaTwin = inputBuffer[STATS_HAS_DCA_TWIN] > 0.0;
     const retainedPercentile = inputBuffer[STATS_RETAINED_PERCENTILE];
     const medianPercentile = inputBuffer[STATS_MEDIAN_PERCENTILE];
     const highPercentile = inputBuffer[STATS_HIGH_PERCENTILE];
@@ -60,6 +71,7 @@ export function runStats(): i32 {
     const securitiesOffset = statsStateOffset(0, scenarios, months);
     const debtOffset = statsStateOffset(1, scenarios, months);
     const liquidationOffset = statsStateOffset(2, scenarios, months);
+    const dcaTwinOffset = statsStateOffset(3, scenarios, months);
 
     if (scenarios <= 0) {
         let outputIdx = 0;
@@ -85,6 +97,7 @@ export function runStats(): i32 {
             outputBuffer[outputIdx++] = 0.0;
             outputBuffer[outputIdx++] = 0.0;
         }
+        outputBuffer[outputIdx++] = 0.0; // histogramCount
         return outputIdx;
     }
 
@@ -106,6 +119,7 @@ export function runStats(): i32 {
 
     // 4. Statistics over every scenario. Sorted ascending, so realWealth is too.
     const realWealth = new StaticArray<f64>(scenarios);
+    const outcomes = new StaticArray<f64>(scenarios);
     let survivors = 0;
     let marginCalls = 0;
     let ruinCount = 0;
@@ -118,10 +132,20 @@ export function runStats(): i32 {
         const wealth = nominalTerminalWealth[scenario] * invFinalDeflator;
         realWealth[i] = wealth;
 
-        if (wealth > totalRealDeposits) survivors++;
-        if (wealth <= totalRealDeposits) ruinCount++;
-        else if (wealth > benchmarkMean) profitCount++;
-        else suckerCount++;
+        if (wealth <= totalRealDeposits) {
+            ruinCount++;
+            outcomes[i] = OUTCOME_RUIN;
+        } else {
+            survivors++;
+            const twinWealth = hasDcaTwin ? inputBuffer[dcaTwinOffset + scenario] * invFinalDeflator : wealth;
+            if (wealth > twinWealth) {
+                profitCount++;
+                outcomes[i] = OUTCOME_PROFIT;
+            } else {
+                suckerCount++;
+                outcomes[i] = OUTCOME_SUCKER;
+            }
+        }
 
         for (let month = 1; month <= months; month++) {
             const monthPoint = tensorIndex(scenario, month, months);
@@ -214,9 +238,14 @@ export function runStats(): i32 {
         outputBuffer[outputIdx++] = (securitiesSum - debtSum) / nScenariosF64;
     }
 
-    // Output the histogram's final real wealth values: the trimmed lower part only.
+    // Output the histogram's final real wealth values (the trimmed lower part only),
+    // then each value's outcome category, in the same order.
+    outputBuffer[outputIdx++] = f64(filteredCount);
     for (let i = 0; i < filteredCount; i++) {
         outputBuffer[outputIdx++] = realWealth[i];
+    }
+    for (let i = 0; i < filteredCount; i++) {
+        outputBuffer[outputIdx++] = outcomes[i];
     }
 
     return outputIdx;

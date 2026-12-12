@@ -249,18 +249,29 @@ const CopywritingHelpers = {
                 according to models, it beats DCA.
             </p>
 
-            <h3 class="section-title-center">Isn't This Insane? ...Kinda?</h3>
+            <h3 class="section-title-center">Isn't This Insane?</h3>
             <div id="when-it-pays">
-                <p>Leverage sounds (and is) reckless unless two assumptions hold:</p>
+                <p>Well.... kinda? </p>
+                <p>First, two base assumptions:</p>
                 <ul class="compact-list">
                     <li>Broad market indexes trend upward over multi-decade periods.</li>
                     <li>Their returns exceed the cost of borrowing.</li>
                 </ul>
             </div>
             <p id="drag">
-                Even when both hold, volatility drags on a leveraged portfolio: each swing
-                costs compounded growth, and the cost grows with the square of leverage, so
-                past some level more borrowing lowers the typical outcome.
+                Both have held for nearly a century. While they do, each borrowed dollar
+                earns more than it costs on average, so according to models, the more of
+                each purchase is borrowed, the higher the returns.
+            </p>
+            <p>
+                Second, leverage amplifies losses more than gains: with too much borrowed,
+                the first major crash could have the broker sell the portfolio to repay
+                its loan.
+            </p>
+            <p>
+                So between too little borrowed and too much, there is theoretically a
+                level that maximises returns without flying too close to the sun. Finding
+                it is why this simulator exists.
             </p>
 
             <div class="box box--info" id="margin-maths">
@@ -326,9 +337,8 @@ const CopywritingHelpers = {
                 Then the investor goes back to their life: no monitoring, no selling, no rebalancing.
             </p>
             <p id="how-it-breaks">
-                Leverage amplifies every market move, up and down. The purchasing LTV is fixed,
-                but the portfolio's LTV isn't: a fall shrinks the portfolio while the debt stays,
-                and interest adds to the debt every month. When the portfolio's LTV passes the
+                The purchasing LTV is fixed, but the portfolio's LTV isn't: a fall shrinks
+                the portfolio while the debt stays, and interest adds to the debt every month. When the portfolio's LTV passes the
                 broker's limit (the margin-call LTV), the broker makes a <strong>margin call</strong>:
                 it sells securities to cut the debt, at the prices the fall left, which can leave
                 the investor with less than they deposited. And when the account can't fund the
@@ -445,8 +455,8 @@ const CopywritingHelpers = {
     getOutcomeDescription(type) {
         const descriptions = {
             ruin: 'Ended with real net worth at or below total real deposits (did not preserve contributions).',
-            sucker: 'Ended above total real deposits but below the simulated DCA mean.',
-            profit: 'Ended above total real deposits and above the simulated DCA mean.'
+            sucker: 'Ended above total real deposits, but at or below plain DCA in the same simulated market.',
+            profit: 'Ended above total real deposits and above plain DCA in the same simulated market.'
         };
         return descriptions[type] || '';
     },

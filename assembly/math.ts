@@ -11,7 +11,8 @@ import {
     CONFIG_MARGIN_CALL_LTV,
     STATE_SECURITIES,
     STATE_DEBT,
-    STATE_LIQUIDATION
+    STATE_LIQUIDATION,
+    STATE_DCA_TWIN
 } from './contracts';
 
 // Box-Muller transform for generating normal random variables
@@ -112,6 +113,7 @@ export function initializeLeveragedDCAState(
     state[STATE_SECURITIES] = equity + debt;
     state[STATE_DEBT] = debt;
     state[STATE_LIQUIDATION] = 0.0;
+    state[STATE_DCA_TWIN] = equity;
 }
 
 export function sim_gbm_none_const_const(
@@ -166,9 +168,16 @@ function runGenericSimulationTemplate(
 
     // The monthly step of leveraged DCA (docs/DataFlow.md, Monthly Step Order).
     // Debt below zero is cash in the account: a deposit the month's buy didn't use.
+    // The DCA twin is plain DCA on the same market path: the same factors, applied in
+    // the same order, then the whole deposit. At a purchasing LTV of 0 it equals securities.
     const marginCallLTV = config[CONFIG_MARGIN_CALL_LTV];
-    state[STATE_SECURITIES] *= oscillator(state, config, month);
-    state[STATE_SECURITIES] *= jump(state, config, month);
+    const marketFactor = oscillator(state, config, month);
+    const jumpFactor = jump(state, config, month);
+    state[STATE_SECURITIES] *= marketFactor;
+    state[STATE_SECURITIES] *= jumpFactor;
+    state[STATE_DCA_TWIN] *= marketFactor;
+    state[STATE_DCA_TWIN] *= jumpFactor;
+    state[STATE_DCA_TWIN] += monthlyDeposit;
     const monthlyRate = (config[CONFIG_PRIME_RATE] + config[CONFIG_SPREAD]) / 12.0;
     state[STATE_DEBT] = accrueDebtInterest(state[STATE_DEBT], monthlyRate);
     deposit(state, monthlyDeposit);

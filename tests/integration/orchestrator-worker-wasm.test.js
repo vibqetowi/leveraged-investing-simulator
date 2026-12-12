@@ -39,6 +39,31 @@ describe('orchestrator to worker to WASM integration', () => {
         await Promise.all(workerInstances.map((worker) => worker.terminate()));
     }, 60000);
 
+    it('judges each leveraged scenario against plain DCA on its own market path', async () => {
+        // No volatility, no jumps: every month grows by exp(10% / 12), above the 7% loan rate.
+        // Over one year no strategy up to 50% meets a margin call or skips a buy (its LTV falls
+        // from L as the market outgrows the debt), so each borrowed dollar earns 10% and costs 7%:
+        // every leveraged scenario ends above its twin, and survives (real DCA wealth is about
+        // 16,860 against 16,000 of real deposits). Plain DCA can't beat itself: no Profit.
+        const workerInstances = [];
+        const runSimulationWithAdapter = loadOrchestrator();
+        const result = await runSimulationWithAdapter(buildSimulationInputs({ providerId: 0, volatility: 0 }), {
+            simulationCountOverride: 10,
+            baselineSimulationCountOverride: 10,
+            WorkerConstructor: createNodeWorkerConstructor(workerInstances)
+        });
+
+        expect(result.benchmark.trinaryStats).toMatchObject({ ruinCount: 0, suckerCount: 10, profitCount: 0 });
+        expect(result.benchmark.finalWealthCategories.every((category) => category === 'sucker')).toBe(true);
+        result.strategies.slice(1).forEach((strategy) => {
+            expect(strategy.trinaryStats).toMatchObject({ ruinCount: 0, suckerCount: 0, profitCount: 10 });
+            expect(strategy.finalWealthCategories).toHaveLength(strategy.finalWealthArray.length);
+            expect(strategy.finalWealthCategories.every((category) => category === 'profit')).toBe(true);
+        });
+
+        await Promise.all(workerInstances.map((worker) => worker.terminate()));
+    }, 60000);
+
     it.each([
         [0, 'GBM without jumps'],
         [1, 'GBM with Merton jumps']

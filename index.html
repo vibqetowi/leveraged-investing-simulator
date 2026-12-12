@@ -51,13 +51,31 @@
                 <li><strong>Efficiency:</strong> Minimized taxes and fees.</li>
             </ul>
             <p>
-                Liquidity is not a primary concern in this model. Savings accounts exist for a reason.
+                Liquidity is not a primary concern in this framework. Savings accounts exist for a reason.
             </p>
     
     <div id="constant-leverage-dca-copy"></div>
     <div id="lifecycle-investing-copy" hidden></div>
     <div id="outputs">
             <h4 class="section-title-left">Outputs</h4>
+            <p id="question">
+                The question the simulator explores: <strong>given a margin account, a monthly
+                budget and a time horizon, how do the odds of ruin and of beating DCA change as
+                more of each purchase is borrowed?</strong>
+            </p>
+            <p>
+                With too little borrowed, the chances of excess returns are low; with too much,
+                margin calls could sell the portfolio in the first major crash.
+            </p>
+            <p id="path-dependence">
+                Margin calls and skipped buys depend on the order of the market's returns, not
+                only their average, so no formula gives these odds.
+            </p>
+            <p>
+                The simulator runs thousands of randomized market scenarios (a Monte Carlo
+                simulation) at each purchasing LTV, from 0% (plain DCA) to the max, and computes
+                these results:
+            </p>
             <div>
                 <ul class="compact-list">
                 <li><strong>Survival probability:</strong> Percentage of scenarios ending strictly above total real deposits. Deposits escalate with inflation (the monthly budget is entered in today's dollars), and all wealth values are expressed in today's purchasing power.</li>

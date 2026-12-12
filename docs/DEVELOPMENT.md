@@ -6,6 +6,39 @@ to install, run, test and deploy is in the [README](../README.md); the
 architecture and module contracts are in
 [DataFlow.md](DataFlow.md).
 
+## What the project is for
+
+The user's statement (2026-12-11). It outranks every other rule in this
+file. The agent quotes it and never edits, shortens or reinterprets it;
+only the user changes it.
+
+- **The hypothesis.** The whole point of the project is the hypothesis
+  that leveraged DCA is probably as close to perfect as possible, and
+  the question: can we test that?
+- **What the simulator does.** We are hypothetically simulating a
+  leverage strategy that an investor could potentially run safely.
+  That's the whole point of the simulator.
+- **Rule 1:** never insecure yap.
+- **Rule 2:** don't get sued.
+
+How the agent applies it, below this line (the agent's, changed only
+with the user's sign-off):
+
+- Every section and line of the copy serves the hypothesis or its test.
+  "Perfect" is measured by the page's four criteria (simplicity,
+  resilience, excess returns, efficiency).
+- Rule 1: no line that defends, re-justifies, restates or apologises for
+  the hypothesis, and no doubt the facts don't carry. The risk is shown
+  by the results (ruin, sucker), and the copy doesn't argue against the
+  page's own premise.
+- Rule 2: the legal qualifiers ("hypothetically", "simulated",
+  "according to models", "potentially", the disclaimer, opinions as
+  "I", no "you" and no instruction: brandbook §5.3.4) stay. They are
+  required, and they are not yap.
+- The agent cuts none of the user's lines from the copy without a plan
+  row the user signed off. A rewrite adds and moves; it doesn't delete
+  to make room (CLAUDE.md CRAFT-10).
+
 ## Design docs lead the code
 
 `docs/DataFlow.md` and the page's copy (`index.html`,
@@ -57,13 +90,43 @@ technical.
   the mechanics, the risk, the open question, the outputs) is said once,
   in the section that owns it; another section refers to it, never
   restates it.
-- **The thesis:** the models say leverage pays;
-  volatility drag works against it; the simulator asks whether it pays
-  in a setup an investor actually runs (one recurring investment, a
-  broker's margin calls, skipped buys). Excess returns are claimed only
-  "according to models".
+- **The thesis** is [What the project is for](#what-the-project-is-for).
+  Excess returns are claimed only "according to models".
 - **Brandbook §5.3.8:** the page shows the odds and the reader judges;
   an opinion is said as "I" (§5.3.4).
+
+### The read-through, before any copy is shown
+
+A change to the copy is shown to the user as the whole text in the
+order a visitor reads it, never as a diff alone: lines that pass one by
+one can still break what is around them. Before it is shown, the agent
+reads it from the top, as a visitor who opens no dropdown, and checks
+every sentence, the user's and the unchanged ones included:
+
+1. **Order.** Each section answers what the one before leaves the
+   visitor asking. A question is never answered by another question: a
+   section doesn't end on a question that the next heading or line
+   answers with a question, and a sentence asks at most one.
+2. **Category.** The subject is the kind of thing the verb can be said
+   of: a setup is not an investor, a margin call is not the sale it
+   forces, an investor sets an amount, not a ratio.
+3. **Transitions.** Each move says what it is: a definition, an example
+   ("For example", after the general statement it instances), a
+   consequence. A colon or "thusly" introduces only what directly
+   follows.
+4. **Referents.** Every "it", "this", "both", "these", "the …" points to
+   something already said, close enough to read without looking back a
+   section.
+5. **Terms.** Each is defined before or where it is first used
+   (brandbook §5.3.5).
+6. **Claims and Rule 2.** Every claim holds as stated or carries its
+   qualifier ("according to models", "simulated", "could"); no "you",
+   no instruction, nothing that reads as a recommendation of the
+   strategy (§5.3.4, [What the project is for](#what-the-project-is-for)).
+7. **Once.** No idea is said twice.
+
+What fails is fixed before the text is shown, and each change to a line
+of the user's is named with its reason.
 
 ## Commits and messages
 

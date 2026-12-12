@@ -57,30 +57,43 @@ describe('leveraged DCA copy', () => {
         expect(pageText()).toContain('at or below total real deposits');
     });
 
-    it('teaches in the order a reader asks: framing, criteria, table, DCA, its problems, leverage and how it breaks, the question, outputs', () => {
-        const text = pageText();
+    // The sections in the order a visitor reads them: the criteria, the strategies compared, DCA,
+    // its problem and leveraged DCA as the candidate, the objection, the simulator's model, the outputs.
+    it('reads in order: criteria, strategies compared, DCA, its problem and a fix, the objection, the model, outputs', () => {
+        const text = pageText().replace(/\s+/g, ' ');
         const markers = [
             'self-directed brokerage account',
             'following framework',
             'Common Investing Strategies Compared',
             'What Each Row Covers',
             'Investing 101: Dollar Cost Averaging',
-            'Problems with DCA and Potential Fixes',
+            'Problems with DCA and a Potential Fix',
             'last decade risk',
-            'One Fix: Leveraged DCA',
-            'For the Nerds: Why I Define Constant Leverage From the Buying Side',
+            'a candidate for the perfect strategy',
+            "Isn't This Insane? ...Kinda?",
             'Margin, Leverage, and LTV',
-            "Isn't This Insane?",
+            'How the Simulator Models It',
+            'For the Nerds: Why I Define Constant Leverage From the Buying Side',
             'Outputs',
+            'The question the simulator explores',
+            'no formula gives these odds',
+            'Ruin:',
             'Portfolio Modeling Assumption',
             'Standard Mode Assumptions'
         ];
         const positions = markers.map((marker) => text.indexOf(marker));
-        expect(positions.every((p) => p >= 0)).toBe(true);
-        expect(pageText()).not.toContain('What the Simulator Calculates');
+        for (const [i, position] of positions.entries()) {
+            expect(position, markers[i]).toBeGreaterThanOrEqual(0);
+            if (i > 0) {
+                expect(position, markers[i]).toBeGreaterThan(positions[i - 1]);
+            }
+        }
+        for (const gone of ['One Fix: Leveraged DCA', 'What the Simulator Calculates', 'So how insane', 'My hypothesis']) {
+            expect(text).not.toContain(gone);
+        }
     });
 
-    // The two conditions under which leverage pays on paper; the question section opens on them.
+    // The two conditions under which leverage pays on paper; "Isn't This Insane? ...Kinda?" opens on them.
     it('lists the two assumptions leverage needs to pay', () => {
         expect(document.getElementById('when-it-pays').querySelectorAll('li')).toHaveLength(2);
     });

@@ -1,33 +1,39 @@
 # Plan
 
-Goal, in order: **the text before the calculator rethought (M) → the
-benchmark runs again (N) → CI for the release workflow (F) → Merton
-inputs (H) → leveraged DCA engine (C2) → discretionary reserve (D) →
-copy after the calculator keeps only planned promises (L) → DataFlow.md
-follows the review (I).** The simulator models one behaviour: an investor with a
-monthly budget and a margin account sets a recurring buy larger than the
-budget, lets the margin account lend the difference, and meets margin
-calls when they come. Every purchase is made at the same purchasing LTV,
-whatever the portfolio's own LTV is. The docs and copy lead the code
+Goal, in order: **the text before the calculator conveys the hypothesis
+and its test (R) → the benchmark runs again (N) → CI for the release
+workflow (F) → Merton inputs (H) → leveraged DCA engine (C2) →
+discretionary reserve (D) → copy after the calculator keeps only planned
+promises (L) → DataFlow.md follows the review (I).** The project exists
+to test one hypothesis: leveraged DCA is probably as close to perfect as
+possible ([DEVELOPMENT.md, What the project is for](DEVELOPMENT.md#what-the-project-is-for)).
+The simulator models one behaviour: an investor with a monthly budget
+and a margin account sets a recurring buy larger than the budget, lets
+the margin account lend the difference, and meets margin calls when
+they come. Every purchase is made at the same purchasing LTV, whatever
+the portfolio's own LTV is. The docs and copy lead the code
 ([DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)).
 
-State, checked 2026-12-11: `dev` at `62ccab1` (#5 part 2, "Say each
-idea of the text before the calculator once"), with M uncommitted on
-it. Open issues: #4 (bug fixes, `ac73b09`), #6
-(architecture review, `8c1ac7e`), #7 (brandbook, `20b231a`), each landed
-on `dev` and closed when the release reaches `main`; #5 (leveraged DCA
-in the docs and copy): parts 1 (`748ec7e`) and 2 (`62ccab1`) landed,
-part 3 is M. N, F, H, C2, D, L and I open their issues under their `/go`.
+State, checked 2026-12-11: `dev` at `0023105` (#5 part 3), one commit
+ahead of `origin/dev`, seven ahead of `origin/main`. Uncommitted: R,
+landed (`docs/DEVELOPMENT.md`, `docs/plan.md`, `README.md`,
+`index.html`, `scripts/copywritingHelper.js`,
+`tests/unit/leveragedDcaCopy.test.js`; message
+`temp/commit-message-R.txt`). Open issues: #4 (bug fixes, `ac73b09`),
+#6 (architecture review, `8c1ac7e`), #7 (brandbook, `20b231a`), each
+landed on `dev` and closed when the release reaches `main`; #5
+(leveraged DCA in the docs and copy): parts 1 (`748ec7e`), 2
+(`62ccab1`) and 3 (`0023105`) committed, part 4 is R. N, F, H, C2, D, L
+and I open their issues under their `/go`.
 
 ## Commits
 
-- **M. The text before the calculator, rethought** (#5 part 3): landed,
-  uncommitted (`index.html`, `scripts/copywritingHelper.js`,
-  `tests/unit/leveragedDcaCopy.test.js`, `docs/plan.md`); message in
-  `temp/commit-message-M.txt`. Squashed into #5's commit before the
-  release.
-- **N. The benchmark runs again** (N.1 to N.3): next. Bug fix; N.1 and
-  N.2 signed off, N.3 waits for your rerun of the integration tests.
+- **R. The hypothesis, conveyed and tested** (#5 part 4): landed,
+  uncommitted. The text before the calculator as `temp/preamble-R.md`
+  gives it; squashed into #5's commit before the release.
+- **N. The benchmark runs again** (N.1 to N.3): next, `/go N`. Bug fix;
+  N.1 and N.2 signed off, N.3 waits for your rerun of the integration
+  tests.
 - **F. CI for the release workflow** (F.1 to F.3): signed off, after N
   (both change the benchmark's CI job).
 - **H. Merton inputs reach the engine** (H.1 to H.4): signed off; before
@@ -51,19 +57,16 @@ part 3 is M. N, F, H, C2, D, L and I open their issues under their `/go`.
 
 ### Now
 
-- Commit M and push `dev`, so CI's Tests job runs on it: the push also
-  settles whether the three integration timeouts you saw happen on CI
-  too (they passed on `09744ad`). Then `/gh` posts `temp/gh/5.md` as
-  issue #5's body (its part 3 paragraph describes M as first planned).
+- Commit R and push `dev` (`0023105` isn't pushed either), so CI's
+  Tests job runs on both; report a failed job.
 - Run the integration file alone and report pass or fail with its
   duration: it settles N.3.
-- `git branch -D backup/pre-rewrite`, once you no longer need the
-  pre-rewrite history.
+- `/gh`, to post the corrected #5 body (`temp/gh/5.md`).
 
 ### Before the next release
 
-- Squash #5's parts 2 and 3 (M) into part 1, so `dev` keeps one commit
-  per issue. I write the rebase once M is committed.
+- Squash #5's parts 2, 3 and 4 (R) into part 1, so `dev` keeps one
+  commit per issue. I write the rebase once R is committed.
 
 ### After commits H, C2 and D
 
@@ -105,6 +108,38 @@ part 3 is M. N, F, H, C2, D, L and I open their issues under their `/go`.
 | L.2 | The GBM line "assumes each month's return is independent … obviously completely false" (`index.html:370`) names the weakness GBM has for this page. | [x] | Finance correction, mine to settle once sourced: [L in full](#l-copy-after-the-calculator-only-planned-promises-l1-l2). | |
 
 ## The items in full
+
+### R. The hypothesis, conveyed and tested (R.2 to R.9)
+
+**Landed, uncommitted (2026-12-11).** The text before the calculator
+is `temp/preamble-R.md` word for word, with its read-through; delete
+that file once R is committed. Changed from the plan as written: R.2's
+marker is "Problems with DCA and a Potential Fix", R.8's heading (the
+plan's list said "and Potential Fixes"); R.7 took the recommended
+wording (below).
+
+**R8-order, the page after R:**
+
+```mermaid
+flowchart TB
+    A["1 What Would the Perfect Wealth Strategy Look Like?"] --> B["2 Common Investing Strategies Compared"]
+    B --> C["3 Investing 101: Dollar Cost Averaging"]
+    C --> D["4 Problems with DCA and a Potential Fix: last decade risk, borrowing, leveraged DCA, on paper a candidate"]
+    D --> E["5 Isn't This Insane? ...Kinda?: assumptions, drag, maths box"]
+    E --> F["6 How the Simulator Models It: what it explores, the example investor, purchasing LTV, how it breaks, Nerds box"]
+    F --> G["7 Outputs: the one question, why no formula, Monte Carlo, the results"]
+```
+
+- R.2 `tests/unit/leveragedDcaCopy.test.js`: the order test checks
+  each section's marker comes after the one before.
+- R.7 `README.md`'s first sentence: "A browser-based simulator that
+  tests a hypothesis: on paper, leveraged dollar-cost averaging is a
+  candidate for the perfect long-term wealth strategy, and according to
+  models it beats plain dollar-cost averaging."
+- R.8 `scripts/copywritingHelper.js` `getConstantPreambleHtml`, and
+  "in this framework" in `index.html`.
+- R.9 `index.html` `#outputs`: the question, path dependence and the
+  Monte Carlo line sit under the Outputs heading.
 
 ### N. The benchmark runs again (N.1 to N.3)
 

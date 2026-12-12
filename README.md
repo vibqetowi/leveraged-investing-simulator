@@ -1,6 +1,6 @@
 # Leveraged Investing Simulator
 
-A browser-based simulator for comparing leveraged investing strategies with plain dollar-cost averaging. Simulation work runs in WebAssembly and Web Workers so the interface remains responsive.
+A browser-based simulator that tests a hypothesis: on paper, leveraged dollar-cost averaging is a candidate for the perfect long-term wealth strategy, and according to models it beats plain dollar-cost averaging. It hypothetically simulates a leverage strategy an investor could potentially run safely, against plain dollar-cost averaging. Simulation work runs in WebAssembly and Web Workers so the interface remains responsive.
 
 This is an educational tool, not financial, investment, legal, or tax advice. This is a personal project, unrelated to the author's work and not endorsed by any employer. Simulation results depend on the assumptions and parameters entered by the user and do not predict future performance.
 

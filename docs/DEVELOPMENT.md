@@ -186,7 +186,8 @@ personal project.
   the tests on every push to any branch.
 - **`main` holds only releases.** When `dev` is worth a release, a pull
   request merges `dev` into `main`, and the merge is tagged `vX.Y.Z` on
-  `main`. The push to `main` builds and deploys the Pages site. GitHub
+  `main`. The push to `main` runs the tests, and the Pages site is built
+  and deployed when they pass (CI, below). GitHub
   closes the issues the release's commits name when they reach `main`, the
   default branch.
 - The release pull request is always merged with a merge commit, never
@@ -202,7 +203,8 @@ flowchart LR
     C --> T["CI: tests"]
     C --> R{"worth a release?"}
     R -- no --> I
-    R -- yes --> P["PR dev → main"] --> M["merge, tag vX.Y.Z"] --> D["Pages build and deploy"]
+    R -- yes --> P["PR dev → main<br/>CI: tests, benchmark"] --> M["merge, tag vX.Y.Z"] --> MT["CI: tests on main"]
+    MT -- pass --> D["Pages build and deploy"]
 ```
 
 ## Change workflow
@@ -267,16 +269,19 @@ Both workflows are in `.github/workflows/`:
 
 - **Tests** (`test.yml`), on every push to any branch and every pull
   request, as Branches and releases asks: `npm ci` and `npm test` on
-  Node 26, then the `performance` job runs `npm run perf` and uploads
-  `performance-report.log` as an artifact; the benchmark too runs on every
-  push for now ([docs/plan.md](plan.md), F.2). It does not rebuild the
-  WASM, so it tests the committed `build/` files.
-- **Deploy to GitHub Pages** (`jekyll-gh-pages.yml`), on push to `main` (a
-  release merge) and by hand, on Node 26: `npm ci`, `npm run asbuild`, a
-  Jekyll build with `_config.yml`, a check that the site has `index.html`,
-  `config.js`, `styles.css` and `build/sim.wasm`, then the deploy. It
-  doesn't wait for the tests yet, so it deploys even when they fail
-  ([docs/plan.md](plan.md), F.1).
+  Node 26. On a pull request into `main` (a release) only, the
+  `performance` job then runs `npm run perf` and uploads
+  `performance-report.log` as an artifact. It does not rebuild the WASM,
+  so it tests the committed `build/` files.
+- **Deploy to GitHub Pages** (`jekyll-gh-pages.yml`), when Tests
+  completes on `main` (a release merge) and succeeded, and by hand, on
+  Node 26: it checks out the commit Tests ran on, then `npm ci`,
+  `npm run asbuild`, a Jekyll build with `_config.yml` (which excludes
+  `docs/` and the sources), a check that the site has `index.html`,
+  `config.js`, `styles.css` and `build/sim.wasm`, then the deploy. A
+  failed Tests run deploys nothing. GitHub runs a `workflow_run` trigger
+  only from the workflow file on the default branch, `main`, so the
+  change takes effect at the release that brings it.
 
 The repo is public, on the personal account `vibqetowi`. `main` has no
 branch protection or required checks, by choice (Branches and releases).

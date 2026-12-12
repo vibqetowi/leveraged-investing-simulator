@@ -1,8 +1,8 @@
 # Plan
 
 Goal, in order: **the text before the calculator conveys the hypothesis
-and its test (R) → the benchmark runs again (N) → CI for the release
-workflow (F) → Merton inputs (H) → leveraged DCA engine (C2) →
+and its test (R) → the benchmark runs again, and CI for the release
+workflow (N, F merged in) → Merton inputs (H) → leveraged DCA engine (C2) →
 discretionary reserve (D) → copy after the calculator keeps only planned
 promises (L) → DataFlow.md follows the review (I).** The project exists
 to test one hypothesis: leveraged DCA is probably as close to perfect as
@@ -14,29 +14,28 @@ they come. Every purchase is made at the same purchasing LTV, whatever
 the portfolio's own LTV is. The docs and copy lead the code
 ([DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)).
 
-State, checked 2026-12-11 after `git fetch --prune`: `dev` at `86af32a`
-(#5 part 4, R), pushed, eight ahead of `origin/main`. Uncommitted: S,
-landed (`tests/unit/copywritingHelpers.test.js`, `docs/DEVELOPMENT.md`,
-`docs/plan.md`; `tests/unit/leveragedDcaCopy.test.js` to delete;
-message `temp/commit-message-S.txt`). Open issues: #4 (bug fixes,
-`ac73b09`), #6 (architecture review, `8c1ac7e`), #7 (brandbook,
-`20b231a`), each landed on `dev` and closed when the release reaches
-`main`; #5 (leveraged DCA in the docs and copy): parts 1 (`748ec7e`), 2
-(`62ccab1`), 3 (`0023105`) and 4 (`86af32a`) committed. N, F, H, C2, D,
-L and I open their issues under their `/go`.
+State, checked 2026-12-11: `dev` at `2a03138` (S, "Stop testing the
+page's copy"), clean before N. Uncommitted: N (N.1 to N.3) and F
+(F.1 to F.3), merged into one commit at your instruction
+(`tests/helpers/orchestratorHarness.js` new,
+`tests/integration/orchestrator-worker-wasm.test.js`,
+`tests/perf/performanceBenchmark.js`,
+`.github/workflows/jekyll-gh-pages.yml`, `.github/workflows/test.yml`,
+`_config.yml`, `README.md`, `docs/DEVELOPMENT.md`, `docs/plan.md`;
+message `temp/commit-message-N.txt`, issue #8). Open
+issues: #4 (bug fixes, `ac73b09`), #6 (architecture review, `8c1ac7e`),
+#7 (brandbook, `20b231a`), each landed on `dev` and closed when the
+release reaches `main`; #5 (leveraged DCA in the docs and copy): parts
+1 (`748ec7e`), 2 (`62ccab1`), 3 (`0023105`), 4 (`86af32a`) and S
+(`2a03138`) committed, body updated to match. H, C2, D, L and I open
+their issues by a `/gh`; #8's body doesn't mention F's CI work yet.
 
 ## Commits
 
-- **S. No tests of the copy** (S.1): landed, uncommitted. Your
-  instruction (2026-12-11): copy is read, not tested. Squashed into
-  #5's commit before the release, with R.
-- **N. The benchmark runs again** (N.1 to N.3): next, `/go N`. Bug fix;
-  N.1 and N.2 signed off, N.3 waits for your rerun of the integration
-  tests.
-- **F. CI for the release workflow** (F.1 to F.3): signed off, after N
-  (both change the benchmark's CI job).
-- **H. Merton inputs reach the engine** (H.1 to H.4): signed off; before
-  C2 (both change `math.ts`).
+- **N. The benchmark runs again, and CI for the release workflow**
+  (N.1 to N.3, F.1 to F.3), issue #8: landed, uncommitted.
+- **H. Merton inputs reach the engine** (H.1 to H.4): next, `/go H`;
+  signed off, no open questions; before C2 (both change `math.ts`).
 - **C2. Leverage engine: leveraged DCA** (C2.1 to C2.12): signed off;
   after H. Makes the engine true to the docs.
 - **D. Discretionary reserve** (D.1 to D.3): signed off; after C2.
@@ -50,23 +49,27 @@ L and I open their issues under their `/go`.
 
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
-| N.3 | Raise the integration tests' timeout from 20 s to 60 s. | [ ] | Only if your rerun of the file alone passes (Your steps, Now): then the timeouts are contention, 26 Node workers each compiling the WASM while other test files run, and a timeout is not a compared output (development-shared.md, Tests). If it fails alone too, I diagnose instead. | |
 
 ## Your steps
 
 ### Now
 
-- Commit S (it deletes `tests/unit/leveragedDcaCopy.test.js` with
-  `git rm`, which I can't run) and push `dev`; report a failed Tests
-  job.
-- Run the integration file alone and report pass or fail with its
-  duration: it settles N.3.
-- `/gh`, to post the corrected #5 body (`temp/gh/5.md`).
+- Commit N (`Closes #8`) and push `dev`; report a failed Tests job.
+- Optional: one benchmark run, to check N.1 before the release pull
+  request's performance job does (`$env:PERF_RUN_COUNT = 1`, then
+  `npm run perf` in the repo).
+
+### At the release pull request (`dev` into `main`)
+
+- Report a failed `performance` job (F.2 runs it there first). After the
+  merge, check in Actions that "Deploy Jekyll …" ran after Tests on
+  `main` (F.1 takes effect only once its file is on `main`).
 
 ### Before the next release
 
 - Squash #5's parts 2, 3, 4 (R) and S into part 1, so `dev` keeps one
-  commit per issue. I write the rebase once S is committed.
+  commit per issue. S is committed, so I can write the rebase on
+  request.
 
 ### After commits H, C2 and D
 
@@ -80,8 +83,8 @@ L and I open their issues under their `/go`.
 
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
-| S.1 | Remove every test of the copy's wording, terms and section order. | [x] | Your instruction: copy can't be tested, only read. [S in full](#s-no-tests-of-the-copy-s1). | |
 | N.1 | The benchmark passes `statsConfig`, as the page does. | [x] | Bug fix: CI's performance job fails on it ("reading 'retainedPercentile'", run 48897468763). | |
+| N.3 | Raise the integration tests' timeout from 20 s to 60 s. | [x] | Its condition is met: the file passed alone (your run, 2026-12-11), so the timeouts are contention, 26 Node workers each compiling the WASM while other test files run; a timeout is not a compared output (development-shared.md, Tests). | |
 | N.2 | One test harness for the orchestrator, shared by the integration test and the benchmark. | [x] | CRAFT-3: the benchmark's copy of it drifted, which is N.1's bug. | |
 | F.3 | `_config.yml` excludes all of `docs/` from the Pages site, not only `docs/DataFlow.md`. | [x] | Your answer (2026-12-11): none of `docs/` is for the page's reader. | |
 | L.1 | Cut the "future backtest mode … eliminating calibration disputes entirely" promise (`index.html:444`, `:467`). | [x] | Your answer: cut both. | |
@@ -110,28 +113,7 @@ L and I open their issues under their `/go`.
 
 ## The items in full
 
-### S. No tests of the copy (S.1)
-
-Landed, uncommitted. A test can't tell whether a text reads right;
-wording isn't compared (development-shared.md, Tests); the
-read-through is the check (DEVELOPMENT.md, Copy).
-
-- S.1.1 `tests/unit/leveragedDcaCopy.test.js`: deleted (your `git rm`).
-  Its two tests of what the markup does move to
-  `tests/unit/copywritingHelpers.test.js`: the preamble closes every
-  div it opens; every dropdown starts collapsed (now every `.box--info`,
-  as `scripts/calculatorHandler.js:660` collapses them all).
-- S.1.2 `tests/unit/copywritingHelpers.test.js`: the wording checks go
-  ("Standard Mode", "Leveraged DCA", "Placeholder", "simulated DCA
-  mean", "Results Ready", "Background Processing", "Simulation
-  results", "DCA mean"); the values, the layout and the behaviour stay.
-- S.1.3 `docs/DEVELOPMENT.md`, Copy: "The copy is read, never tested."
-- Kept, as not copy: `modeDescriptionCopy.test.js` and `navTabs.test.js`
-  (the right text is shown for the mode or tab), the input validation
-  error message (an error's message is compared), the chart trace
-  names (which series is which).
-
-### N. The benchmark runs again (N.1 to N.3)
+### N. The benchmark runs again, and CI for the release workflow (N.1 to N.3, F.1 to F.3)
 
 CI's performance job fails because the worker reads `statsConfig`
 (added in `ba0f512`) and the benchmark doesn't send it (run 48897468763: "Strategy 0:
@@ -139,7 +121,7 @@ TypeError: Cannot read properties of undefined (reading
 'retainedPercentile')"). `tests/perf/performanceBenchmark.js:102-123`
 builds its inputs without it; the integration test
 (`tests/integration/orchestrator-worker-wasm.test.js:100-107`) has it.
-Both files carry their own `loadOrchestrator` and Node worker wrapper.
+Both files carried their own `loadOrchestrator` and Node worker wrapper.
 
 **The local timeouts (your run, 2026-12-11):** the three tests that
 timed out are the integration file's. `62ccab1` changed only comments in
@@ -147,27 +129,33 @@ the code it runs (`git show 62ccab1`) and not `build/sim.wasm` (only its
 `.map`), and CI ran the same tests green on `09744ad`. So part 2 didn't
 cause them; each test starts 26 Node workers that compile the WASM at
 once ([architecture review](architecture-review.md), finding 2), and the
-run took 95 s with 75% in imports. Unverified: whether the file passes
-alone on your machine (Your steps).
+run took 95 s with 75% in imports. The file passed alone (your run,
+2026-12-11).
 
 - N.1 `tests/perf/performanceBenchmark.js`: inputs come from N.2's
-  builder, with `statsConfig`.
-- N.2 `tests/helpers/orchestratorHarness.js`: `loadOrchestrator`,
-  `createNodeWorkerConstructor`, `buildSimulationInputs(overrides)`;
-  the integration test and the benchmark call it. Tests: the
-  integration test is its test.
-- N.3 the integration tests' timeout 60 s (row awaiting your rerun).
+  builder, with `statsConfig`. Landed, uncommitted.
+- N.2 `tests/helpers/orchestratorHarness.js`: `loadOrchestrator({
+  perfTracing })`, `createNodeWorkerConstructor`,
+  `buildSimulationInputs(overrides)`; the integration test and the
+  benchmark call it, their copies removed. Tests: the integration test
+  is its test, its inputs and assertions unchanged. Landed, uncommitted.
+- N.3 `tests/integration/orchestrator-worker-wasm.test.js`: both tests'
+  timeout 20000 → 60000. Landed, uncommitted.
 
-### F. CI for the release workflow (F.1 to F.3)
+F, merged into N's commit at your instruction (2026-12-11):
 
-- F.1 `.github/workflows/jekyll-gh-pages.yml`: trigger on `workflow_run`
-  of Tests (completed, branch `main`), deploy only when it succeeded,
-  keep `workflow_dispatch`, drop the `push` trigger. Docs:
-  DEVELOPMENT.md, CI; README, Production.
-- F.2 `.github/workflows/test.yml`, `performance` job: run only on
-  `pull_request` into `main`. Docs: DEVELOPMENT.md, CI.
-- F.3 `_config.yml`: `docs/DataFlow.md` → `docs/`. Docs: README,
-  Production (it lists what the site holds).
+- F.1 `.github/workflows/jekyll-gh-pages.yml`: `workflow_run` of Tests
+  (completed, branch `main`) replaces `push`; the build job runs only
+  when Tests' conclusion is `success` or the run is by hand; it checks
+  out `workflow_run.head_sha`, since on this event `GITHUB_SHA` is the
+  default branch's last commit, not the tested one ([GitHub Docs, Events
+  that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows),
+  searched 2026-12-11). Landed, uncommitted.
+- F.2 `.github/workflows/test.yml`: `performance` runs only on a
+  `pull_request` whose base is `main`. Landed, uncommitted.
+- F.3 `_config.yml`: excludes `docs/`. Landed, uncommitted.
+- Docs: DEVELOPMENT.md (CI; Branches and releases, text and diagram),
+  README (Production).
 
 ### H. Merton inputs reach the engine (H.1 to H.4)
 

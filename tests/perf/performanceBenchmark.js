@@ -1,7 +1,7 @@
 /**
  * Full-scale performance benchmark for CI. Runs the real orchestrator -> worker -> WASM
- * pipeline (via node:worker_threads + tests/helpers/simulationWorkerNode.js, same bridge used by
- * tests/integration/orchestrator-worker-wasm.test.js) across several randomized configs at
+ * pipeline (through tests/helpers/orchestratorHarness.js, the harness
+ * tests/integration/orchestrator-worker-wasm.test.js uses) across several randomized configs at
  * production simulation counts, then writes a mean/range report to performance-report.log.
  *
  * Deliberately NOT part of `npm test` - a full-scale run is too slow for the regular suite.
@@ -9,9 +9,12 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
-import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
+import {
+    buildSimulationInputs,
+    createNodeWorkerConstructor,
+    loadOrchestrator
+} from '../helpers/orchestratorHarness.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RUN_COUNT = Number(process.env.PERF_RUN_COUNT) || 10;
@@ -19,64 +22,6 @@ const RUN_COUNT = Number(process.env.PERF_RUN_COUNT) || 10;
 const SIMULATION_COUNT = Number(process.env.PERF_SIMULATION_COUNT) || 10000;
 const BASELINE_SIMULATION_COUNT = Number(process.env.PERF_BASELINE_SIMULATION_COUNT) || 20000;
 const REPORT_PATH = path.join(ROOT, 'performance-report.log');
-const orchestratorSource = fs.readFileSync(path.join(ROOT, 'scripts/simulationOrchestrator.js'), 'utf8');
-
-function loadOrchestrator() {
-    const context = {
-        WebAssembly,
-        Worker,
-        Float64Array,
-        Math,
-        Number,
-        Promise,
-        performance,
-        console,
-        setTimeout,
-        clearTimeout,
-        location: { hostname: 'localhost' }, // enables the orchestrator's dev-only perf tracing hooks
-        UI_CONSTANTS: {
-            NUM_STRATEGIES: 21,
-            WEALTH_PERCENTILES: { retained: 90, median: 50, high: 90 },
-            HISTOGRAM_BINS: 100
-        },
-        CopywritingHelpers: { getSimulationErrorMessage: (message) => message },
-        alert: () => {}
-    };
-    context.globalThis = context;
-    vm.runInNewContext(orchestratorSource, context, {
-        filename: path.join(ROOT, 'scripts/simulationOrchestrator.js')
-    });
-    return context.runSimulationWithAdapter;
-}
-
-function createNodeWorkerConstructor(instances) {
-    return class NodeWorker {
-        constructor(_browserScript, options = {}) {
-            const worker = new Worker(new URL('../helpers/simulationWorkerNode.js', import.meta.url), {
-                type: 'module',
-                name: options.name
-            });
-            instances.push(worker);
-            this.worker = worker;
-        }
-
-        set onmessage(handler) {
-            this.worker.on('message', (data) => handler({ data }));
-        }
-
-        set onerror(handler) {
-            this.worker.on('error', handler);
-        }
-
-        postMessage(message) {
-            this.worker.postMessage(message);
-        }
-
-        terminate() {
-            return this.worker.terminate();
-        }
-    };
-}
 
 function randomBetween(min, max) {
     return min + Math.random() * (max - min);
@@ -89,37 +34,21 @@ function randomInt(min, max) {
 // Random but plausible inputs - production simulation counts are kept fixed (20000/10000),
 // only the market/loan assumptions vary between runs.
 function generateRandomConfig(index) {
-    const years = randomInt(10, 30);
-    const months = years * 12;
-    const monthlyBudget = randomInt(200, 2000);
-    const inflation = randomBetween(0.02, 0.05);
-    const initialEquity = randomInt(5000, 50000);
-    const deposits = new Float64Array(months + 1);
-    for (let month = 0; month <= months; month++) {
-        deposits[month] = monthlyBudget * Math.pow(1 + inflation, month / 12);
-    }
-
     return {
         label: `config-${index + 1}`,
-        initialEquity,
-        loanAmount: 0,
-        years,
-        monthlyBudget,
-        interestRate: 0.07,
-        primeRate: 0.06,
-        spreadRate: randomBetween(0.005, 0.02),
-        growth: randomBetween(0.06, 0.14),
-        volatility: randomBetween(0.10, 0.25),
-        inflation,
-        marginCallLTV: 0.60,
-        maxLTV: randomBetween(0.10, 0.60),
-        simulationCount: SIMULATION_COUNT,
-        baselineSimulationCount: BASELINE_SIMULATION_COUNT,
-        providerId: Math.random() < 0.5 ? 0 : 1,
-        deposits,
-        ltvSchedule: new Float64Array(months + 1).fill(0),
-        totalRealDeposits: initialEquity + monthlyBudget * months,
-        stateCount: 3
+        ...buildSimulationInputs({
+            initialEquity: randomInt(5000, 50000),
+            years: randomInt(10, 30),
+            monthlyBudget: randomInt(200, 2000),
+            spreadRate: randomBetween(0.005, 0.02),
+            growth: randomBetween(0.06, 0.14),
+            volatility: randomBetween(0.10, 0.25),
+            inflation: randomBetween(0.02, 0.05),
+            maxLTV: randomBetween(0.10, 0.60),
+            simulationCount: SIMULATION_COUNT,
+            baselineSimulationCount: BASELINE_SIMULATION_COUNT,
+            providerId: Math.random() < 0.5 ? 0 : 1
+        })
     };
 }
 
@@ -137,7 +66,7 @@ function summarize(label, values) {
 
 async function runOneConfig(config) {
     const workerInstances = [];
-    const runSimulationWithAdapter = loadOrchestrator();
+    const runSimulationWithAdapter = loadOrchestrator({ perfTracing: true });
     let phaseTimings = [];
 
     const wallStart = performance.now();

@@ -16,6 +16,8 @@ jobs:
       - run: npm test
 
   performance:
+    # Release pull requests only (dev into main).
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
     runs-on: ubuntu-latest
     needs: test
     steps:

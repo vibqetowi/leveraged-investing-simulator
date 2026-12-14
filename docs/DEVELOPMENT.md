@@ -56,6 +56,20 @@ An aspiration in DataFlow.md or the copy has a commit in
 [docs/plan.md](plan.md) or a project in
 [docs/long_term_plan.md](long_term_plan.md); one with neither is cut.
 
+## Efficiency
+
+The user's rule: everything is done the most efficient way known.
+
+- **Where the work runs.** The more that can be done in WASM, is:
+  `sim.wasm` and `stats.wasm` compute every number the page shows,
+  chart-ready; JS reads inputs, marshals, orchestrates and renders, and
+  doesn't compute, bin or classify results again. The module contracts
+  that apply it are in [DataFlow.md](DataFlow.md#module-contracts).
+- **Nothing is computed, kept or copied that the page doesn't use.** An
+  output no reader reads is cut, with what feeds it.
+- **A chart already drawn is updated in place** (`Plotly.react`), not
+  rebuilt.
+
 ## Finance and modelling questions
 
 A question with a financially or statistically correct answer (which
@@ -154,6 +168,12 @@ file they name still holds one. Before giving commit steps, the agent
 reads the diff of every file they add for such notes. `dev` keeps one commit per
 issue: a fixup or a mixed commit is rebased before the release pull
 request (the user runs it, CLAUDE.md CONSENT-7).
+
+**A tiny UI fix gets no commit of its own** (a heading's level or class,
+an alignment, a spacing): it has no issue, no plan commit and no commit
+message. It stays uncommitted and lands with the next commit the user
+commits; that commit's `git add` names its file, and its message says
+what it changed in one line.
 
 ## Never clean
 

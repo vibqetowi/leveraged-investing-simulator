@@ -19,7 +19,6 @@
     --md-chart-outcome-opacity: 0.6;
     --md-chart-dca-survival: var(--md-info-border);
     --md-chart-dca-overlay: #bdbdbd;
-    --md-chart-dca-overlay-opacity: 0.3;
     --md-chart-leveraged: var(--md-primary);
     --md-chart-unleveraged: var(--md-info-border);
 

@@ -8,8 +8,13 @@ import {
     STATS_HISTOGRAM_BINS,
     OUTCOME_RUIN,
     OUTCOME_SUCKER,
-    OUTCOME_PROFIT
+    OUTCOME_PROFIT,
+    OUTCOME_COUNT
 } from './contracts';
+
+// The histogram's series: one per outcome, then the DCA twin's.
+const HISTOGRAM_SERIES: i32 = OUTCOME_COUNT + 1;
+const DCA_TWIN_SERIES: i32 = OUTCOME_COUNT;
 
 // Stats consumes the raw real-state tensor emitted by sim.
 // Input: [months, scenarios, equity, totalRealDeposits, inflation, hasDcaTwin,
@@ -22,14 +27,22 @@ import {
 // Output: [status, months, totalRealDeposits, survivalRate, median, p90,
 //          expected, survivorCount, marginCallCount,
 //          ruinCount, suckerCount, profitCount, standardDeviation,
-//          numBins, binMin, binMax, ...binCounts (numBins),
-//          meanSecurities/debt/netWorth triples,
-//          histogramCount (n), finalWealth[n], outcomeCategory[n] (OUTCOME_* codes)]
+//          numBins, binMin, binMax,
+//          ruinShares[numBins], suckerShares[numBins], profitShares[numBins] (OUTCOME_* order),
+//          dcaTwinShares[numBins],
+//          meanSecurities/debt/netWorth triples]
 //
 // Outcomes: Ruin at or below total real deposits; otherwise Profit when the scenario
 // ends above its own DCA twin (plain DCA on the same market path, deflated the same
 // way), else Sucker. Without a twin the strategy is plain DCA itself, which can't
 // beat itself: its survivors are Sucker.
+//
+// Histogram: numBins equal bins of final real wealth, from the lowest run to the
+// retained percentile. Each outcome's share in a bin is that bin's runs of that
+// outcome over all runs (not over that outcome's runs), so a chart stacks them as
+// they are: an outcome's shares sum to its share of all runs when all its runs are
+// retained. dcaTwinShares are the twins' final real wealth on the same bins, over all
+// runs; a twin outside the bins counts nowhere; zeros without a twin.
 let inputBuffer: StaticArray<f64> = new StaticArray<f64>(24000000);
 let outputBuffer: StaticArray<f64> = new StaticArray<f64>(1000000);
 
@@ -54,6 +67,14 @@ function sortScenarioIndices(indices: StaticArray<i32>, values: StaticArray<f64>
     }
     if (left < j) sortScenarioIndices(indices, values, left, j);
     if (i < right) sortScenarioIndices(indices, values, i, right);
+}
+
+// The bin of a value within [binMin, binMin + numBins * binWidth]: the top edge belongs to
+// the last bin, and with no spread (binWidth 0) every value is in the first.
+function binIndex(value: f64, binMin: f64, binWidth: f64, numBins: i32): i32 {
+    if (binWidth <= 0.0) return 0;
+    const index = i32((value - binMin) / binWidth);
+    return index >= numBins ? numBins - 1 : index;
 }
 
 export function runStats(): i32 {
@@ -91,13 +112,12 @@ export function runStats(): i32 {
         outputBuffer[outputIdx++] = f64(numBins);
         outputBuffer[outputIdx++] = 0.0; // binMin
         outputBuffer[outputIdx++] = 0.0; // binMax
-        for (let b = 0; b < numBins; b++) outputBuffer[outputIdx++] = 0.0;
+        for (let b = 0; b < HISTOGRAM_SERIES * numBins; b++) outputBuffer[outputIdx++] = 0.0;
         for (let month = 0; month <= months; month++) {
             outputBuffer[outputIdx++] = 0.0;
             outputBuffer[outputIdx++] = 0.0;
             outputBuffer[outputIdx++] = 0.0;
         }
-        outputBuffer[outputIdx++] = 0.0; // histogramCount
         return outputIdx;
     }
 
@@ -119,7 +139,7 @@ export function runStats(): i32 {
 
     // 4. Statistics over every scenario. Sorted ascending, so realWealth is too.
     const realWealth = new StaticArray<f64>(scenarios);
-    const outcomes = new StaticArray<f64>(scenarios);
+    const outcomes = new StaticArray<i32>(scenarios);
     let survivors = 0;
     let marginCalls = 0;
     let ruinCount = 0;
@@ -173,24 +193,24 @@ export function runStats(): i32 {
     standardDeviation = Math.sqrt(standardDeviation / nScenariosF64);
 
     // 5. The histogram alone is trimmed to the configured lower part of the
-    // distribution, so its long right tail doesn't flatten the bins.
+    // distribution, so its long right tail doesn't flatten the bins. Each series'
+    // runs are counted per bin (series s, bin b at s * numBins + b), and written out
+    // as shares of all runs.
     const filteredCount = max(1, i32(nScenariosF64 * retainedPercentile / 100.0));
     const binMin = realWealth[0];
     const binMax = realWealth[filteredCount - 1];
-    const binCounts = new StaticArray<f64>(numBins);
-    for (let b = 0; b < numBins; b++) binCounts[b] = 0.0;
+    const binWidth = (binMax - binMin) / f64(numBins);
+    const binCounts = new StaticArray<i32>(HISTOGRAM_SERIES * numBins);
 
-    const range = binMax - binMin;
-    if (range > 0.0) {
-        const invBinWidth = f64(numBins) / range;
-        for (let i = 0; i < filteredCount; i++) {
-            let binIdx = i32((realWealth[i] - binMin) * invBinWidth);
-            if (binIdx < 0) binIdx = 0;
-            if (binIdx >= numBins) binIdx = numBins - 1;
-            binCounts[binIdx] += 1.0;
+    for (let i = 0; i < filteredCount; i++) {
+        binCounts[outcomes[i] * numBins + binIndex(realWealth[i], binMin, binWidth, numBins)]++;
+    }
+    if (hasDcaTwin) {
+        for (let scenario = 0; scenario < scenarios; scenario++) {
+            const twinWealth = inputBuffer[dcaTwinOffset + scenario] * invFinalDeflator;
+            if (twinWealth < binMin || twinWealth > binMax) continue;
+            binCounts[DCA_TWIN_SERIES * numBins + binIndex(twinWealth, binMin, binWidth, numBins)]++;
         }
-    } else {
-        binCounts[0] = f64(filteredCount);
     }
 
     // 6. Output buffer serialization
@@ -209,12 +229,12 @@ export function runStats(): i32 {
     outputBuffer[outputIdx++] = f64(profitCount);
     outputBuffer[outputIdx++] = standardDeviation;
 
-    // Bin metadata & counts
+    // Bin edges, then each series' shares
     outputBuffer[outputIdx++] = f64(numBins);
     outputBuffer[outputIdx++] = binMin;
     outputBuffer[outputIdx++] = binMax;
-    for (let b = 0; b < numBins; b++) {
-        outputBuffer[outputIdx++] = binCounts[b];
+    for (let b = 0; b < HISTOGRAM_SERIES * numBins; b++) {
+        outputBuffer[outputIdx++] = f64(binCounts[b]) / nScenariosF64;
     }
 
     // Monthly path averages over every scenario.
@@ -236,16 +256,6 @@ export function runStats(): i32 {
         outputBuffer[outputIdx++] = securitiesSum / nScenariosF64;
         outputBuffer[outputIdx++] = debtSum / nScenariosF64;
         outputBuffer[outputIdx++] = (securitiesSum - debtSum) / nScenariosF64;
-    }
-
-    // Output the histogram's final real wealth values (the trimmed lower part only),
-    // then each value's outcome category, in the same order.
-    outputBuffer[outputIdx++] = f64(filteredCount);
-    for (let i = 0; i < filteredCount; i++) {
-        outputBuffer[outputIdx++] = realWealth[i];
-    }
-    for (let i = 0; i < filteredCount; i++) {
-        outputBuffer[outputIdx++] = outcomes[i];
     }
 
     return outputIdx;

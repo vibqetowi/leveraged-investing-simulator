@@ -58,15 +58,14 @@ An aspiration in DataFlow.md or the copy has a commit in
 
 ## Efficiency
 
-The user's rule: everything is done the most efficient way known.
+The rule is Claude-Code-Setup's `development-shared.md`, Architecture
+rules, rule 10 (Efficient by default); here it means:
 
 - **Where the work runs.** The more that can be done in WASM, is:
   `sim.wasm` and `stats.wasm` compute every number the page shows,
   chart-ready; JS reads inputs, marshals, orchestrates and renders, and
   doesn't compute, bin or classify results again. The module contracts
   that apply it are in [DataFlow.md](DataFlow.md#module-contracts).
-- **Nothing is computed, kept or copied that the page doesn't use.** An
-  output no reader reads is cut, with what feeds it.
 - **A chart already drawn is updated in place** (`Plotly.react`), not
   rebuilt.
 

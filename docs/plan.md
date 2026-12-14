@@ -7,22 +7,25 @@ change as more of each purchase is borrowed (`index.html:61-65`)? The
 engine runs that strategy (#9), "beating DCA" is measured on the same
 market path (#10), the copy passes its read-through (#11), and each
 level is shown beside plain DCA on the same paths (#14), and the
-histogram shows each outcome's share of all runs (#19). The critical
-path is **M → H → J → release**; D and I come after. The page
+histogram shows each outcome's share of all runs (#19). **The critical
+path is done**: all of it is on `dev`, so the release's pull request is
+next. H, J, D and I come after it. The page
 compares each level with plain DCA and judges none (Rule 2,
 [DEVELOPMENT.md, What the project is for](DEVELOPMENT.md#what-the-project-is-for));
 the docs and copy lead the code
 ([DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)).
 
-State, checked 2026-12-14: `dev` at `c576522` (AA, #21's second
-commit). M (#17) is written and uncommitted, waiting for your rebuild
-and commit.
+State, checked 2026-12-14: `dev` at `cef1dba`, even with `origin/dev`,
+21 commits ahead of `origin/main`, working tree clean; Tests passed on
+every push.
 On `dev` and waiting for the release: #4 (`ac73b09`), #7 (`20b231a`),
 #6 (`8c1ac7e`), #5 (six commits, `748ec7e` to `2a03138`), #8
 (`a04566a`), #9 (`313516a`), #10 (`33f193e`), #11 (`6c4a2d1`), #14
 (`2a63158`), #15 (`5dba09d`), #19 (`1af6d91`), #22 (`2b14ca8`), #21
-(`820175d`, `c576522`), #16 (`d78d5d8`). Each commit's message ends with `Closes #<n>`. Issues:
-M #17, H #18, J #13, D #12; #20 (the pipeline cuts) is
+(`820175d`, `c576522`), #16 (`d78d5d8`), #17 (`cef1dba`). Each issue
+has a commit whose message ends with `Closes #<n>` (#5's is `62ccab1`),
+so GitHub closes it when the release reaches `main`. Issues:
+H #18, J #13, D #12; #20 (the pipeline cuts) is
 now part of [long-term project 3](long_term_plan.md). GitHub refused the blocked-by
 links (#16 by #15, #13 by #18: the account lacks the `addBlockedBy`
 permission); each body names its dependency instead.
@@ -32,26 +35,23 @@ evidence.
 
 ## Commits
 
-- **M. No new borrowing below a minimum equity** (M.1 to M.3), #17:
-  landed, uncommitted. Needs `npm run asbuild` (M.2 changes
-  `assembly/`), then the commit (Your steps).
-- **H. Merton inputs reach the engine** (H.1 to H.3, H.5), #18: next,
-  after M's commit; signed off, H.3's copy included; waiting for
-  `/go H`. Before J (your answer J4-A: J's
-  defaults are Merton inputs).
+- **Release `v0.4.0`**: next. `dev` holds `origin/main`'s tip (0
+  behind), so no rebase: pull request `dev` into `main`, merge commit,
+  tag (Your steps).
+
+After the release:
+
+- **H. Merton inputs reach the engine** (H.1 to H.3, H.5), #18: signed
+  off, H.3's copy included. Its first round's code was reverted
+  uncommitted; nothing of it is on `dev`. Before J (J4-A: J's defaults
+  are Merton inputs).
 - **J. The market model's defaults and the jump overlay** (J.1 to
   J.4), #13: after H; signed off (J4-A, Wu's fitted jumps). J.3's
   wording for your sign-off comes first. Every number on the page
   moves with it.
-- **Release `v0.4.0`**: rebase `dev` onto `origin/main` if `main` has
-  moved, pull request `dev` into `main`, merge commit, tag (Your steps).
 - **D. Discretionary reserve** (D.1 to D.4), #12: signed off; after the
   release. #11 took its promise off the page; D puts it back.
 - **I. DataFlow.md follows the review** (I.1, I.2): after the release.
-
-Waiting on Claude-Code-Setup: its request AN (development-shared.md
-rule 10, "Efficient by default") is written there, uncommitted. Once it
-lands, DEVELOPMENT.md, Efficiency, links to it (a doc edit, made then).
 
 ## Awaiting sign-off
 
@@ -73,36 +73,31 @@ lands, DEVELOPMENT.md, Efficiency, links to it (a doc edit, made then).
 - AA (landed, `c576522`): load the page: the Simulation Period goes up
   to 99 years, and methodology Step 3 reads "runs the same 10,000
   randomized market scenarios".
-- M: `npm run asbuild` (M.2 changes `assembly/math.ts` and
-  `assembly/contracts.ts`; the tests load the committed `build/`), then
-  commit with `build/`, push; report a failed Tests run on the push.
-  Then load the page: the Minimum Equity to Borrow input shows 5000
-  after Margin Call Threshold, editable in both modes; in Custom mode an
-  Initial Deposit below it gives every level the same results as 0%
-  until net worth reaches it.
+- M (landed, `cef1dba`, #17): load the page: the Minimum Equity to
+  Borrow input shows 5000 after Margin Call Threshold, editable in both
+  modes; in Custom mode an Initial Deposit below it gives every level
+  the same results as 0% until net worth reaches it.
 
-### After commit M
+### Release `v0.4.0`, now
+
+- Commit and push the docs (`temp/commit-message-review.txt`), then
+  `/gh` opens the pull request `dev` into `main`
+  (`temp/gh/pr-release.md`). Merge it with a merge commit; report a
+  failed `performance` job (its first run since #8's fix). After the
+  merge, check in Actions that "Deploy Jekyll …" ran after Tests on
+  `main`, then tag `v0.4.0`.
+
+### After the release
 
 - `/go H`, then `npm run asbuild` after that round (H changes
-  `assembly/math.ts`).
-
-### Release `v0.4.0`, after M, H and J
-
-- If `origin/main` holds commits `dev` lacks, rebase `dev` onto it
-  first (I give the commands and the rebase mode then). Every commit
-  stays as it landed, #5's six and #21's two included (DEVELOPMENT.md,
-  Branches and releases).
-- Pull request `dev` into `main`, merged with a merge commit; report a failed `performance` job (its
-  first run since #8's fix). After the merge, check in Actions that "Deploy
-  Jekyll …" ran after Tests on `main`, then tag `v0.4.0`.
+  `assembly/math.ts`; the tests load the committed `build/`).
 
 ## Signed off
 
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
 | Order | The rest of X (#20) stays out of the release, in long-term project 3 (X-A). | [x] | Your answers. Those cuts change no number the page shows, and project 3 replaces the raw tensor they trim. A margin-call figure, when the page shows one, is a counter per run (long_term_plan.md, project 3). | |
-| Rule | The efficiency rule binds every repo: request row AN.1 in Claude-Code-Setup's `docs/plan.md`; this repo's DEVELOPMENT.md, Efficiency, keeps its own applications. | [x] | Your answer. | |
-| Scope | The release holds M, H and J beside what is on `dev`; D and I come after it, and so does the shared-paths question (long-term project 3). | [x] | Your answers for D, M, V and J.4 (J4-A needs H's Merton inputs); your message of 2026-12-14 for the shared paths. | |
+| Scope | The release holds what is on `dev`, nothing more; H, J, D and I come after it, and so does the shared-paths question (long-term project 3). | [x] | Your instruction (2026-12-14): only the critical path goes in a release. J.1's bug (crash risk counted twice) is in the live v0.3.0 too, so releasing without it makes nothing worse. | |
 | J.4 | Wu's fitted jumps as the Standard mode's Merton defaults (J4-A): λ 0.2029, μ −0.0560, σ 0.0886. | [x] | Your answer. H moves before J. | |
 | J.1 | The growth and volatility inputs are the whole model's: with jumps on, the diffusion's drift and variance are reduced by the jumps' own. | [x] | Bug fix: the defaults are Wu's whole-model figures and the engine adds jumps on top uncompensated, counting crash risk twice (J in full). Wu's own eq. (1) compensates the drift this way. | |
 | D.1 | The reserve input, % of the monthly budget, default 0%. | [x] | Your instruction. | |
@@ -120,48 +115,11 @@ lands, DEVELOPMENT.md, Efficiency, links to it (a doc edit, made then).
 
 ## The items in full
 
-### M. No new borrowing below a minimum equity (M.1 to M.3)
-
-Landed, uncommitted, every item as signed off (your instruction: while
-nominal net worth is below x = $5,000, nothing new is borrowed, the
-initial loan included; the deposit repays debt and only cash buys; no
-sale for being below x). `build/` is not rebuilt: your step.
-
-- M.1 Done: `index.html` (the input and its tooltip after Margin Call
-  Threshold; methodology step 5's sentence), `scripts/copywritingHelper.js`
-  (`#how-it-breaks`'s sentence; `getMinEquityToBorrowText` fills the
-  tooltip's "$5,000" from config), `docs/DataFlow.md` (step 6 and
-  math's Configuration). The wording is the signed-off text, verbatim.
-- M.2 Done: `assembly/contracts.ts` (`CONFIG_MIN_EQUITY_TO_BORROW` = 11);
-  `assembly/math.ts` (`initializeLeveragedDCAState` takes no loan when
-  equity < x; `recurringBuy`, below x, buys with the account's cash only,
-  through `buyWithCash`; its unread 1.0/0.0 return is cut);
-  `config.js` (`DEFAULT_INPUTS.MIN_EQUITY_TO_BORROW` 5000);
-  `scripts/simulationWorker.js` (writes index 11; a request without the
-  value raises, so a missing value can't run as no limit);
-  `scripts/simulationOrchestrator.js` (passes it on); 
-  `scripts/calculatorHandler.js` (reads it, validates it as
-  non-negative, fills the default; `setMode` doesn't lock or reset it).
-  Also cut in `simulationOrchestrator.js`: `initialLoan`, read by
-  nothing and false below x (DEVELOPMENT.md, Efficiency: an output no
-  reader reads is cut).
-- M.3 Done: `tests/unit/assembly/math.test.js` (five cases: no initial
-  loan and cash-only buys below x; the loan taken at exactly x; borrowing
-  again once net worth reaches x from 4,999; below x, no sale and no
-  buy while debt is repaid, against a run with no minimum; the cash left
-  after repaying debt buys); `tests/unit/modeToggle.test.js` (default
-  5000, "$5,000" in the tooltip, editable and kept across mode
-  switches); `tests/unit/inputValidation.test.js` (negative and
-  non-numeric blocked); `tests/unit/buttons.test.js` (the adapter gets
-  5000); `tests/helpers/orchestratorHarness.js` (sends 5000, the page's
-  default); `tests/integration/orchestrator-worker-wasm.test.js` (the 💀
-  case's arithmetic redone under x: about 4,400 of debt left, still 💀;
-  a request without the value returns no results).
-
 ### H. Merton inputs reach the engine (H.1 to H.3, H.5)
 
 - H.1 `assembly/contracts.ts`: `CONFIG_JUMP_LAMBDA`, `CONFIG_JUMP_MU`,
-  `CONFIG_JUMP_SIGMA` (the next free indices);
+  `CONFIG_JUMP_SIGMA` (12 to 14, the next free indices: 11 is M's
+  `CONFIG_MIN_EQUITY_TO_BORROW`);
   `scripts/simulationWorker.js` (`marshalInputs`) writes them;
   `scripts/calculatorHandler.js` reads the three inputs (Standard mode:
   `MERTON_PARAMS_DEFAULTS`, `config.js:70`);
@@ -325,7 +283,7 @@ gives 60% LTV, buying 61.9%.
 - D.1 `config.js`, `index.html`, `scripts/calculatorHandler.js`: the
   "Discretionary Reserve (% of Monthly Budget)" input, default 0, with
   its tooltip; the worker marshals it into a new `CONFIG_*` index
-  (`assembly/contracts.ts`; index 10 is taken, M and H take the next).
+  (`assembly/contracts.ts`; the next free index after H's 12 to 14).
   Tests: default and range.
 - D.2 `assembly/math.ts`: before `applyMarginCall` sells, the reserve
   repays only what the call needs, up to its cap. Tests: the sale shrinks

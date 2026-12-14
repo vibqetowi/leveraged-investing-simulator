@@ -5,7 +5,8 @@ section by section: what the doc says, what the code does, which is better,
 and what to do. Checked on 2026-11-09 against the code of `ac73b09` and
 the design of `748ec7e`; findings 1 and 3 and sections 1, 3, 5 and 6
 rechecked on 2026-12-14 at `2a63158`; finding 1 and sections 3 and 7
-updated for the two recorded states of #22. Until a point here is acted on,
+updated for the two recorded states of #22; line references and the
+config's field count rechecked at `cef1dba`. Until a point here is acted on,
 [DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)
 still holds for it.
 
@@ -36,9 +37,9 @@ match, and on any failure or timeout the other workers are cancelled.
 **Code** (`scripts/simulationOrchestrator.js`):
 
 - Two tiers, not one fan-out. The DCA benchmark runs alone first
-  (lines 190-196), and its results can be shown at once
+  (line 188), and its results can be shown at once
   (`onBaselineComplete`). Then the 20 strategies run in parallel
-  (lines 228-232). No strategy's stats read the DCA run: each splits
+  (`Promise.all`, line 225). No strategy's stats read the DCA run: each splits
   Sucker from Profit against its own same-path DCA twin (#10).
 - No request or job IDs: each worker is one promise, joined by
   `strategyIndex`.
@@ -72,7 +73,7 @@ function in `math.ts`, registered in `PROVIDERS`, picked by one integer;
 `calculatorHandler.js` (UI Selection Mapping) and also says the
 orchestrator resolves it (Module Contracts): it contradicts itself.
 
-**Code:** matches the pattern (`math.ts:95-151`). `PROVIDER_ID_MAP` is in
+**Code:** matches the pattern (`PROVIDERS`, `math.ts:96`). `PROVIDER_ID_MAP` is in
 `config.js`; `calculatorHandler.js` resolves it.
 
 **Verdict:** the code is better: the map is configuration, and one module
@@ -91,7 +92,7 @@ prime rate, inflation) and a `Config` struct with GARCH, Heston and Merton
 fields, laid out in C.
 
 **Code:** flat `f64` buffers indexed by named constants in
-`assembly/contracts.ts`: config at `CONFIG_*` (11 fields), state at
+`assembly/contracts.ts`: config at `CONFIG_*` (12 fields), state at
 `STATE_SECURITIES` and `STATE_DEBT`, recorded each month, and
 `STATE_DCA_TWIN`, whose final value alone is output. Drift and volatility are
 config, not state; no GARCH/Heston/regime fields exist, because no such
@@ -109,7 +110,7 @@ a layout, and keeps the model state fields as
 
 **Doc:** deposits and the LTV schedule computed once by the orchestrator.
 
-**Code:** matches (`simulationOrchestrator.js:143-174`), with `months + 1`
+**Code:** matches (`simulationOrchestrator.js:144`), with `months + 1`
 entries (the doc's snippet has `nMonths`: off by one, I).
 
 **Verdict and recommendation:** keep. The schedule holds the purchasing
@@ -124,12 +125,12 @@ LTV (#9); how it's built is the doc's.
 
 | Module                        | Doc                                                                                 | Code                                                                                                      | Verdict                                               |
 | ----------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `sim.wasm`                  | returns raw state paths, `scenarios × (months + 1)` per state                    | matches, into a fixed 24M-value buffer (`index.ts:21`)                                                  | the contract is the problem: finding 1                |
+| `sim.wasm`                  | returns raw state paths, `scenarios × (months + 1)` per state                    | matches, into a fixed 24M-value buffer (`index.ts:25`)                                                  | the contract is the problem: finding 1                |
 | math                          | one composite per combination; configurable Merton, GARCH, seed                     | composites match; Merton hard-coded; one seed per Calculate, shared by every worker (#14)                 | Merton: finding 5. Seed: keep                         |
 | `stats.wasm`                | mean, median, p90, survival, outcome categories summing to all scenarios, histogram | matches (all runs counted, histogram trimmed)                                                             | keep                                                  |
-| `simulationWorker.js`       | raw tensors stay in the worker                                                      | they do, but copied through JS (`simulationWorker.js:77-79, 104-127`)                                   | finding 1                                             |
+| `simulationWorker.js`       | raw tensors stay in the worker                                                      | they do, but copied through JS (`simulationWorker.js:104`, then into stats at `:142`)                                   | finding 1                                             |
 | `simulationOrchestrator.js` | saga                                                                                | two tiers, no IDs, no cancel                                                                              | section 1                                             |
-| `calculatorHandler.js`      | reads inputs, resolves the provider                                                 | matches; also writes to a `summaryCurrentLtv` element `index.html` doesn't have (line 366, dead) | dead code: [long-term project 2](long_term_plan.md)   |
+| `calculatorHandler.js`      | reads inputs, resolves the provider                                                 | matches; also writes to a `summaryCurrentLtv` element `index.html` doesn't have (line 341, dead) | dead code: [long-term project 2](long_term_plan.md)   |
 | `math.wasm`                 | not in the doc                                                                      | built by `asbuild:math`, loaded by nothing                                                              | already parked: `docs/long_term_plan.md`, project 2 |
 
 ## 7. Required invariants

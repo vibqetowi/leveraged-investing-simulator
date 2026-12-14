@@ -312,24 +312,15 @@ function aggregateWorkerResults(workerResults, uiInputs, totalTime) {
     aggregated.strategies.forEach((strategy) => {
         strategy.plainDca = aggregated.plainDca;
     });
-    
-    // Post-process
-    if (aggregated.benchmark && aggregated.benchmark.expectedWealth > 0) {
-        for (let i = 0; i < aggregated.strategies.length; i++) {
-            const strategy = aggregated.strategies[i];
-            strategy.benchmarkMean = aggregated.benchmark.expectedWealth;
-            strategy.benchmarkExpected = aggregated.benchmark.expectedWealth;
-            strategy.benchmarkSigma = aggregated.benchmark.standardDeviation;
-            
-        }
-    }
-    
+
     return aggregated;
 }
 
 /**
- * Plain DCA's survival rate and Ruin share (%) on the leveraged strategies' paths: the
- * benchmark worker's stats of its first simulationCount scenarios (sharedStatsResults).
+ * Plain DCA on the leveraged strategies' paths: the benchmark worker's stats of its first
+ * simulationCount scenarios (sharedStatsResults). Every comparison of a level with plain
+ * DCA reads these, so it is on the same paths whatever the two run counts are: survival
+ * and Ruin share (%), the median final real wealth, and the average real securities path.
  */
 function plainDcaOnSharedPaths(benchmarkResult) {
     const shared = unmarshalStrategyResults(
@@ -340,6 +331,8 @@ function plainDcaOnSharedPaths(benchmarkResult) {
     return {
         survivalRate: shared.survivalRate,
         ruinPercent: shared.trinaryStats.ruinPercent,
+        medianWealth: shared.medianWealth,
+        meanSecuritiesPath: shared.meanSecuritiesPath,
         scenarios: shared.scenarios
     };
 }

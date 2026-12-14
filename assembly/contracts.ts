@@ -1,5 +1,11 @@
 export const RAW_HEADER_SIZE: i32 = 9;
-export const STATS_INPUT_HEADER_SIZE: i32 = 10;
+export const STATS_INPUT_HEADER_SIZE: i32 = 11;
+
+// Stats input header slots for the scenario counts: slot 1 is how many scenarios to
+// summarise (the first that many), STATS_LAYOUT_SCENARIOS how many the copied tensor
+// holds, which sets where each state's block and the twins start.
+export const STATS_SCENARIOS: i32 = 1;
+export const STATS_LAYOUT_SCENARIOS: i32 = 10;
 
 // Stats configuration values are supplied by the UI through the worker boundary.
 export const STATS_RETAINED_PERCENTILE: i32 = 6;

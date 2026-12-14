@@ -173,7 +173,7 @@ Merton is a jump-diffusion overlay on an oscillator, not a standalone oscillator
 
 **Output Shape:** `scenarioCount * (monthCount + 1)` values for each recorded state, `securities` then `debt`, then, for a leveraged strategy, `scenarioCount` final `dca_twin` values. Nothing else is recorded per month: a margin call shows in the `securities` and `debt` it leaves.
 
-**Longest run:** the buffers hold 24,000,000 values, and the Simulation Period stops at 33 years (`MAX_LOAN_PERIOD`, `config.js`): the benchmark's 20,000 scenarios need `20,000 × (33 × 12 + 1) × 2` = 15.9M values (`calculateRequiredBufferSize`).
+**Longest run:** the buffers hold 24,000,000 values, and the longest Simulation Period (`MAX_LOAN_PERIOD`, `config.js`) is derived from them and the two run counts (`deriveMaxSimulationYears`), so either count can change: the longest whole number of years whose larger tensor, plus stats' 11-value header, fits. At 20,000 benchmark runs it is 49 years: `11 + 2 × 20,000 × (49 × 12 + 1)` = 23,560,011 values. A default period that doesn't fit stops the page at load.
 
 ### math
 
@@ -218,6 +218,11 @@ percentiles plus the histogram bin count. These values are defined in `config.js
 copied into each strategy input by the calculator, and passed through the worker;
 stats.wasm does not define distribution policy.
 
+The header also carries two scenario counts: how many the copied tensor holds, which
+places each state's block and the twins, and how many to summarise, its first that many.
+So the worker copies a run's tensor once, and stats summarises it whole, then, for the
+benchmark, the prefix that is the levels' paths.
+
 **Outcome Categories:** Defined from final real wealth. 💀 is final net worth (securities − debt) at or below zero, drawn in black; the page's Outputs doesn't announce it, so it first appears in the results ([DEVELOPMENT.md, Copy](DEVELOPMENT.md#copy)). Ruin is final real wealth above zero and at or below total real deposits. A survivor is Profit when it ends above its own `dca_twin`, plain DCA on the same market path deflated the same way, else Sucker: beating DCA means ending richer than plain DCA would have in the same market, not above DCA's mean over other paths. The benchmark has no twin and can't beat itself: its survivors are Sucker. Counts must be mutually exclusive and sum to the scenario count. Survival is final real wealth greater than total real deposits. Equality is not survival.
 
 **Histogram:** stats bins final real wealth from the lowest run to the retained percentile, and returns, per bin, each outcome's share of all runs (not of that outcome's runs), and the `dca_twin`'s share on the same bins. The chart stacks the outcomes' shares as they are and draws the twin's as an outline; it neither bins nor classifies.
@@ -230,7 +235,7 @@ stats.wasm does not define distribution policy.
 2. Supply strategy configuration and schedules to sim.
 3. Run the complete simulation (all scenarios, all months).
 4. Receive the complete raw scenario tensor.
-5. Pass the tensor to stats.wasm; for the benchmark, also its first `sharedScenarioCount` scenarios (the levels' paths), as a second stats result.
+5. Copy the tensor into stats.wasm once, and run stats on all of it; for the benchmark, when the counts differ, run stats again on its first `sharedScenarioCount` scenarios (the levels' paths) from the same copy, as a second stats result.
 6. Return the stats results and strategy dimensions to the orchestrator.
 
 Raw tensors remain inside the worker. The orchestrator never sees raw paths.
@@ -245,7 +250,7 @@ Raw tensors remain inside the worker. The orchestrator never sees raw paths.
 - Create strategy jobs (one per strategy).
 - Draw one seed per Calculate and give it to every job.
 - Spawn workers with the resolved providerId, schedules, seed, and config.
-- Give every strategy result plain DCA's survival and ruin on the levels' paths (the benchmark's shared stats).
+- Give every strategy result plain DCA on the levels' paths (the benchmark's shared stats): its survival, Ruin share, median final real wealth and average securities path. Every comparison of a level with plain DCA reads these, whatever the two run counts are; the 0% level keeps its own figures over the benchmark's whole run.
 - Handle worker completion, errors, and timeouts.
 - Collect stats results from all workers.
 - Return the collection of strategy results.

@@ -62,7 +62,7 @@ describe('orchestrator to worker to WASM integration', () => {
         });
 
         // No market risk: every level's ruin equals plain DCA's, 0 of 10, beside which each is shown.
-        expect(result.plainDca).toEqual({ survivalRate: 100, ruinPercent: 0, scenarios: 10 });
+        expect(result.plainDca).toMatchObject({ survivalRate: 100, ruinPercent: 0, scenarios: 10 });
         result.strategies.forEach((strategy) => expect(strategy.plainDca).toEqual(result.plainDca));
         expect(result.benchmark.trinaryStats).toMatchObject({ ruinCount: 0, suckerCount: 10, profitCount: 0 });
         // Every path is the same, so the retained 9 of 10 runs have no spread and fill the
@@ -106,7 +106,9 @@ describe('orchestrator to worker to WASM integration', () => {
 
     it('measures plain DCA beside the levels on the benchmark\'s first simulationCount paths', async () => {
         // A benchmark of 40 scenarios and one of 20, from one seed: the first 20 of the 40 are
-        // the 20, so plain DCA's figures on the shared paths are the 20-scenario benchmark's own.
+        // the 20, so plain DCA's figures on the shared paths are the 20-scenario benchmark's own:
+        // stats summarises that prefix of the 40 it already holds, and every figure a level is
+        // compared with (survival, Ruin, the median, the average securities path) matches.
         const workerInstances = [];
         const runSimulationWithAdapter = loadOrchestrator();
         const run = (baselineCount) => runSimulationWithAdapter(buildSimulationInputs({ providerId: 1, maxLTV: 0 }), {
@@ -123,8 +125,12 @@ describe('orchestrator to worker to WASM integration', () => {
         expect(forty.plainDca).toEqual({
             survivalRate: twenty.benchmark.survivalRate,
             ruinPercent: twenty.benchmark.trinaryStats.ruinPercent,
+            medianWealth: twenty.benchmark.medianWealth,
+            meanSecuritiesPath: twenty.benchmark.meanSecuritiesPath,
             scenarios: 20
         });
+        // At equal counts the shared paths are the benchmark's own.
+        expect(twenty.plainDca.medianWealth).toBe(twenty.benchmark.medianWealth);
 
         await Promise.all(workerInstances.map((worker) => worker.terminate()));
     }, 60000);

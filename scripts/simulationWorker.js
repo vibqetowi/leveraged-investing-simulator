@@ -7,9 +7,13 @@
  * fresh sim.wasm instance that answers `seed` with the request's: every strategy of a
  * run then draws the same market paths (docs/DataFlow.md, math's Configuration).
  * With sharedScenarioCount, the response also carries the stats of the first that many
- * scenarios: the benchmark's figures on the paths every leveraged strategy ran.
+ * scenarios: the benchmark's figures on the paths every leveraged strategy ran. The tensor
+ * is copied into stats.wasm once; stats summarises it whole, then that prefix of it.
  */
 const RAW_HEADER_SIZE = 9; // assembly/contracts.ts RAW_HEADER_SIZE
+const STATS_INPUT_HEADER_SIZE = 11; // assembly/contracts.ts STATS_INPUT_HEADER_SIZE
+const STATS_SCENARIOS = 1; // assembly/contracts.ts STATS_SCENARIOS
+const STATS_LAYOUT_SCENARIOS = 10; // assembly/contracts.ts STATS_LAYOUT_SCENARIOS
 let simModule = null;
 let simInstance = null;
 let statsInstance = null;
@@ -122,46 +126,48 @@ function validateRawResults(rawResults, withDcaTwin) {
         throw new Error(`Invalid raw tensor length: expected ${expectedSize}, received ${rawResults.length}`);
     }
 
-    return { months, scenarios, stateCount, points, twinCount };
+    return { months, scenarios, stateCount, twinCount };
 }
 
-// Stats of the run's first scenarioCount scenarios (all of them, or a prefix). Each state's
-// block, and the twins, are laid out scenario by scenario, so a prefix of each is those
-// scenarios: the same paths a run of scenarioCount with the same seed draws.
-function runStats(rawResults, tensor, scenarioCount, totalRealDeposits, statsConfig) {
-    const { months, scenarios, stateCount, points, twinCount } = tensor;
+// Copies the whole raw tensor into stats.wasm once: the header, then securities, debt and
+// the DCA twins exactly as sim laid them out after its own header. runStatsOf sets the
+// scenario count for each summary.
+function copyTensorToStats(rawResults, tensor, totalRealDeposits, statsConfig) {
+    const { months, scenarios, stateCount, twinCount } = tensor;
     if (stateCount !== 2) {
         throw new Error(`Unsupported state count: ${stateCount}`);
     }
-    if (!Number.isInteger(scenarioCount) || scenarioCount < 1 || scenarioCount > scenarios) {
-        throw new Error(`Invalid stats scenario count: ${scenarioCount} of ${scenarios}`);
-    }
 
-    const statsHeaderSize = 10;
-    const blockSize = scenarioCount * (months + 1);
-    const statsTwinCount = twinCount > 0 ? scenarioCount : 0;
-    const inputSize = statsHeaderSize + blockSize * stateCount + statsTwinCount;
-    const view = new Float64Array(statsMemory.buffer, statsInstance.exports.getInputPtr(), inputSize);
-    view.fill(0);
+    const tensorValues = rawResults.length - RAW_HEADER_SIZE;
+    const view = new Float64Array(
+        statsMemory.buffer,
+        statsInstance.exports.getInputPtr(),
+        STATS_INPUT_HEADER_SIZE + tensorValues
+    );
+    view.fill(0, 0, STATS_INPUT_HEADER_SIZE);
     view[0] = months;
-    view[1] = scenarioCount;
+    view[STATS_SCENARIOS] = scenarios;
     view[2] = rawResults[3]; // equity, informational
     view[3] = totalRealDeposits;
     view[4] = rawResults[4]; // inflation
-    view[5] = statsTwinCount > 0 ? 1 : 0; // hasDcaTwin
+    view[5] = twinCount > 0 ? 1 : 0; // hasDcaTwin
     view[6] = statsConfig.retainedPercentile;
     view[7] = statsConfig.medianPercentile;
     view[8] = statsConfig.highPercentile;
     view[9] = statsConfig.histogramBins;
-    // Securities, debt, then the DCA twins: the raw layout after its header.
-    for (let state = 0; state < stateCount; state++) {
-        const from = RAW_HEADER_SIZE + state * points;
-        view.set(rawResults.subarray(from, from + blockSize), statsHeaderSize + state * blockSize);
+    view[STATS_LAYOUT_SCENARIOS] = scenarios;
+    view.set(rawResults.subarray(RAW_HEADER_SIZE), STATS_INPUT_HEADER_SIZE);
+}
+
+// Stats of the copied tensor's first scenarioCount scenarios (all of them, or a prefix).
+// Each state's block, and the twins, are laid out scenario by scenario, so a prefix of
+// each is those scenarios: the same paths a run of scenarioCount with the same seed draws.
+// The count goes through a fresh view: a stats run that grows its memory detaches old ones.
+function runStatsOf(tensor, scenarioCount) {
+    if (!Number.isInteger(scenarioCount) || scenarioCount < 1 || scenarioCount > tensor.scenarios) {
+        throw new Error(`Invalid stats scenario count: ${scenarioCount} of ${tensor.scenarios}`);
     }
-    if (statsTwinCount > 0) {
-        const from = RAW_HEADER_SIZE + stateCount * points;
-        view.set(rawResults.subarray(from, from + statsTwinCount), statsHeaderSize + stateCount * blockSize);
-    }
+    new Float64Array(statsMemory.buffer, statsInstance.exports.getInputPtr(), STATS_INPUT_HEADER_SIZE)[STATS_SCENARIOS] = scenarioCount;
     return copyOutput(statsInstance, statsMemory, statsInstance.exports.runStats());
 }
 
@@ -196,17 +202,12 @@ self.onmessage = async function (event) {
         const tensor = validateRawResults(rawResults, withDcaTwin);
 
         perfMark('run-stats-start');
-        const statsResults = runStats(
-            rawResults,
-            tensor,
-            tensor.scenarios,
-            inputs.totalRealDeposits,
-            inputs.statsConfig
-        );
+        copyTensorToStats(rawResults, tensor, inputs.totalRealDeposits, inputs.statsConfig);
+        const statsResults = runStatsOf(tensor, tensor.scenarios);
         const sharedScenarioCount = inputs.sharedScenarioCount ?? tensor.scenarios;
         const sharedStatsResults = sharedScenarioCount === tensor.scenarios
             ? statsResults
-            : runStats(rawResults, tensor, sharedScenarioCount, inputs.totalRealDeposits, inputs.statsConfig);
+            : runStatsOf(tensor, sharedScenarioCount);
         perfMark('run-stats-end');
         perfMeasure('run-stats', 'run-stats-start', 'run-stats-end');
 

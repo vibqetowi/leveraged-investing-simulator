@@ -46,7 +46,7 @@ describe('CopywritingHelpers', () => {
     // Outputs and the result cards share one definition per outcome (getOutcomeDescription).
     it.each(['ruin', 'sucker', 'profit'])('fills Outputs\' %s definition from the outcome helpers', (type) => {
         expect(document.getElementById(`outcome-label-${type}`).textContent)
-            .toBe(`${window.CopywritingHelpers.getSuccessCriteriaLabel(type)}:`);
+            .toBe(`${window.CopywritingHelpers.getOutcomeLabel(type)}:`);
         expect(document.getElementById(`outcome-${type}`).textContent)
             .toBe(window.CopywritingHelpers.getOutcomeDescription(type));
         expect(window.CopywritingHelpers.getOutcomeDescription(type)).not.toBe('');
@@ -54,18 +54,6 @@ describe('CopywritingHelpers', () => {
 
     it('includes the raw error message in the simulation error copy', () => {
         expect(window.CopywritingHelpers.getSimulationErrorMessage('worker crashed')).toBe('Simulation failed: worker crashed');
-    });
-
-    it('derives verdict fields from trinary stats', () => {
-        const verdict = window.CopywritingHelpers.generateVerdict({ ruinPercent: 1, suckerPercent: 30, profitPercent: 69 });
-        expect(verdict.ruinPercent).toBe(1);
-        expect(verdict.suckerPercent).toBe(30);
-        expect(verdict.profitPercent).toBe(69);
-        expect(verdict.spread).toBe(39);
-    });
-
-    it('returns null verdict when no trinary stats are available', () => {
-        expect(window.CopywritingHelpers.generateVerdict(null)).toBeNull();
     });
 
     it('reflects STANDARD_MODE_DEFAULTS values in label text', () => {
@@ -195,10 +183,9 @@ describe('CopywritingHelpers', () => {
             }
         });
 
-        // Strategy index 0 is base case (0% LTV): should NOT contain outcome-grid or result-criteria
+        // Strategy index 0 is base case (0% LTV): no outcome grid
         const dynamicSummary = document.getElementById('dynamicSummary');
         expect(dynamicSummary.querySelector('.outcome-grid')).toBeNull();
-        expect(document.getElementById('strategyCriteria').querySelector('.result-criteria')).toBeNull();
 
         // Moving the strategy slider (docs/bugs.md 2: its listener must be attached) re-renders
         // the summary for strategy index 1 (20% LTV), with the outcome grid.
@@ -208,6 +195,9 @@ describe('CopywritingHelpers', () => {
 
         expect(document.getElementById('selectedLtv').textContent).toBe('20.0%');
         expect(dynamicSummary.querySelector('.outcome-grid')).not.toBeNull();
+        // The page compares each level with plain DCA and judges none: no verdict box.
+        expect(dynamicSummary.querySelector('.result-verdict')).toBeNull();
+        expect(dynamicSummary.textContent).not.toContain('Simulation results');
         // The impact line compares medians (75,000 vs DCA's 50,000), not DCA's mean (60,000).
         expect(dynamicSummary.innerHTML).toContain('+$25,000');
         expect(dynamicSummary.innerHTML).toContain('median of $50,000');

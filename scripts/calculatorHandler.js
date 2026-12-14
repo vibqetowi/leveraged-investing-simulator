@@ -449,7 +449,7 @@ function renderSecuritiesDebtChart(strategyIndex) {
         }
     ];
 
-    return Plotly.newPlot('securitiesDebtChart', traces, {
+    return Plotly.react('securitiesDebtChart', traces, {
         title: 'Average Wealth Values',
         xaxis: { title: 'Years' },
         yaxis: { title: 'Real value ($)' },
@@ -743,21 +743,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-// Plotly owns histogram binning; stats owns the scenario population, its values and
-// each value's outcome (finalWealthCategories): the chart doesn't classify again.
-function splitByOutcome(strategy) {
-    const outcomes = { ruin: [], sucker: [], profit: [] };
-    strategy.finalWealthArray.forEach((wealth, index) => {
-        outcomes[strategy.finalWealthCategories[index]].push(wealth);
-    });
-    return outcomes;
-}
-
+// stats.wasm bins and classifies (strategy.histogram: each outcome's share of all runs per
+// bin, and plain DCA's on the same bins); the chart draws its arrays as they are.
 function renderHistogram(strategyIndex) {
     if (!simulationResults || typeof Plotly === 'undefined') return;
     const strategy = simulationResults.strategies[strategyIndex];
-    const benchmark = simulationResults.benchmark;
-    if (!strategy || !benchmark) return;
+    if (!strategy?.histogram) return;
 
     const isBaseline = strategyIndex === 0 || Number(strategy.targetLTV ?? 0) === 0;
     const styles = getComputedStyle(document.documentElement);
@@ -770,39 +761,34 @@ function renderHistogram(strategyIndex) {
     };
     const ruinOpacity = Number(styles.getPropertyValue('--md-chart-ruin-opacity').trim());
     const outcomeOpacity = Number(styles.getPropertyValue('--md-chart-outcome-opacity').trim());
-    const dcaOverlayOpacity = Number(styles.getPropertyValue('--md-chart-dca-overlay-opacity').trim());
-    const outcomes = splitByOutcome(strategy);
 
-    const traces = [];
+    const { numBins, binMin, binMax, shares, dcaShares } = strategy.histogram;
+    const binWidth = (binMax - binMin) / numBins;
+    const binCentres = Array.from({ length: numBins }, (_, bin) => binMin + (bin + 0.5) * binWidth);
+    // With no spread every run is in the first bin; Plotly then picks the bar's width.
+    const bar = (y, name, opacity, color) => ({
+        x: binCentres, y, type: 'bar', name, opacity, marker: { color },
+        ...(binWidth > 0 ? { width: binWidth } : {})
+    });
 
-    if (isBaseline) {
-        // Plain DCA can't beat itself: its survivors are all Sucker, shown as above deposits.
-        traces.push(
-            { x: outcomes.ruin, type: 'histogram', histnorm: 'probability', name: 'DCA below deposits', opacity: ruinOpacity, marker: { color: chartColors.ruin } },
-            { x: [...outcomes.sucker, ...outcomes.profit], type: 'histogram', histnorm: 'probability', name: 'DCA above deposits', opacity: outcomeOpacity, marker: { color: chartColors.dcaSurvival } }
-        );
-    } else {
-        traces.push({
-            x: benchmark.finalWealthArray,
-            type: 'histogram',
-            histnorm: 'probability',
-            name: 'DCA Benchmark',
-            opacity: dcaOverlayOpacity,
-            marker: { color: chartColors.dcaOverlay }
-        });
-    }
+    const traces = isBaseline
+        // Plain DCA can't beat itself: stats calls its survivors Sucker, shown as above deposits.
+        ? [
+            bar(shares.ruin, 'DCA below deposits', ruinOpacity, chartColors.ruin),
+            bar(shares.sucker, 'DCA above deposits', outcomeOpacity, chartColors.dcaSurvival)
+        ]
+        : [
+            bar(shares.ruin, 'Ruin', ruinOpacity, chartColors.ruin),
+            bar(shares.sucker, 'Sucker', outcomeOpacity, chartColors.sucker),
+            bar(shares.profit, 'Profit', outcomeOpacity, chartColors.profit),
+            // Plain DCA on the same paths, an outline over the stacked bars.
+            { x: binCentres, y: dcaShares, type: 'scatter', mode: 'lines', name: 'DCA Benchmark', line: { shape: 'hvh', color: chartColors.dcaOverlay, width: 2 } }
+        ];
 
-    if (!isBaseline) {
-        traces.push(
-            { x: outcomes.ruin, type: 'histogram', histnorm: 'probability', name: 'Ruin', opacity: ruinOpacity, marker: { color: chartColors.ruin } },
-            { x: outcomes.sucker, type: 'histogram', histnorm: 'probability', name: 'Sucker', opacity: outcomeOpacity, marker: { color: chartColors.sucker } },
-            { x: outcomes.profit, type: 'histogram', histnorm: 'probability', name: 'Profit', opacity: outcomeOpacity, marker: { color: chartColors.profit } }
-        );
-    }
-
-    return Plotly.newPlot('histogramChart', traces, {
+    return Plotly.react('histogramChart', traces, {
         title: `Final Real Wealth (Strategy ${strategyIndex + 1})`,
-        barmode: 'overlay',
+        barmode: 'stack',
+        bargap: 0,
         xaxis: { title: 'Final Real Wealth (Today\'s Purchasing Power)', tickformat: '$,.0f' },
         yaxis: { title: 'Probability', tickformat: '.0%' },
         margin: { t: 64, b: 72, l: 72, r: 24 },

@@ -5,6 +5,8 @@ import {
     loadOrchestrator
 } from '../helpers/orchestratorHarness.js';
 
+const sum = (values) => values.reduce((total, value) => total + value, 0);
+
 describe('orchestrator to worker to WASM integration', () => {
     it('dispatches base case in priority tier and invokes onBaselineComplete before leveraged strategies', async () => {
         const workerInstances = [];
@@ -27,10 +29,16 @@ describe('orchestrator to worker to WASM integration', () => {
         expect(baselineCallbackResult.benchmark).not.toBeNull();
         expect(baselineCallbackResult.isPartial).toBe(true);
 
-        // Only the histogram is trimmed to the retained 90%; the outcome counts cover all 100 runs.
-        expect(result.benchmark.finalWealthArray).toHaveLength(90);
-        expect(result.strategies[0].finalWealthArray).toHaveLength(90);
-        expect(result.benchmark.histogramBins.numBins).toBe(100);
+        // Only the histogram is trimmed to the retained 90%: its bars hold 90 of the 100 runs,
+        // while the outcome counts cover all 100. Each bar is a share of all runs.
+        const { histogram } = result.benchmark;
+        expect(histogram.numBins).toBe(100);
+        [histogram.shares.ruin, histogram.shares.sucker, histogram.shares.profit, histogram.dcaShares]
+            .forEach((bins) => expect(bins).toHaveLength(100));
+        expect(sum([...histogram.shares.ruin, ...histogram.shares.sucker, ...histogram.shares.profit])).toBeCloseTo(0.9, 12);
+        // The benchmark is plain DCA: no twin, so no Profit and no DCA outline.
+        expect(histogram.shares.profit.every((share) => share === 0)).toBe(true);
+        expect(histogram.dcaShares.every((share) => share === 0)).toBe(true);
         const { ruinCount, suckerCount, profitCount, totalSims } = result.benchmark.trinaryStats;
         expect(ruinCount + suckerCount + profitCount).toBe(100);
         expect(totalSims).toBe(100);
@@ -57,11 +65,16 @@ describe('orchestrator to worker to WASM integration', () => {
         expect(result.plainDca).toEqual({ survivalRate: 100, ruinPercent: 0, scenarios: 10 });
         result.strategies.forEach((strategy) => expect(strategy.plainDca).toEqual(result.plainDca));
         expect(result.benchmark.trinaryStats).toMatchObject({ ruinCount: 0, suckerCount: 10, profitCount: 0 });
-        expect(result.benchmark.finalWealthCategories.every((category) => category === 'sucker')).toBe(true);
+        // Every path is the same, so the retained 9 of 10 runs have no spread and fill the
+        // first bin: 0.9 of all runs, Sucker for plain DCA, Profit for every level.
+        const firstBinOnly = (share) => [share, ...new Array(99).fill(0)];
+        const zeros = new Array(100).fill(0);
+        expect(result.benchmark.histogram.shares).toEqual({ ruin: zeros, sucker: firstBinOnly(0.9), profit: zeros });
         result.strategies.slice(1).forEach((strategy) => {
             expect(strategy.trinaryStats).toMatchObject({ ruinCount: 0, suckerCount: 0, profitCount: 10 });
-            expect(strategy.finalWealthCategories).toHaveLength(strategy.finalWealthArray.length);
-            expect(strategy.finalWealthCategories.every((category) => category === 'profit')).toBe(true);
+            expect(strategy.histogram.shares).toEqual({ ruin: zeros, sucker: zeros, profit: firstBinOnly(0.9) });
+            // Each twin ends below its level, under the only edge: no DCA share is drawn.
+            expect(strategy.histogram.dcaShares).toEqual(zeros);
         });
 
         await Promise.all(workerInstances.map((worker) => worker.terminate()));
@@ -82,11 +95,11 @@ describe('orchestrator to worker to WASM integration', () => {
         const other = await run(0.75);
 
         // One worker per strategy, each a fresh WASM instance: the same seed draws the same
-        // paths, so every strategy's final wealth repeats exactly.
+        // paths, so every strategy's histogram, edges and shares, repeats exactly.
         first.strategies.forEach((strategy, index) => {
-            expect(again.strategies[index].finalWealthArray).toEqual(strategy.finalWealthArray);
+            expect(again.strategies[index].histogram).toEqual(strategy.histogram);
         });
-        expect(other.benchmark.finalWealthArray).not.toEqual(first.benchmark.finalWealthArray);
+        expect(other.benchmark.histogram).not.toEqual(first.benchmark.histogram);
 
         await Promise.all(workerInstances.map((worker) => worker.terminate()));
     }, 120000);
@@ -135,12 +148,14 @@ describe('orchestrator to worker to WASM integration', () => {
         expect(result.strategies).toHaveLength(21);
         expect(result.benchmark.months).toBe(12);
         expect(result.benchmark.scenarios).toBe(1);
-        expect(result.benchmark.finalWealthArray).toHaveLength(1);
         expect(Number.isFinite(result.benchmark.medianWealth)).toBe(true);
         expect(Number.isFinite(result.benchmark.expectedWealth)).toBe(true);
-        result.strategies.forEach((strategy, index) => {
+        result.strategies.forEach((strategy) => {
             expect(strategy.scenarios).toBe(1);
-            expect(strategy.finalWealthArray).toHaveLength(1);
+            // The one run is retained and fills the first bin: its outcome's share there is 1.
+            const { shares } = strategy.histogram;
+            expect(shares.ruin[0] + shares.sucker[0] + shares.profit[0]).toBe(1);
+            expect(sum([...shares.ruin.slice(1), ...shares.sucker.slice(1), ...shares.profit.slice(1)])).toBe(0);
             expect(Number.isFinite(strategy.medianWealth)).toBe(true);
         });
         expect(result.strategies[0].targetLTV).toBe(0);

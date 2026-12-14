@@ -317,7 +317,6 @@ function aggregateWorkerResults(workerResults, uiInputs, totalTime) {
     if (aggregated.benchmark && aggregated.benchmark.expectedWealth > 0) {
         for (let i = 0; i < aggregated.strategies.length; i++) {
             const strategy = aggregated.strategies[i];
-            strategy.benchmarkWealthArray = aggregated.benchmark.finalWealthArray;
             strategy.benchmarkMean = aggregated.benchmark.expectedWealth;
             strategy.benchmarkExpected = aggregated.benchmark.expectedWealth;
             strategy.benchmarkSigma = aggregated.benchmark.standardDeviation;
@@ -345,7 +344,7 @@ function plainDcaOnSharedPaths(benchmarkResult) {
     };
 }
 
-// stats.wasm's outcome category codes (assembly/contracts.ts OUTCOME_*), by code.
+// stats.wasm's outcomes in the order of their histogram shares (assembly/contracts.ts OUTCOME_*).
 const OUTCOME_NAMES = ['ruin', 'sucker', 'profit'];
 
 /**
@@ -366,14 +365,22 @@ function unmarshalStrategyResults(statsBuffer, months, scenarios) {
     const profitCount = Math.floor(statsBuffer[11]);
     const standardDeviation = statsBuffer[12];
 
+    // The histogram: each outcome's share of all runs per bin, then plain DCA's on the
+    // same bins (all zeros for the benchmark, which has no twin).
     const numBins = Math.floor(statsBuffer[13]);
     const binMin = statsBuffer[14];
     const binMax = statsBuffer[15];
-    const binCounts = [];
     let pos = 16;
-    for (let b = 0; b < numBins; b++) {
-        binCounts.push(statsBuffer[pos++]);
-    }
+    const readBins = () => {
+        const bins = Array.from(statsBuffer.subarray(pos, pos + numBins));
+        pos += numBins;
+        return bins;
+    };
+    const shares = {};
+    OUTCOME_NAMES.forEach((name) => {
+        shares[name] = readBins();
+    });
+    const dcaShares = readBins();
 
     const meanSeries = [];
     const debtMeanSeries = [];
@@ -383,24 +390,12 @@ function unmarshalStrategyResults(statsBuffer, months, scenarios) {
         debtMeanSeries.push(statsBuffer[pos++]);
         netWorthSeries.push(statsBuffer[pos++]);
     }
-    // finalWealthArray is the histogram's trimmed lower part; the outcome counts cover every run.
-    // finalWealthCategories gives each of its values' outcome, as stats classified it.
-    const histogramCount = Math.floor(statsBuffer[pos++]);
-    const finalWealthArray = Array.from(statsBuffer.subarray(pos, pos + histogramCount));
-    pos += histogramCount;
-    const finalWealthCategories = Array.from(statsBuffer.subarray(pos, pos + histogramCount), (code) => OUTCOME_NAMES[code]);
     const countedRuns = ruinCount + suckerCount + profitCount;
     const effectiveScenarios = countedRuns > 0 ? countedRuns : scenarios;
 
     return {
-        survivalRate, medianWealth, p90Wealth, expectedWealth, standardDeviation, finalWealthArray,
-        finalWealthCategories,
-        histogramBins: {
-            numBins,
-            binMin,
-            binMax,
-            binCounts
-        },
+        survivalRate, medianWealth, p90Wealth, expectedWealth, standardDeviation,
+        histogram: { numBins, binMin, binMax, shares, dcaShares },
         securitiesPath: meanSeries, debtPath: debtMeanSeries, meanSecuritiesPath: meanSeries,
         meanDebtPath: debtMeanSeries, meanNetWorthPath: netWorthSeries,
         totalDeposits: statsBuffer[2], numSurvived: survivorCount, marginCalls: marginCallCount,

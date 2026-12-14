@@ -36,10 +36,11 @@ export const STATE_BUFFER_SIZE: i32 = 4;
 // Stats input header slot: 1 when each scenario's final DCA twin follows the three state tensors.
 export const STATS_HAS_DCA_TWIN: i32 = 5;
 
-// Outcome category codes, one per histogram value in the stats output.
-export const OUTCOME_RUIN: f64 = 0.0;
-export const OUTCOME_SUCKER: f64 = 1.0;
-export const OUTCOME_PROFIT: f64 = 2.0;
+// Outcome categories, in the order the stats output gives their histogram shares.
+export const OUTCOME_RUIN: i32 = 0;
+export const OUTCOME_SUCKER: i32 = 1;
+export const OUTCOME_PROFIT: i32 = 2;
+export const OUTCOME_COUNT: i32 = 3;
 
 // Oscillators and jumps return multiplicative factors. Stateful mechanisms may
 // update internal model state before returning their factor. Account mechanics

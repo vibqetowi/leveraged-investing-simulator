@@ -11,6 +11,7 @@ import {
     OUTCOME_RUIN,
     OUTCOME_SUCKER,
     OUTCOME_PROFIT,
+    OUTCOME_SKULL,
     OUTCOME_COUNT
 } from './contracts';
 
@@ -31,16 +32,19 @@ const DCA_TWIN_SERIES: i32 = OUTCOME_COUNT;
 // since the nominal monthly deposit is no longer a single constant.
 // Output: [status, months, totalRealDeposits, survivalRate, median, p90,
 //          expected, survivorCount,
-//          ruinCount, suckerCount, profitCount, standardDeviation,
+//          ruinCount, suckerCount, profitCount, skullCount (OUTCOME_* order),
+//          standardDeviation,
 //          numBins, binMin, binMax,
-//          ruinShares[numBins], suckerShares[numBins], profitShares[numBins] (OUTCOME_* order),
+//          ruinShares[numBins], suckerShares[numBins], profitShares[numBins],
+//          skullShares[numBins] (OUTCOME_* order),
 //          dcaTwinShares[numBins],
 //          meanSecurities/debt/netWorth triples]
 //
-// Outcomes: Ruin at or below total real deposits; otherwise Profit when the scenario
+// Outcomes, mutually exclusive: 💀 at or below zero final net worth (securities − debt);
+// Ruin above zero and at or below total real deposits; otherwise Profit when the scenario
 // ends above its own DCA twin (plain DCA on the same market path, deflated the same
 // way), else Sucker. Without a twin the strategy is plain DCA itself, which can't
-// beat itself: its survivors are Sucker.
+// beat itself: its survivors are Sucker. Survival is neither 💀 nor Ruin.
 //
 // Histogram: numBins equal bins of final real wealth, from the lowest run to the
 // retained percentile. Each outcome's share in a bin is that bin's runs of that
@@ -114,6 +118,7 @@ export function runStats(): i32 {
         outputBuffer[outputIdx++] = 0.0; // ruinCount
         outputBuffer[outputIdx++] = 0.0; // suckerCount
         outputBuffer[outputIdx++] = 0.0; // profitCount
+        outputBuffer[outputIdx++] = 0.0; // skullCount
         outputBuffer[outputIdx++] = 0.0; // standardDeviation
         outputBuffer[outputIdx++] = f64(numBins);
         outputBuffer[outputIdx++] = 0.0; // binMin
@@ -150,6 +155,7 @@ export function runStats(): i32 {
     let ruinCount = 0;
     let suckerCount = 0;
     let profitCount = 0;
+    let skullCount = 0;
     let expected = 0.0;
 
     for (let i = 0; i < scenarios; i++) {
@@ -157,7 +163,11 @@ export function runStats(): i32 {
         const wealth = nominalTerminalWealth[scenario] * invFinalDeflator;
         realWealth[i] = wealth;
 
-        if (wealth <= totalRealDeposits) {
+        // Real wealth is at or below zero exactly when nominal net worth is.
+        if (wealth <= 0.0) {
+            skullCount++;
+            outcomes[i] = OUTCOME_SKULL;
+        } else if (wealth <= totalRealDeposits) {
             ruinCount++;
             outcomes[i] = OUTCOME_RUIN;
         } else {
@@ -223,6 +233,7 @@ export function runStats(): i32 {
     outputBuffer[outputIdx++] = f64(ruinCount);
     outputBuffer[outputIdx++] = f64(suckerCount);
     outputBuffer[outputIdx++] = f64(profitCount);
+    outputBuffer[outputIdx++] = f64(skullCount);
     outputBuffer[outputIdx++] = standardDeviation;
 
     // Bin edges, then each series' shares

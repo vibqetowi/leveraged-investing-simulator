@@ -33,14 +33,17 @@ describe('orchestrator to worker to WASM integration', () => {
         // while the outcome counts cover all 100. Each bar is a share of all runs.
         const { histogram } = result.benchmark;
         expect(histogram.numBins).toBe(100);
-        [histogram.shares.ruin, histogram.shares.sucker, histogram.shares.profit, histogram.dcaShares]
+        [histogram.shares.ruin, histogram.shares.sucker, histogram.shares.profit, histogram.shares.skull, histogram.dcaShares]
             .forEach((bins) => expect(bins).toHaveLength(100));
-        expect(sum([...histogram.shares.ruin, ...histogram.shares.sucker, ...histogram.shares.profit])).toBeCloseTo(0.9, 12);
-        // The benchmark is plain DCA: no twin, so no Profit and no DCA outline.
+        expect(sum([...histogram.shares.ruin, ...histogram.shares.sucker, ...histogram.shares.profit, ...histogram.shares.skull]))
+            .toBeCloseTo(0.9, 12);
+        // The benchmark is plain DCA: no twin, so no Profit and no DCA outline; no debt, so no 💀.
         expect(histogram.shares.profit.every((share) => share === 0)).toBe(true);
+        expect(histogram.shares.skull.every((share) => share === 0)).toBe(true);
         expect(histogram.dcaShares.every((share) => share === 0)).toBe(true);
-        const { ruinCount, suckerCount, profitCount, totalSims } = result.benchmark.trinaryStats;
-        expect(ruinCount + suckerCount + profitCount).toBe(100);
+        const { ruinCount, suckerCount, profitCount, skullCount, totalSims } = result.benchmark.trinaryStats;
+        expect(skullCount).toBe(0);
+        expect(ruinCount + suckerCount + profitCount + skullCount).toBe(100);
         expect(totalSims).toBe(100);
         expect(result.benchmark.numSurvived).toBe(suckerCount + profitCount);
 
@@ -69,12 +72,50 @@ describe('orchestrator to worker to WASM integration', () => {
         // first bin: 0.9 of all runs, Sucker for plain DCA, Profit for every level.
         const firstBinOnly = (share) => [share, ...new Array(99).fill(0)];
         const zeros = new Array(100).fill(0);
-        expect(result.benchmark.histogram.shares).toEqual({ ruin: zeros, sucker: firstBinOnly(0.9), profit: zeros });
+        expect(result.benchmark.histogram.shares).toEqual({ ruin: zeros, sucker: firstBinOnly(0.9), profit: zeros, skull: zeros });
         result.strategies.slice(1).forEach((strategy) => {
-            expect(strategy.trinaryStats).toMatchObject({ ruinCount: 0, suckerCount: 0, profitCount: 10 });
-            expect(strategy.histogram.shares).toEqual({ ruin: zeros, sucker: zeros, profit: firstBinOnly(0.9) });
+            expect(strategy.trinaryStats).toMatchObject({ ruinCount: 0, suckerCount: 0, profitCount: 10, skullCount: 0 });
+            expect(strategy.histogram.shares).toEqual({ ruin: zeros, sucker: zeros, profit: firstBinOnly(0.9), skull: zeros });
             // Each twin ends below its level, under the only edge: no DCA share is drawn.
             expect(strategy.histogram.dcaShares).toEqual(zeros);
+        });
+
+        await Promise.all(workerInstances.map((worker) => worker.terminate()));
+    }, 60000);
+
+    it('calls a wipe-out 💀, never at 0%', async () => {
+        // No volatility, no jumps, growth −1,200% a year: every month the market falls to
+        // e^−1 of itself (−63%). A margin-call LTV of 0 means no limit, so nothing is sold
+        // and every level keeps buying on margin. Plain DCA holds no debt: its net worth stays
+        // above zero, far below its 16,000 of real deposits, so all 10 runs are Ruin. At 50%
+        // the 10,000 initial loan, plus 500 more borrowed each month, grows to about 16,800
+        // of debt against about 1,600 of securities (my arithmetic): every run ends below zero.
+        const workerInstances = [];
+        const runSimulationWithAdapter = loadOrchestrator();
+        const result = await runSimulationWithAdapter(
+            buildSimulationInputs({ providerId: 0, volatility: 0, growth: -12, marginCallLTV: 0 }),
+            {
+                simulationCountOverride: 10,
+                baselineSimulationCountOverride: 10,
+                WorkerConstructor: createNodeWorkerConstructor(workerInstances)
+            }
+        );
+
+        const zeros = new Array(100).fill(0);
+        expect(result.benchmark.trinaryStats).toMatchObject({ ruinCount: 10, skullCount: 0, skullPercent: 0 });
+        expect(result.benchmark.histogram.shares.skull).toEqual(zeros);
+        const fifty = result.strategies.at(-1);
+        expect(fifty.targetLTV).toBeCloseTo(0.5);
+        expect(fifty.trinaryStats).toMatchObject({ ruinCount: 0, suckerCount: 0, profitCount: 0, skullCount: 10, skullPercent: 100 });
+        // Wiped out runs survive no more than Ruin ones.
+        expect(fifty.survivalRate).toBe(0);
+        // Every path is the same: the retained 9 of 10 runs fill the first bin, all 💀.
+        expect(fifty.histogram.shares.skull).toEqual([0.9, ...new Array(99).fill(0)]);
+        expect(fifty.histogram.shares.ruin).toEqual(zeros);
+        // Each level's four outcomes cover all its runs.
+        result.strategies.forEach((strategy) => {
+            const { ruinCount, suckerCount, profitCount, skullCount } = strategy.trinaryStats;
+            expect(ruinCount + suckerCount + profitCount + skullCount).toBe(10);
         });
 
         await Promise.all(workerInstances.map((worker) => worker.terminate()));
@@ -160,8 +201,8 @@ describe('orchestrator to worker to WASM integration', () => {
             expect(strategy.scenarios).toBe(1);
             // The one run is retained and fills the first bin: its outcome's share there is 1.
             const { shares } = strategy.histogram;
-            expect(shares.ruin[0] + shares.sucker[0] + shares.profit[0]).toBe(1);
-            expect(sum([...shares.ruin.slice(1), ...shares.sucker.slice(1), ...shares.profit.slice(1)])).toBe(0);
+            expect(shares.ruin[0] + shares.sucker[0] + shares.profit[0] + shares.skull[0]).toBe(1);
+            expect(sum([...shares.ruin.slice(1), ...shares.sucker.slice(1), ...shares.profit.slice(1), ...shares.skull.slice(1)])).toBe(0);
             expect(Number.isFinite(strategy.medianWealth)).toBe(true);
         });
         expect(result.strategies[0].targetLTV).toBe(0);

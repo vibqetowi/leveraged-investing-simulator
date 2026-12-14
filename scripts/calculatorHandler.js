@@ -323,6 +323,12 @@ function getSimulationInputs() {
 }
 
 
+// 💀 is shown, as a card and a bar, only for a level that has 💀 outcomes
+// (docs/DEVELOPMENT.md, Copy).
+function hasSkullOutcomes(strategy) {
+    return (strategy?.trinaryStats?.skullPercent ?? 0) > 0;
+}
+
 function updateSummary(strategyIndex, isPartial = false) {
     if (!simulationResults) return;
     
@@ -366,26 +372,27 @@ function updateSummary(strategyIndex, isPartial = false) {
     // Get narrative text from copywriting helpers
     const narrative = CopywritingHelpers.getStrategySummaryNarrative(strategy.targetLTV ?? 0, survivalRate, medianRealWealth, benchmarkMedian, delta, totalDeposits);
 
+    // One card per outcome, worst first; 💀's only for a level that has 💀 outcomes.
+    const outcomeCard = (type, comparisonHtml = '') => `
+            <div class="outcome-card outcome-card-${type}">
+                <div class="outcome-percent outcome-percent-${type}">${trinaryStats[`${type}Percent`].toFixed(1)}%</div>
+                ${comparisonHtml}
+                <div class="outcome-label">${CopywritingHelpers.getOutcomeLabel(type)}</div>
+                <div class="outcome-description">${CopywritingHelpers.getOutcomeDescription(type)}</div>
+            </div>`;
+    const showSkull = hasSkullOutcomes(strategy);
+    const ruinComparison = plainDca
+        ? `<div class="outcome-comparison">${CopywritingHelpers.getPlainDcaComparison(trinaryStats.ruinPercent, plainDca.ruinPercent)}</div>`
+        : '';
+
     // Build the summary HTML
     let summaryHTML = `
         <!-- OUTCOME ZONES GRID -->
-        <div class="outcome-grid">
-            <div class="outcome-card outcome-card-ruin">
-                <div class="outcome-percent outcome-percent-ruin">${trinaryStats.ruinPercent.toFixed(1)}%</div>
-                ${plainDca ? `<div class="outcome-comparison">${CopywritingHelpers.getPlainDcaComparison(trinaryStats.ruinPercent, plainDca.ruinPercent)}</div>` : ''}
-                <div class="outcome-label">${CopywritingHelpers.getOutcomeLabel('ruin')}</div>
-                <div class="outcome-description">${CopywritingHelpers.getOutcomeDescription('ruin')}</div>
-            </div>
-            <div class="outcome-card outcome-card-sucker">
-                <div class="outcome-percent outcome-percent-sucker">${trinaryStats.suckerPercent.toFixed(1)}%</div>
-                <div class="outcome-label">${CopywritingHelpers.getOutcomeLabel('sucker')}</div>
-                <div class="outcome-description">${CopywritingHelpers.getOutcomeDescription('sucker')}</div>
-            </div>
-            <div class="outcome-card outcome-card-profit">
-                <div class="outcome-percent outcome-percent-profit">${trinaryStats.profitPercent.toFixed(1)}%</div>
-                <div class="outcome-label">${CopywritingHelpers.getOutcomeLabel('profit')}</div>
-                <div class="outcome-description">${CopywritingHelpers.getOutcomeDescription('profit')}</div>
-            </div>
+        <div class="outcome-grid${showSkull ? ' outcome-grid--four' : ''}">
+            ${showSkull ? outcomeCard('skull') : ''}
+            ${outcomeCard('ruin', ruinComparison)}
+            ${outcomeCard('sucker')}
+            ${outcomeCard('profit')}
         </div>
 
         <p>${narrative.strategy}</p>
@@ -757,6 +764,7 @@ function renderHistogram(strategyIndex) {
         ruin: styles.getPropertyValue('--md-error').trim(),
         sucker: styles.getPropertyValue('--md-warning-border').trim(),
         profit: styles.getPropertyValue('--md-success').trim(),
+        skull: styles.getPropertyValue('--md-chart-skull').trim(),
         dcaSurvival: styles.getPropertyValue('--md-chart-dca-survival').trim(),
         dcaOverlay: styles.getPropertyValue('--md-chart-dca-overlay').trim()
     };
@@ -779,9 +787,13 @@ function renderHistogram(strategyIndex) {
             bar(shares.sucker, 'DCA above deposits', outcomeOpacity, chartColors.dcaSurvival)
         ]
         : [
-            bar(shares.ruin, 'Ruin', ruinOpacity, chartColors.ruin),
-            bar(shares.sucker, 'Sucker', outcomeOpacity, chartColors.sucker),
-            bar(shares.profit, 'Profit', outcomeOpacity, chartColors.profit),
+            // 💀, in black, only for a level that has 💀 outcomes.
+            ...(hasSkullOutcomes(strategy)
+                ? [bar(shares.skull, CopywritingHelpers.getOutcomeLabel('skull'), 1, chartColors.skull)]
+                : []),
+            bar(shares.ruin, CopywritingHelpers.getOutcomeLabel('ruin'), ruinOpacity, chartColors.ruin),
+            bar(shares.sucker, CopywritingHelpers.getOutcomeLabel('sucker'), outcomeOpacity, chartColors.sucker),
+            bar(shares.profit, CopywritingHelpers.getOutcomeLabel('profit'), outcomeOpacity, chartColors.profit),
             // Plain DCA on the same paths, an outline over the stacked bars.
             { x: binCentres, y: dcaShares, type: 'scatter', mode: 'lines', name: 'DCA Benchmark', line: { shape: 'hvh', color: chartColors.dcaOverlay, width: 2 } }
         ];

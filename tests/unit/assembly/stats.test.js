@@ -25,6 +25,18 @@
  * 120 Profit (above its twin 110). Retained: i32(4 × 0.8) = 3 runs, 50 to 100, four bins
  * 12.5 wide: 50 and 60 in the first, 100 (the top edge) in the last. Twins: 40 below the
  * edges, 90 in the last bin (i32(40 / 12.5) = 3), 210 and 110 above. Shares are of 4 runs.
+ *
+ * The 💀 test gives five runs a debt, deposits 100, four bins, the lowest 80% retained:
+ * runs 1 to 4 of the sorted net worths, so the bins span −10 to 120, 32.5 wide.
+ *
+ *   securities  debt  net worth  twin  outcome  bin  twin's bin
+ *          100   100          0   100  💀         0  3 (i32(110 / 32.5) = 3)
+ *           50    60        −10    50  💀         0  1 (i32(60 / 32.5) = 1)
+ *            1     0          1    30  Ruin       0  1 (i32(40 / 32.5) = 1)
+ *          120     0        120   130  Sucker     3  none (above 120)
+ *          200     0        200   150  Profit     -  none
+ *
+ * 0 is 💀 (at or below zero); 1, just above it, is Ruin. Survival: 2 of 5, 40%.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -34,8 +46,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const STATS_INPUT_HEADER_SIZE = 11;
 const STATS_LAYOUT_SCENARIOS = 10; // how many scenarios the copied tensor holds
-const OUTPUT_HISTOGRAM_START = 12; // numBins, binMin, binMax, then the shares
-const OUTPUT_RUIN_COUNT = 8; // then suckerCount, profitCount
+const OUTPUT_SURVIVAL_RATE = 3;
+const OUTPUT_RUIN_COUNT = 8; // then suckerCount, profitCount, skullCount (OUTCOME_* order)
+const OUTPUT_HISTOGRAM_START = 13; // numBins, binMin, binMax, then the shares
 const TIMEOUT_MS = 60000;
 
 const WEALTH = [50, 60, 100, 120, 130, 150, 170, 210, 500, 900];
@@ -50,8 +63,9 @@ beforeAll(async () => {
     stats = instance.exports;
 }, TIMEOUT_MS);
 
-// The tensor holds every run of `wealth`; stats summarises the first `scenarios` of them.
-function runStats({ wealth, twins, scenarios = wealth.length, totalRealDeposits = 100, retainedPercentile = 80, numBins = 4 }) {
+// The tensor holds every run of `wealth` (securities, with `debt` or none); stats summarises
+// the first `scenarios` of them.
+function runStats({ wealth, debt, twins, scenarios = wealth.length, totalRealDeposits = 100, retainedPercentile = 80, numBins = 4 }) {
     const { memory, getInputPtr, getOutputPtr } = stats;
     const layoutScenarios = wealth.length;
     const months = 0;
@@ -67,8 +81,9 @@ function runStats({ wealth, twins, scenarios = wealth.length, totalRealDeposits 
     input[7] = 50;
     input[8] = 90;
     input[9] = numBins;
-    // Securities, then debt (0), then the twins.
+    // Securities, then debt (0 unless given), then the twins.
     input.set(wealth, STATS_INPUT_HEADER_SIZE);
+    if (debt) input.set(debt, STATS_INPUT_HEADER_SIZE + layoutScenarios);
     if (twins) input.set(twins, STATS_INPUT_HEADER_SIZE + 2 * layoutScenarios);
 
     const size = stats.runStats();
@@ -78,10 +93,12 @@ function runStats({ wealth, twins, scenarios = wealth.length, totalRealDeposits 
         OUTPUT_HISTOGRAM_START + 3 + (index + 1) * numBins
     );
     return {
+        survivalRate: output[OUTPUT_SURVIVAL_RATE],
         counts: {
             ruin: output[OUTPUT_RUIN_COUNT],
             sucker: output[OUTPUT_RUIN_COUNT + 1],
-            profit: output[OUTPUT_RUIN_COUNT + 2]
+            profit: output[OUTPUT_RUIN_COUNT + 2],
+            skull: output[OUTPUT_RUIN_COUNT + 3]
         },
         numBins: output[OUTPUT_HISTOGRAM_START],
         binMin: output[OUTPUT_HISTOGRAM_START + 1],
@@ -89,7 +106,8 @@ function runStats({ wealth, twins, scenarios = wealth.length, totalRealDeposits 
         ruin: series(0),
         sucker: series(1),
         profit: series(2),
-        dca: series(3)
+        skull: series(3),
+        dca: series(4)
     };
 }
 
@@ -98,13 +116,14 @@ const sum = (values) => values.reduce((total, value) => total + value, 0);
 describe('stats.wasm histogram', { timeout: TIMEOUT_MS }, () => {
     it('gives each outcome\'s share of all runs per bin, on the retained runs\' edges', () => {
         const result = runStats({ wealth: WEALTH, twins: TWINS });
-        expect(result.counts).toEqual({ ruin: 3, sucker: 4, profit: 3 });
+        expect(result.counts).toEqual({ ruin: 3, sucker: 4, profit: 3, skull: 0 });
         expect(result.numBins).toBe(4);
         expect(result.binMin).toBe(50);
         expect(result.binMax).toBe(210);
         expect(result.ruin).toEqual([0.2, 0.1, 0, 0]);
         expect(result.sucker).toEqual([0, 0, 0.2, 0.1]);
         expect(result.profit).toEqual([0, 0.1, 0, 0.1]);
+        expect(result.skull).toEqual([0, 0, 0, 0]);
     });
 
     it('sums an outcome\'s shares to its share of all runs when all its runs are retained', () => {
@@ -112,7 +131,7 @@ describe('stats.wasm histogram', { timeout: TIMEOUT_MS }, () => {
         const result = runStats({ wealth: WEALTH, twins: TWINS });
         expect(sum(result.ruin)).toBeCloseTo(0.3, 12);
         // All bars together: the 8 retained runs of 10.
-        expect(sum([...result.ruin, ...result.sucker, ...result.profit])).toBeCloseTo(0.8, 12);
+        expect(sum([...result.ruin, ...result.sucker, ...result.profit, ...result.skull])).toBeCloseTo(0.8, 12);
     });
 
     it('bins plain DCA\'s twins on the same edges, leaving out those outside them', () => {
@@ -125,7 +144,7 @@ describe('stats.wasm histogram', { timeout: TIMEOUT_MS }, () => {
     it('calls every survivor Sucker and gives no DCA shares without a twin', () => {
         // The benchmark: 120 and 170 are Sucker now.
         const result = runStats({ wealth: WEALTH });
-        expect(result.counts).toEqual({ ruin: 3, sucker: 7, profit: 0 });
+        expect(result.counts).toEqual({ ruin: 3, sucker: 7, profit: 0, skull: 0 });
         expect(result.ruin).toEqual([0.2, 0.1, 0, 0]);
         expect(result.sucker).toEqual([0, 0.1, 0.2, 0.2]);
         expect(result.profit).toEqual([0, 0, 0, 0]);
@@ -134,7 +153,7 @@ describe('stats.wasm histogram', { timeout: TIMEOUT_MS }, () => {
 
     it('summarises a prefix of the copied tensor as a run of that prefix alone', () => {
         const prefix = runStats({ wealth: WEALTH, twins: TWINS, scenarios: 4 });
-        expect(prefix.counts).toEqual({ ruin: 3, sucker: 0, profit: 1 });
+        expect(prefix.counts).toEqual({ ruin: 3, sucker: 0, profit: 1, skull: 0 });
         expect(prefix.binMin).toBe(50);
         expect(prefix.binMax).toBe(100);
         expect(prefix.ruin).toEqual([0.5, 0, 0, 0.25]);
@@ -143,6 +162,24 @@ describe('stats.wasm histogram', { timeout: TIMEOUT_MS }, () => {
         expect(prefix.dca).toEqual([0, 0, 0, 0.25]);
         // The same four runs copied on their own give the same stats.
         expect(runStats({ wealth: WEALTH.slice(0, 4), twins: TWINS.slice(0, 4) })).toEqual(prefix);
+    });
+
+    it('calls net worth at or below zero 💀, out of Ruin, and bins its shares after Profit\'s', () => {
+        const result = runStats({
+            wealth: [100, 50, 1, 120, 200],
+            debt: [100, 60, 0, 0, 0],
+            twins: [100, 50, 30, 130, 150]
+        });
+        expect(result.counts).toEqual({ ruin: 1, sucker: 1, profit: 1, skull: 2 });
+        // Survival is neither 💀 nor Ruin: 2 of 5.
+        expect(result.survivalRate).toBe(40);
+        expect(result.binMin).toBe(-10);
+        expect(result.binMax).toBe(120);
+        expect(result.skull).toEqual([0.4, 0, 0, 0]);
+        expect(result.ruin).toEqual([0.2, 0, 0, 0]);
+        expect(result.sucker).toEqual([0, 0, 0, 0.2]);
+        expect(result.profit).toEqual([0, 0, 0, 0]);
+        expect(result.dca).toEqual([0, 0.4, 0, 0.2]);
     });
 
     it('puts every run in the first bin when the retained runs have no spread', () => {

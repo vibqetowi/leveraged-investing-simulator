@@ -337,15 +337,15 @@ function plainDcaOnSharedPaths(benchmarkResult) {
     };
 }
 
-// stats.wasm's outcomes in the order of their histogram shares (assembly/contracts.ts OUTCOME_*).
-const OUTCOME_NAMES = ['ruin', 'sucker', 'profit'];
+// stats.wasm's outcomes in the order of their counts and histogram shares
+// (assembly/contracts.ts OUTCOME_*).
+const OUTCOME_NAMES = ['ruin', 'sucker', 'profit', 'skull'];
 
 /**
- * Unmarshal WASM output for a single strategy
+ * Unmarshal WASM output for a single strategy (assembly/stats.ts gives the layout)
  */
 function unmarshalStrategyResults(statsBuffer, months, scenarios) {
 
-    const statsStatus = statsBuffer[0];
     const statsMonths = Math.floor(statsBuffer[1]);
     const survivalRate = statsBuffer[3];
     const medianWealth = statsBuffer[4];
@@ -355,14 +355,15 @@ function unmarshalStrategyResults(statsBuffer, months, scenarios) {
     const ruinCount = Math.floor(statsBuffer[8]);
     const suckerCount = Math.floor(statsBuffer[9]);
     const profitCount = Math.floor(statsBuffer[10]);
-    const standardDeviation = statsBuffer[11];
+    const skullCount = Math.floor(statsBuffer[11]);
+    const standardDeviation = statsBuffer[12];
 
     // The histogram: each outcome's share of all runs per bin, then plain DCA's on the
     // same bins (all zeros for the benchmark, which has no twin).
-    const numBins = Math.floor(statsBuffer[12]);
-    const binMin = statsBuffer[13];
-    const binMax = statsBuffer[14];
-    let pos = 15;
+    const numBins = Math.floor(statsBuffer[13]);
+    const binMin = statsBuffer[14];
+    const binMax = statsBuffer[15];
+    let pos = 16;
     const readBins = () => {
         const bins = Array.from(statsBuffer.subarray(pos, pos + numBins));
         pos += numBins;
@@ -382,8 +383,9 @@ function unmarshalStrategyResults(statsBuffer, months, scenarios) {
         debtMeanSeries.push(statsBuffer[pos++]);
         netWorthSeries.push(statsBuffer[pos++]);
     }
-    const countedRuns = ruinCount + suckerCount + profitCount;
+    const countedRuns = ruinCount + suckerCount + profitCount + skullCount;
     const effectiveScenarios = countedRuns > 0 ? countedRuns : scenarios;
+    const percentOf = (count) => (effectiveScenarios > 0 ? count / effectiveScenarios * 100 : 0);
 
     return {
         survivalRate, medianWealth, p90Wealth, expectedWealth, standardDeviation,
@@ -395,11 +397,13 @@ function unmarshalStrategyResults(statsBuffer, months, scenarios) {
             ruinCount,
             suckerCount,
             profitCount,
+            skullCount,
             totalSims: effectiveScenarios,
-            ruinPercent: effectiveScenarios > 0 ? ruinCount / effectiveScenarios * 100 : 0,
-            suckerPercent: effectiveScenarios > 0 ? suckerCount / effectiveScenarios * 100 : 0,
-            profitPercent: effectiveScenarios > 0 ? profitCount / effectiveScenarios * 100 : 0,
-            calculationTotal: effectiveScenarios > 0 ? (ruinCount + suckerCount + profitCount) / effectiveScenarios * 100 : 0
+            ruinPercent: percentOf(ruinCount),
+            suckerPercent: percentOf(suckerCount),
+            profitPercent: percentOf(profitCount),
+            skullPercent: percentOf(skullCount),
+            calculationTotal: percentOf(countedRuns)
         },
         months, scenarios: effectiveScenarios, benchmarkPercentDiff: 0
     };

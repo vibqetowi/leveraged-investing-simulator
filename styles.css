@@ -19,6 +19,7 @@
     --md-chart-outcome-opacity: 0.6;
     --md-chart-dca-survival: var(--md-info-border);
     --md-chart-dca-overlay: #bdbdbd;
+    --md-chart-skull: #000000;
     --md-chart-leveraged: var(--md-primary);
     --md-chart-unleveraged: var(--md-info-border);
 
@@ -244,6 +245,11 @@ body {
     margin-top: 20px;
 }
 
+/* A level with 💀 outcomes shows a fourth card. */
+.outcome-grid--four {
+    grid-template-columns: repeat(4, 1fr);
+}
+
 .outcome-card {
     padding: 16px;
     border-left: 4px solid;
@@ -266,6 +272,11 @@ body {
     border-color: var(--md-success);
 }
 
+.outcome-card-skull {
+    background: #eeeeee;
+    border-color: var(--md-chart-skull);
+}
+
 .outcome-percent {
     font-size: 28px;
     font-weight: bold;
@@ -274,6 +285,7 @@ body {
 .outcome-percent-ruin { color: var(--md-error); }
 .outcome-percent-sucker { color: var(--md-warning-border); }
 .outcome-percent-profit { color: var(--md-success); }
+.outcome-percent-skull { color: var(--md-chart-skull); }
 
 .outcome-label {
     font-size: 0.9rem;
@@ -299,7 +311,8 @@ body {
 }
 
 @media (max-width: 600px) {
-    .outcome-grid { grid-template-columns: 1fr; }
+    .outcome-grid,
+    .outcome-grid--four { grid-template-columns: 1fr; }
 }
 
 /* === SECTION HEADERS === */

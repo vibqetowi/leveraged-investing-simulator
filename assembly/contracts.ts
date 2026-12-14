@@ -41,11 +41,14 @@ export const STATE_BUFFER_SIZE: i32 = 3;
 // Stats input header slot: 1 when each scenario's final DCA twin follows the two state tensors.
 export const STATS_HAS_DCA_TWIN: i32 = 5;
 
-// Outcome categories, in the order the stats output gives their histogram shares.
+// Outcome categories, in the order the stats output gives their counts and histogram shares.
+// 💀 (OUTCOME_SKULL) is final net worth at or below zero; Ruin is the rest of "at or below
+// total real deposits".
 export const OUTCOME_RUIN: i32 = 0;
 export const OUTCOME_SUCKER: i32 = 1;
 export const OUTCOME_PROFIT: i32 = 2;
-export const OUTCOME_COUNT: i32 = 3;
+export const OUTCOME_SKULL: i32 = 3;
+export const OUTCOME_COUNT: i32 = 4;
 
 // Oscillators and jumps return multiplicative factors. Stateful mechanisms may
 // update internal model state before returning their factor. Account mechanics

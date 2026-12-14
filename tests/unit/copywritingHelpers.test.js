@@ -317,6 +317,68 @@ describe('CopywritingHelpers', () => {
         expect(leveragedTraces[3].y).toBe(strategy.histogram.dcaShares);
     });
 
+    it('shows 💀 as a fourth card and a black bar only for a level that has 💀 outcomes', async () => {
+        const { window: appWindow, document: appDocument } = await loadApp();
+        const react = vi.fn();
+        appWindow.Plotly = { react };
+        const css = (name) => appWindow.getComputedStyle(appDocument.documentElement).getPropertyValue(name).trim();
+        const histogram = (skull) => ({
+            numBins: 2,
+            binMin: 0,
+            binMax: 100,
+            shares: { ruin: [0.1, 0], sucker: [0, 0.4], profit: [0, 0.4], skull },
+            dcaShares: [0.5, 0.5]
+        });
+        const level = (targetLTV, skullPercent, skullShares) => ({
+            targetLTV,
+            histogram: histogram(skullShares),
+            medianWealth: 100,
+            survivalRate: 80,
+            totalDeposits: 50,
+            trinaryStats: { ruinPercent: 20 - skullPercent, suckerPercent: 40, profitPercent: 40, skullPercent },
+            meanSecuritiesPath: [0, 1],
+            meanDebtPath: [0, 0],
+            months: 1
+        });
+        const benchmark = level(0, 0, [0, 0]);
+        // 10% has no 💀 run; 50% has 5% of its runs at or below zero, all in the first bin.
+        const none = level(0.1, 0, [0, 0]);
+        const some = level(0.5, 5, [0.05, 0]);
+
+        appWindow.displayResults({
+            benchmark,
+            strategies: [benchmark, none, some],
+            loanDetails: { initialEquity: 10000, monthlyBudget: 500, inflationRate: 0.035, years: 1, months: 1 }
+        });
+        const slider = appDocument.getElementById('strategySlider');
+        const select = (index) => {
+            slider.value = String(index);
+            slider.dispatchEvent(new appWindow.Event('input', { bubbles: true }));
+        };
+        const summary = appDocument.getElementById('dynamicSummary');
+        const lastTraces = () => react.mock.calls.filter(([target]) => target === 'histogramChart').at(-1)[1];
+
+        select(1);
+        expect(summary.querySelector('.outcome-card-skull')).toBeNull();
+        expect(summary.querySelector('.outcome-grid').classList.contains('outcome-grid--four')).toBe(false);
+        expect(summary.querySelectorAll('.outcome-card')).toHaveLength(3);
+        expect(lastTraces().map((trace) => trace.name)).toEqual(['Ruin', 'Sucker', 'Profit', 'DCA Benchmark']);
+
+        select(2);
+        const card = summary.querySelector('.outcome-card-skull');
+        expect(card.querySelector('.outcome-percent').textContent).toBe('5.0%');
+        expect(card.querySelector('.outcome-label').textContent).toBe('💀');
+        expect(card.querySelector('.outcome-description').textContent)
+            .toBe(appWindow.CopywritingHelpers.getOutcomeDescription('skull'));
+        expect(summary.querySelector('.outcome-grid').classList.contains('outcome-grid--four')).toBe(true);
+        expect(summary.querySelectorAll('.outcome-card')).toHaveLength(4);
+        const traces = lastTraces();
+        expect(traces.map((trace) => trace.name)).toEqual(['💀', 'Ruin', 'Sucker', 'Profit', 'DCA Benchmark']);
+        expect(traces[0]).toMatchObject({ type: 'bar', x: [25, 75], width: 50, opacity: 1 });
+        expect(traces[0].y).toBe(some.histogram.shares.skull);
+        expect(traces[0].marker.color).toBe(css('--md-chart-skull'));
+    });
+
     it('shows baseline survival without DCA comparison and plots all average wealth values together', async () => {
         const { window: appWindow, document: appDocument } = await loadApp();
         // The charts update in place: this Plotly has react and no newPlot.

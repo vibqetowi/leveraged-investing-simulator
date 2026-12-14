@@ -82,4 +82,17 @@ describe('Standard vs Custom mode field locking', () => {
         expect(Number(ltvSlider.value)).toBe(window.STANDARD_MODE_DEFAULTS.MAX_LTV);
     });
 
+    it('opens the minimum equity to borrow at $5,000, editable in both modes and kept across a switch', () => {
+        const input = document.getElementById('minEquityToBorrow');
+        expect(input.value).toBe('5000');
+        expect(input.readOnly).toBe(false);
+        expect(document.getElementById('min-equity-to-borrow-tooltip').textContent).toBe('$5,000');
+        input.value = '2000';
+        document.getElementById('customMode').click();
+        expect(input.readOnly).toBe(false);
+        document.getElementById('standardMode').click();
+        expect(input.readOnly).toBe(false);
+        expect(input.value).toBe('2000');
+    });
+
 });

@@ -103,6 +103,7 @@ export function buildSimulationInputs(overrides = {}) {
         volatility: 0.165,
         inflation: 0.035,
         marginCallLTV: 0.60,
+        minEquityToBorrow: 5000,
         maxLTV: 0.50,
         simulationCount: 10000,
         providerId: 0,

@@ -81,6 +81,8 @@ describe('Button firing', () => {
             volatility: 0.165,
             inflation: 0.035,
             marginCallLTV: 0.6,
+            // Not filled: the default, in nominal dollars.
+            minEquityToBorrow: 5000,
             maxLTV: 0.33,
             months: 360
         });

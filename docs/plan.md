@@ -8,21 +8,21 @@ engine runs that strategy (#9), "beating DCA" is measured on the same
 market path (#10), the copy passes its read-through (#11), and each
 level is shown beside plain DCA on the same paths (#14), and the
 histogram shows each outcome's share of all runs (#19). The critical
-path is **AA → M → H → J → release**; D and I come after. The page
+path is **M → H → J → release**; D and I come after. The page
 compares each level with plain DCA and judges none (Rule 2,
 [DEVELOPMENT.md, What the project is for](DEVELOPMENT.md#what-the-project-is-for));
 the docs and copy lead the code
 ([DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)).
 
-State, checked 2026-12-14: `dev` at `d78d5d8` (K, #16). AA (#21's
-second commit) is written and uncommitted, waiting for your rebuild
+State, checked 2026-12-14: `dev` at `c576522` (AA, #21's second
+commit). M (#17) is written and uncommitted, waiting for your rebuild
 and commit.
 On `dev` and waiting for the release: #4 (`ac73b09`), #7 (`20b231a`),
 #6 (`8c1ac7e`), #5 (six commits, `748ec7e` to `2a03138`), #8
 (`a04566a`), #9 (`313516a`), #10 (`33f193e`), #11 (`6c4a2d1`), #14
 (`2a63158`), #15 (`5dba09d`), #19 (`1af6d91`), #22 (`2b14ca8`), #21
-(`820175d`), #16 (`d78d5d8`). Each commit's message ends with `Closes #<n>`. Issues:
-AA #21, M #17, H #18, J #13, D #12; #20 (the pipeline cuts) is
+(`820175d`, `c576522`), #16 (`d78d5d8`). Each commit's message ends with `Closes #<n>`. Issues:
+M #17, H #18, J #13, D #12; #20 (the pipeline cuts) is
 now part of [long-term project 3](long_term_plan.md). GitHub refused the blocked-by
 links (#16 by #15, #13 by #18: the account lacks the `addBlockedBy`
 permission); each body names its dependency instead.
@@ -32,15 +32,13 @@ evidence.
 
 ## Commits
 
-- **AA. One run count for every level, plain DCA's included** (AA.1 to
-  AA.3), for #21: landed, uncommitted. Needs `npm run asbuild` (AA.3.1
-  changes `assembly/`), then the commit (Your steps).
-- **M. No new borrowing below a minimum equity** (M.1 to M.3), #17: next,
-  after AA's commit; signed off, M.1's wording included; waiting for `/go M`. Before the release
-  (your instruction). M.1 writes its copy and DataFlow.md, M.2 and M.3
-  the code.
-- **H. Merton inputs reach the engine** (H.1 to H.3, H.5), #18: after M,
-  before J (your answer J4-A: J's defaults are Merton inputs).
+- **M. No new borrowing below a minimum equity** (M.1 to M.3), #17:
+  landed, uncommitted. Needs `npm run asbuild` (M.2 changes
+  `assembly/`), then the commit (Your steps).
+- **H. Merton inputs reach the engine** (H.1 to H.3, H.5), #18: next,
+  after M's commit; signed off, H.3's copy included; waiting for
+  `/go H`. Before J (your answer J4-A: J's
+  defaults are Merton inputs).
 - **J. The market model's defaults and the jump overlay** (J.1 to
   J.4), #13: after H; signed off (J4-A, Wu's fitted jumps). J.3's
   wording for your sign-off comes first. Every number on the page
@@ -72,19 +70,23 @@ lands, DEVELOPMENT.md, Efficiency, links to it (a doc edit, made then).
 - K: load the page in Custom mode at a high purchasing LTV and a low
   margin call: a level with 💀 runs shows a fourth, black card and a
   black bar; a level without shows three cards.
-- AA: `npm run asbuild`
-  (AA.3.1 changes `assembly/stats.ts`; the tests load the committed
-  `build/`), commit with `build/`, push; report a failed Tests run on
-  the push. Then load the page: the Simulation Period goes up to 99
-  years, and methodology Step 3 reads "runs the same 10,000 randomized
-  market scenarios".
+- AA (landed, `c576522`): load the page: the Simulation Period goes up
+  to 99 years, and methodology Step 3 reads "runs the same 10,000
+  randomized market scenarios".
+- M: `npm run asbuild` (M.2 changes `assembly/math.ts` and
+  `assembly/contracts.ts`; the tests load the committed `build/`), then
+  commit with `build/`, push; report a failed Tests run on the push.
+  Then load the page: the Minimum Equity to Borrow input shows 5000
+  after Margin Call Threshold, editable in both modes; in Custom mode an
+  Initial Deposit below it gives every level the same results as 0%
+  until net worth reaches it.
 
-### After commit AA
+### After commit M
 
-- `/go M`, then `npm run asbuild` after that round (M changes
+- `/go H`, then `npm run asbuild` after that round (H changes
   `assembly/math.ts`).
 
-### Release `v0.4.0`, after AA, M, H and J
+### Release `v0.4.0`, after M, H and J
 
 - If `origin/main` holds commits `dev` lacks, rebase `dev` onto it
   first (I give the commands and the rebase mode then). Every commit
@@ -98,13 +100,9 @@ lands, DEVELOPMENT.md, Efficiency, links to it (a doc edit, made then).
 
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
-| M.1.1 | The new input's label and tooltip, as in M in full. | [x] | Your answer: "wording is that in standard mode its 5k chosen arbitrarily by dev"; the last sentence says so, with the author as "I" (brandbook §5.3.4). | |
-| M.1.2 | The monthly step list's item 5 gains one sentence, as drafted. | [x] | Your answer: approved. | |
-| M.1.3 | `#how-it-breaks` gains one sentence, as drafted. | [x] | Your answer: approved. | |
 | Order | The rest of X (#20) stays out of the release, in long-term project 3 (X-A). | [x] | Your answers. Those cuts change no number the page shows, and project 3 replaces the raw tensor they trim. A margin-call figure, when the page shows one, is a counter per run (long_term_plan.md, project 3). | |
 | Rule | The efficiency rule binds every repo: request row AN.1 in Claude-Code-Setup's `docs/plan.md`; this repo's DEVELOPMENT.md, Efficiency, keeps its own applications. | [x] | Your answer. | |
-| M | No new borrowing, the initial loan included, while nominal net worth is below x; below x the deposit repays debt and buys only with cash; no forced sale for being below x. x = $5,000 nominal, the Standard mode's default, editable in both modes. | [x] | Your instruction and answers: brokers ask a minimum of liquid assets to open margin, and below it the account is plain DCA until it is back at x; the $5,000 is arbitrary, and the tooltip says so. No regulator sets it for Canada (CIRO's margin rates are percentages; another session's search, unverified); Questrade asks $1,000 to open margin (secondary sources, unverified). | |
-| Scope | The release holds AA, M, H and J beside what is on `dev`; D and I come after it, and so does the shared-paths question (long-term project 3). | [x] | Your answers for D, M, V and J.4 (J4-A needs H's Merton inputs); your message of 2026-12-14 for AA and the shared paths. | |
+| Scope | The release holds M, H and J beside what is on `dev`; D and I come after it, and so does the shared-paths question (long-term project 3). | [x] | Your answers for D, M, V and J.4 (J4-A needs H's Merton inputs); your message of 2026-12-14 for the shared paths. | |
 | J.4 | Wu's fitted jumps as the Standard mode's Merton defaults (J4-A): λ 0.2029, μ −0.0560, σ 0.0886. | [x] | Your answer. H moves before J. | |
 | J.1 | The growth and volatility inputs are the whole model's: with jumps on, the diffusion's drift and variance are reduced by the jumps' own. | [x] | Bug fix: the defaults are Wu's whole-model figures and the engine adds jumps on top uncompensated, counting crash risk twice (J in full). Wu's own eq. (1) compensates the drift this way. | |
 | D.1 | The reserve input, % of the monthly budget, default 0%. | [x] | Your instruction. | |
@@ -113,137 +111,52 @@ lands, DEVELOPMENT.md, Efficiency, links to it (a doc edit, made then).
 | H.1 | Merton's jump intensity, mean and volatility reach the engine as config values. | [x] | Bug fix ([review](architecture-review.md), finding 5). | |
 | H.2 | The engine draws jumps as Merton's model defines them. | [x] | The correct model (DEVELOPMENT.md, Finance and modelling questions). | |
 | H.3 | Tests for H, and the page's jump copy. | [x] | Follows from H.1 and H.2. | |
+| H.3.1 | `index.html:398`, the monthly jump trial, as drafted in H in full. | [x] | Your answer (2026-12-14): approved. | |
+| H.3.2 | `index.html:399`, the jump size, as drafted; your aside "(standard models would typically use a normal or log-normal distribution … too lazy …)" is cut. | [x] | Your answer: approved, the cut included. H makes the aside's premise false. | |
+| H.3.3 | `index.html:453`, Black Swan Frequency, as drafted. | [x] | Your answer: approved. | |
 | H.5 | Custom mode shows each model's inputs only when that model is selected. | [x] | Your comment on the review's finding 5. | |
 | I.1 | `docs/DataFlow.md` follows the review's verdicts where the code is better. | [x] | Follows from DEVELOPMENT.md, Design docs lead the code. | |
 | I.2 | DataFlow.md marks each section Implemented, Planned (commit) or Long-term; the other oscillators and the stochastic prime are parked as one long-term project; the deposit-model part of the function names is cut. | [x] | Your answer: "other oscillators are parked". | |
 
 ## The items in full
 
-### AA. One run count for every level, plain DCA's included (AA.1 to AA.3)
-
-Your instruction (2026-12-14): every leveraged level carries plain DCA
-on each of its own paths (its twin, `assembly/math.ts:176-178`), and
-every comparison with plain DCA reads the benchmark's first
-`SIMULATION_COUNT` runs, so the benchmark's extra 10,000 fed no
-comparison. Done in the working tree, both items:
-
-- AA.1 Plain DCA runs 10,000, as every level (AA.3 then cut its own
-  count). The longest Simulation Period goes from 49 to 99 years. Tests: `tests/unit/config.test.js` (99 at the
-  defaults; the cases with their own counts stay);
-  `tests/unit/inputValidation.test.js` (99 allowed, 100 blocked, the
-  input's max 99); `tests/helpers/orchestratorHarness.js` and
-  `tests/perf/performanceBenchmark.js` send 10,000 and 10,000. Docs:
-  `docs/DataFlow.md` (sim.wasm's Longest run),
-  `docs/architecture-review.md` (finding 1 and the note under R1). The
-  test cases in `tests/unit/copywritingHelpers.test.js` that give the
-  benchmark 20,000 runs stay: they test different counts on purpose.
-- AA.2 `index.html:348`, your answer: "For each LTV strategy, the
-  simulator runs the same `<span id="sim-count-step3-2">` randomized
-  market scenarios.", the count from `UI_CONSTANTS.SIMULATION_COUNT`.
-  `getBaseCaseSimulationsText` (`scripts/copywritingHelper.js`) and its
-  fill in `scripts/calculatorHandler.js` are gone, read by nothing else.
-
-- AA.3 Your instruction (2026-12-14): "you dont need 2 vars to hold sim
-  count refactor it all to simulation_count". With one count, the
-  benchmark's run is the levels' paths, so everything that served a
-  second count goes: the second stats pass over a prefix, the stats
-  header's layout slot, and the prefix reader.
-  - AA.3.1 Done. `assembly/contracts.ts`: `STATS_LAYOUT_SCENARIOS` cut,
-    `STATS_INPUT_HEADER_SIZE` 11 → 10. `assembly/stats.ts`: the tensor's
-    offsets come from `scenarios`; the prefix check is cut.
-  - AA.3.2 Done. `scripts/simulationWorker.js`: one stats run
-    (`runStatsOf`, `sharedScenarioCount`, `sharedStatsResults` cut).
-    `scripts/simulationOrchestrator.js`: `baselineSimulationCount` cut,
-    every job runs `simulationCount`; `plainDcaOnSharedPaths` becomes
-    `plainDcaFigures`, read from the benchmark's own stats.
-    `scripts/calculatorHandler.js`: `baselineSimulationCount` cut.
-  - AA.3.3 Done. `config.js`: `BASE_CASE_SIMULATIONS` cut;
-    `requiredBufferValues(years, simulationCount)` and
-    `deriveMaxSimulationYears(simulationCount)` take the one count; 99
-    years at 10,000 (10 + 2 × 10,000 × 1,189 + 10,000 = 23,790,010 fit;
-    100 years' 24,030,010 don't; my arithmetic).
-  - AA.3.4 Done. Tests: `tests/unit/config.test.js` (rewritten for one
-    count: 99 at 10,000, 49 at 20,000, the error),
-    `tests/unit/inputValidation.test.js` (the comment's sums),
-    `tests/unit/buttons.test.js` (the inputs carry no second count),
-    `tests/helpers/orchestratorHarness.js`,
-    `tests/perf/performanceBenchmark.js` (`BASELINE_SIMULATION_COUNT`
-    and `PERF_BASELINE_SIMULATION_COUNT` cut).
-  - AA.3.5 Done. Docs: `docs/DataFlow.md` (stats header, the worker's
-    step 5, the orchestrator's plain-DCA figures, the seed, Longest
-    run), `docs/architecture-review.md` (finding 1, the note under R1).
-  - AA.3.6 Done. `tests/integration/orchestrator-worker-wasm.test.js`:
-    the 40-versus-20 prefix test becomes "runs plain DCA on as many
-    scenarios as every level": one run at 20, the benchmark and every
-    level at 20 scenarios, `plainDca` equal to the benchmark's survival,
-    Ruin share, median and average securities path; the five
-    `baselineSimulationCountOverride` lines go.
-  - AA.3.7 Done. `tests/unit/assembly/stats.test.js`:
-    `STATS_INPUT_HEADER_SIZE` 10, the layout slot cut, the tensor laid
-    out by its one count; the prefix test and its header note go, as
-    the feature they tested is gone.
-  - AA.3.8 Done. `scripts/calculatorHandler.js`: two comments name
-    `plainDcaFigures`.
-
-Also in this commit: `docs/DEVELOPMENT.md`, your answer on commits per
-issue (Commits and messages; Branches and releases: rebase onto
-`origin/main` when needed, then a merge commit).
-
 ### M. No new borrowing below a minimum equity (M.1 to M.3)
 
-The rule, from your answers (Signed off, M): while nominal net worth
-(securities − debt) is below x, nothing new is borrowed, the initial
-loan included. The deposit repays debt as today (step 4), and the
-month's purchase is what cash is left, unborrowed: plain DCA once the
-debt is gone. Being below x forces no sale. x is compared in nominal
-dollars, not indexed. Today `recurringBuy` borrows at any net worth
-(`assembly/math.ts:222`).
+Landed, uncommitted, every item as signed off (your instruction: while
+nominal net worth is below x = $5,000, nothing new is borrowed, the
+initial loan included; the deposit repays debt and only cash buys; no
+sale for being below x). `build/` is not rebuilt: your step.
 
-- M.1 Copy and design, before the code: `docs/DataFlow.md` (Monthly
-  Step Order, step 6; the config), and the three lines below, for your
-  sign-off (Signed off). Drafted 2026-12-14 after reading the
-  brandbook and the posts; no copy edits of yours are uncommitted.
-  "$5,000" is a `<span>` filled from config, as the other defaults are.
-  - M.1.1 `index.html`, a new input after Margin Call Threshold (today
-    nothing), signed off with your change to its last sentence. Label: "Minimum Equity to Borrow ($)". Tooltip: "While the
-    account's net worth (securities − debt) is below this amount, the
-    simulator borrows nothing new, the initial loan included: each
-    deposit repays debt, and only the cash left buys. Being below it
-    forces no sale. The amount is in dollars of the day, not adjusted
-    for inflation. In Standard Mode it is $5,000, an amount I chose
-    arbitrarily."
-  - M.1.2 `index.html:358`, the methodology's monthly step list, item 5.
-    Before: "**Recurring
-    investment:** The fixed purchase is bought on margin if the account
-    can fund it without crossing the margin call threshold. Otherwise it
-    is skipped this month." After: the same, then "While net worth is
-    below the minimum equity to borrow, nothing is borrowed: the month
-    buys only with the cash the deposit left after repaying debt."
-  - M.1.3 `scripts/copywritingHelper.js`, `#how-it-breaks`, after "…the
-    broker skips it (Wealthsimple)." Before: nothing. After: "Below a
-    minimum net worth (securities − debt), nothing new is borrowed:
-    each deposit repays debt first, and only the cash left buys."
-
-  Read-through, as a visitor who opens no dropdown: `#how-it-breaks`
-  says how the account fails (margin call, skipped buy), then the new
-  line says what the account does below the minimum; the monthly step
-  list's item 3 (Deposit) already says the deposit pays down debt, so
-  item 5's sentence refers back to it. Terms: net worth is defined where it first appears
-  in each (the preamble and the tooltip); "minimum equity to borrow" is
-  the input's own name. Category: nothing "borrows" but the simulator or
-  the account, passive where no actor is named. Claims: the rule is the
-  signed-off mechanism; "an amount I chose arbitrarily" says only where
-  the default comes from, as the author's own. No "you", no instruction
-  (brandbook §5.3.4). Nothing is said twice: the tooltip carries the
-  nominal-dollar detail, the preamble doesn't.
-- M.2 `config.js`, `assembly/contracts.ts` (the next free `CONFIG_*`
-  index), `scripts/simulationWorker.js`, `scripts/calculatorHandler.js`,
-  `assembly/math.ts`: the input, default 5000 in both modes, editable in
-  both; the rule in the template's recurring-investment step. Rebuild
-  `build/` (your step).
-- M.3 Tests: `tests/unit/assembly/math.test.js` (below x: no borrowing,
-  cash buys; at x: borrowing resumes; no sale); `tests/unit/` (default
-  and validation).
+- M.1 Done: `index.html` (the input and its tooltip after Margin Call
+  Threshold; methodology step 5's sentence), `scripts/copywritingHelper.js`
+  (`#how-it-breaks`'s sentence; `getMinEquityToBorrowText` fills the
+  tooltip's "$5,000" from config), `docs/DataFlow.md` (step 6 and
+  math's Configuration). The wording is the signed-off text, verbatim.
+- M.2 Done: `assembly/contracts.ts` (`CONFIG_MIN_EQUITY_TO_BORROW` = 11);
+  `assembly/math.ts` (`initializeLeveragedDCAState` takes no loan when
+  equity < x; `recurringBuy`, below x, buys with the account's cash only,
+  through `buyWithCash`; its unread 1.0/0.0 return is cut);
+  `config.js` (`DEFAULT_INPUTS.MIN_EQUITY_TO_BORROW` 5000);
+  `scripts/simulationWorker.js` (writes index 11; a request without the
+  value raises, so a missing value can't run as no limit);
+  `scripts/simulationOrchestrator.js` (passes it on); 
+  `scripts/calculatorHandler.js` (reads it, validates it as
+  non-negative, fills the default; `setMode` doesn't lock or reset it).
+  Also cut in `simulationOrchestrator.js`: `initialLoan`, read by
+  nothing and false below x (DEVELOPMENT.md, Efficiency: an output no
+  reader reads is cut).
+- M.3 Done: `tests/unit/assembly/math.test.js` (five cases: no initial
+  loan and cash-only buys below x; the loan taken at exactly x; borrowing
+  again once net worth reaches x from 4,999; below x, no sale and no
+  buy while debt is repaid, against a run with no minimum; the cash left
+  after repaying debt buys); `tests/unit/modeToggle.test.js` (default
+  5000, "$5,000" in the tooltip, editable and kept across mode
+  switches); `tests/unit/inputValidation.test.js` (negative and
+  non-numeric blocked); `tests/unit/buttons.test.js` (the adapter gets
+  5000); `tests/helpers/orchestratorHarness.js` (sends 5000, the page's
+  default); `tests/integration/orchestrator-worker-wasm.test.js` (the 💀
+  case's arithmetic redone under x: about 4,400 of debt left, still 💀;
+  a request without the value returns no results).
 
 ### H. Merton inputs reach the engine (H.1 to H.3, H.5)
 
@@ -259,8 +172,47 @@ dollars, not indexed. Today `recurringBuy` borrows at any net worth
   `exp(μ + σ·Z)`. Rebuild `build/` (your step).
 - H.3 tests: `tests/unit/` (the request carries the three inputs);
   `tests/integration/orchestrator-worker-wasm.test.js` (λ = 0 matches no
-  jumps). Docs: DataFlow.md, math's Configuration; the page's jump copy,
-  before and after for sign-off.
+  jumps). Docs: DataFlow.md, math's Configuration. Code comments made
+  false by H.1 go: `index.html:179-180` ("Aspirational … still
+  hardcoded") and `config.js:55-56`. The page's jump copy, drafted
+  2026-12-14 after reading the brandbook and the posts in full (no copy
+  edits of yours uncommitted), signed off 2026-12-14.
+  Every figure is a `<span>` filled from `MERTON_PARAMS_DEFAULTS` by a
+  `CopywritingHelpers` function, so J.2's new defaults reach the page
+  without a copy edit; the figures shown are today's defaults (λ 0.125,
+  μ −0.225, σ 0.075): 1/λ = 8 years; e^μ − 1 = −20.1%, "about 20%" (my
+  arithmetic).
+  - H.3.1 `index.html:398`. Before: "Each month, a Poisson trial fires
+    with probability 1/96 (roughly once every 8 years)." After: "Each
+    month, a jump arrives with probability 1 − e^(−λ/12), where λ is the
+    expected number of jumps per year (0.125 in Standard Mode, about one
+    every 8 years)."
+  - H.3.2 `index.html:399`. Before: "If it fires, a jump magnitude is
+    drawn uniformly from −15% to −30%. (standard models would typically
+    use a normal or log-normal distribution for jumps but I'm too lazy
+    to look into this right now)" After: "When one arrives, securities
+    are multiplied by e^(μ + σZ), with Z a standard normal draw: the
+    jump's log-return is normal with mean μ and standard deviation σ, as
+    in Merton's model (−0.225 and 0.075 in Standard Mode, a typical drop
+    of about 20%)."
+  - H.3.3 `index.html:453`. Before: "**Black Swan Frequency:** 1/96 per
+    month — Approximates the expectation of a 15-30% drop every 8
+    years." After: "**Black Swan Frequency:** 0.125 per year —
+    Approximates the expectation of a drop of about 20% every 8 years."
+
+  Read-through, as a visitor reading the Tail Models list in order:
+  :398 says when a jump comes, :399 what it does, :400 (unchanged) the
+  month without one. Terms: λ is defined in :398, μ, σ and Z in :399,
+  each where first used (brandbook §5.3.5). Category: securities are
+  multiplied, not "the portfolio" (debt isn't). Claims: the log-normal
+  jump is Merton's (1976) construction, settled (§6.2, level 4);
+  "about one every 8 years" is 1/λ, an expected rate. Rule 2: no "you",
+  no instruction (§5.3.4). Once: :453 restates the defaults in the
+  Standard Mode list, which is that list's job; the mechanism stays in
+  :398-:399. The line :404 ("once per decade") and the drift lines :408,
+  :449-:450 are J.3's. WBS (brandbook §1.3): the step is a mechanism
+  stated exactly (§1.3.1); product page, micro-manual (§1.3.2); no
+  deniable side is added to a formula line (§5.3.3's ceiling).
 - H.5 `scripts/calculatorHandler.js`: in Custom mode, the Merton groups
   (`index.html:181-201`) lose `is-hidden` when the tail model is Merton
   and get it back otherwise; the GARCH and Heston groups stay hidden.

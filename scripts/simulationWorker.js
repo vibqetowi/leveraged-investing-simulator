@@ -75,6 +75,9 @@ async function initWasm() {
 }
 
 function marshalInputs(inputs) {
+    if (!Number.isFinite(inputs.minEquityToBorrow)) {
+        throw new Error('The simulation request carries no minimum equity to borrow');
+    }
     const view = new Float64Array(simMemory.buffer, simInstance.exports.getInputPtr(), 20);
     view.fill(0);
     view[0] = inputs.initialEquity;
@@ -88,6 +91,7 @@ function marshalInputs(inputs) {
     view[8] = inputs.simulationCount;
     view[9] = inputs.stateCount || 2;
     view[10] = inputs.withDcaTwin ? 1 : 0;
+    view[11] = inputs.minEquityToBorrow; // assembly/contracts.ts CONFIG_MIN_EQUITY_TO_BORROW
 
     const months = Math.round(inputs.years * 12);
     const depositsView = new Float64Array(simMemory.buffer, simInstance.exports.getDepositsPtr(), months + 1);

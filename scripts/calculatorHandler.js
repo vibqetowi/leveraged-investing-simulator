@@ -293,6 +293,7 @@ function getSimulationInputs() {
     const volatility = parseFloat(document.getElementById('vol').value) / 100;
     const inflation = parseFloat(document.getElementById('inflationRate').value) / 100;
     const marginCallLTV = parseFloat(document.getElementById('marginCall').value) / 100;
+    const minEquityToBorrow = parseFloat(document.getElementById('minEquityToBorrow').value);
     const maxLTV = parseFloat(document.getElementById('ltvSlider').value) / 100;
     const months = years * 12;
     return {
@@ -307,6 +308,7 @@ function getSimulationInputs() {
         volatility,
         inflation,
         marginCallLTV,
+        minEquityToBorrow,
         maxLTV,
         simulationCount: UI_CONSTANTS.SIMULATION_COUNT,
         numStrategies: UI_CONSTANTS.NUM_STRATEGIES - 1,
@@ -583,7 +585,7 @@ function updateSliderPills(activeIndex) {
  * Input Validation
  */
 function validateInputs() {
-    const inputs = ['loanPeriod', 'assetValue', 'monthlyBudget', 'primeRate', 'spreadRate', 'growth', 'vol', 'marginCall', 'inflationRate'];
+    const inputs = ['loanPeriod', 'assetValue', 'monthlyBudget', 'primeRate', 'spreadRate', 'growth', 'vol', 'marginCall', 'minEquityToBorrow', 'inflationRate'];
     
     for (const id of inputs) {
         const element = document.getElementById(id);
@@ -624,6 +626,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'spread-rate-tooltip': CopywritingHelpers.getSpreadRateText(),
         'interest-rate-tooltip': CopywritingHelpers.getInterestRateText(),
         'margin-call-tooltip': CopywritingHelpers.getMarginCallText(),
+        'min-equity-to-borrow-tooltip': CopywritingHelpers.getMinEquityToBorrowText(),
         'max-ltv-tooltip': CopywritingHelpers.getMaxLTVText(),
         'interest-reference-1': CopywritingHelpers.getInterestRateText(),
         'growth-reference-1': CopywritingHelpers.getGrowthRateText(),
@@ -715,7 +718,9 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('loanPeriod').max = DEFAULT_INPUTS.MAX_LOAN_PERIOD;
     document.getElementById('monthlyBudget').value = DEFAULT_INPUTS.MONTHLY_BUDGET;
     document.getElementById('assetValue').value = DEFAULT_INPUTS.STARTING_DEPOSIT;
-    
+    // Editable in both modes, so setMode never resets it.
+    document.getElementById('minEquityToBorrow').value = DEFAULT_INPUTS.MIN_EQUITY_TO_BORROW;
+
     // Initialize LTV input with correct starting value
     const ltvEl = document.getElementById('ltvSlider');
     if (ltvEl) {

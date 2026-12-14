@@ -26,6 +26,8 @@ export const CONFIG_SCENARIO_COUNT: i32 = 8;
 export const CONFIG_STATE_COUNT: i32 = 9;
 // 1 when the output carries each scenario's final DCA twin value (leveraged strategies), 0 for the benchmark.
 export const CONFIG_DCA_TWIN: i32 = 10;
+// Nominal net worth (securities − debt) below which nothing new is borrowed, the initial loan included.
+export const CONFIG_MIN_EQUITY_TO_BORROW: i32 = 11;
 
 // Flat per-step state buffer indices. The first CONFIG_STATE_COUNT are recorded into the
 // output tensor each month; the DCA twin is not, only its final value (CONFIG_DCA_TWIN).

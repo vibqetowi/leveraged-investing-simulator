@@ -83,11 +83,13 @@ describe('orchestrator to worker to WASM integration', () => {
 
     it('calls a wipe-out 💀, never at 0%', async () => {
         // No volatility, no jumps, growth −1,200% a year: every month the market falls to
-        // e^−1 of itself (−63%). A margin-call LTV of 0 means no limit, so nothing is sold
-        // and every level keeps buying on margin. Plain DCA holds no debt: its net worth stays
-        // above zero, far below its 16,000 of real deposits, so all 10 runs are Ruin. At 50%
-        // the 10,000 initial loan, plus 500 more borrowed each month, grows to about 16,800
-        // of debt against about 1,600 of securities (my arithmetic): every run ends below zero.
+        // e^−1 of itself (−63%). A margin-call LTV of 0 means no limit, so nothing is sold.
+        // Plain DCA holds no debt: its net worth stays above zero, far below its 16,000 of
+        // real deposits, so all 10 runs are Ruin. At 50% the 10,000 deposit, at or above the
+        // 5,000 minimum equity to borrow, takes the 10,000 initial loan; after the first fall
+        // net worth is about 7,358 − 9,557 < 0, below the minimum, so nothing more is borrowed
+        // and each deposit repays debt: about 4,400 of debt is left against well under 1 of
+        // securities (my arithmetic). Every run ends below zero.
         const workerInstances = [];
         const runSimulationWithAdapter = loadOrchestrator();
         const result = await runSimulationWithAdapter(
@@ -162,6 +164,21 @@ describe('orchestrator to worker to WASM integration', () => {
             meanSecuritiesPath: result.benchmark.meanSecuritiesPath,
             scenarios: 20
         });
+
+        await Promise.all(workerInstances.map((worker) => worker.terminate()));
+    }, 60000);
+
+    it('refuses a request with no minimum equity to borrow', async () => {
+        // The worker raises rather than run the engine on a missing value; the orchestrator
+        // reports the failure and returns no results.
+        const workerInstances = [];
+        const runSimulationWithAdapter = loadOrchestrator();
+        const result = await runSimulationWithAdapter(buildSimulationInputs({ minEquityToBorrow: undefined }), {
+            simulationCountOverride: 1,
+            WorkerConstructor: createNodeWorkerConstructor(workerInstances)
+        });
+
+        expect(result).toBeNull();
 
         await Promise.all(workerInstances.map((worker) => worker.terminate()));
     }, 60000);

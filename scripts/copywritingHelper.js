@@ -388,36 +388,9 @@ const CopywritingHelpers = {
     },
 
     /**
-     * Generate the verdict fields from trinary statistics
+     * An outcome category's name, as the result cards and Outputs show it
      */
-    generateVerdict(trinaryStats) {
-        if (!trinaryStats) return null;
-        const spread = trinaryStats.profitPercent - trinaryStats.suckerPercent;
-        return {
-            status: 'RESULTS_AVAILABLE',
-            color: '#333333',
-            icon: '',
-            title: 'Simulation results',
-            message: '',
-            ruinPercent: trinaryStats.ruinPercent,
-            suckerPercent: trinaryStats.suckerPercent,
-            profitPercent: trinaryStats.profitPercent,
-            spread,
-            fixSuggestion: []
-        };
-    },
-
-    /**
-     * Get success criteria table headers
-     */
-    getSuccessCriteriaHeaders() {
-        return { outcome: 'Outcome', goal: 'Target Goal', current: 'Current Result', status: 'Status' };
-    },
-
-    /**
-     * Get success criteria labels
-     */
-    getSuccessCriteriaLabel(type) {
+    getOutcomeLabel(type) {
         const labels = {
             // 💀 is used by the result card only: Outputs, before the calculator, doesn't announce it.
             skull: '💀',
@@ -440,14 +413,6 @@ const CopywritingHelpers = {
             profit: 'Ended above total real deposits and above plain DCA in the same simulated market.'
         };
         return descriptions[type] || '';
-    },
-
-
-    /**
-     * Get success criteria note
-     */
-    getSuccessCriteriaNoteText() {
-        return '*Spread = Profit % minus Sucker %. A 51/49 split is a coin flip; a 60/40 split is a strategy.';
     },
 
     /**

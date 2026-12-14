@@ -3,7 +3,8 @@
 [DataFlow.md](DataFlow.md) (the design aimed at) weighed against the code,
 section by section: what the doc says, what the code does, which is better,
 and what to do. Checked on 2026-11-09 against the code of `ac73b09` and
-the design of `748ec7e`. Until a point here is acted on,
+the design of `748ec7e`; findings 1 and 3 and sections 1, 3, 5 and 6
+rechecked on 2026-12-14 at `2a63158`. Until a point here is acted on,
 [DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)
 still holds for it.
 
@@ -16,9 +17,9 @@ matter:
 
 | # | Finding                                                                                                                                                                                            | Cost of leaving it                                                                                                                                                                                                                  | Recommendation                                                                                                                                            | Plan                                                                                                                                                                                 |
 | - | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1 | Every worker holds the full raw tensor (every scenario × every month × 3 states) three times: in `sim.wasm`'s 192 MB output buffer, in a JS copy, and in `stats.wasm`'s 192 MB input buffer. | About 260 MB written per strategy worker, ~5 GB across the 20 that run at once; likely a large part of the 2–4 s `wasm-init` per worker in your log (unmeasured); and a hard cap: a simulation period past 33 years overflows the DCA benchmark's buffer and fails. | Stats need far less than the tensor. Accumulate them while simulating, and drop the tensor (diagram R1).                                                  | [Long-term project 3](long_term_plan.md), benchmark first; the period is capped at 33 years meanwhile ([plan](plan.md), P.6)                                                                                                                                                   |
+| 1 | Every worker holds the full raw tensor (every scenario × every month × 3 states) three times: in `sim.wasm`'s 192 MB output buffer, in a JS copy, and in `stats.wasm`'s 192 MB input buffer. | About 260 MB written per strategy worker, ~5 GB across the 20 that run at once; likely a large part of the 2–4 s `wasm-init` per worker in your log (unmeasured); and a hard cap: a simulation period past 33 years overflows the DCA benchmark's buffer and fails. | Stats need far less than the tensor. Accumulate them while simulating, and drop the tensor (diagram R1).                                                  | [Long-term project 3](long_term_plan.md), benchmark first; the period is capped at 33 years meanwhile (`MAX_LOAN_PERIOD`, `config.js:79`)                                                                                                                                                   |
 | 2 | Each worker fetches and compiles both WASM modules itself, and 21 workers start at once whatever the machine's core count.                                                                         | Compile time paid 21 times; cores oversubscribed.                                                                                                                                                                                   | Compile once in the orchestrator and hand the module to a pool of `navigator.hardwareConcurrency` workers.                                              | Long-term project 3                                                                                                                                                                                  |
-| 3 | The 20 leveraged strategies wait for the whole DCA run before they start (~3 s of a ~13.6 s run in your log), though only their stats need DCA's mean.                                             | ~20% of the run spent waiting.                                                                                                                                                                                                      | Start all simulations together; only each strategy's outcome split waits for DCA's mean. Once that split is made against each scenario's own DCA twin ([plan](plan.md), P), only the summary's median line needs the DCA run.                                                                  | Long-term project 3                                                                                                                                                                                  |
+| 3 | The 20 leveraged strategies wait for the whole DCA run before they start (~3 s of a ~13.6 s run in your log), though none of them needs it: each splits Sucker from Profit against its own same-path DCA twin (#10), and only the summary's median line and plain DCA's figures read the DCA run. | ~20% of the run spent waiting.                                                                                                                                                                                                      | Start all simulations together; the DCA run is joined with the rest when the results are aggregated.                                                                  | Long-term project 3                                                                                                                                                                                  |
 | 4 | When a worker fails, the others run on (up to their 10-minute timeout) and the error surfaces only after `Promise.all` rejects.                                                                  | Wasted CPU after a failure.                                                                                                                                                                                                         | Terminate the others on the first failure. The doc's request IDs and job state machine aren't needed while the Calculate button is disabled during a run. | Long-term project 3                                                                                                                                                                                  |
 | 5 | Custom mode's Merton inputs (jump intensity, mean, volatility) are never read; the engine hard-codes its jumps (`math.ts:43-49`). Their groups also carry `is-hidden` and nothing shows them, so no reader sees them today.                                                   | Custom mode can't change the crash model.                                                                                                                                                                            | Pass them to the engine, as Merton's model defines them. A bug fix.                                                                                       | [Plan](plan.md), H (H.5 shows each model's inputs only when it is selected)   |
 
@@ -34,23 +35,23 @@ match, and on any failure or timeout the other workers are cancelled.
 **Code** (`scripts/simulationOrchestrator.js`):
 
 - Two tiers, not one fan-out. The DCA benchmark runs alone first
-  (lines 181-188), because each leveraged strategy's stats need DCA's mean
-  wealth to split "sucker" from "profit" outcomes (`stats.ts`, the
-  `benchmarkMean` input). Then the 20 strategies run in parallel
-  (lines 217-224).
+  (lines 190-196), and its results can be shown at once
+  (`onBaselineComplete`). Then the 20 strategies run in parallel
+  (lines 228-232). No strategy's stats read the DCA run: each splits
+  Sucker from Profit against its own same-path DCA twin (#10).
 - No request or job IDs: each worker is one promise, joined by
-  `strategyIndex` (lines 60-96, 281).
-- A 10-minute timeout per worker (line 68); a failure rejects
-  `Promise.all`, but the other workers aren't terminated.
+  `strategyIndex`.
+- A 10-minute timeout per worker; a failure rejects `Promise.all`, but
+  the other workers aren't terminated.
 
-**Verdict:** the two tiers are a real need the doc misses; the request IDs
-and state machine are machinery for a problem the page doesn't have (a run
-can't overlap another: Calculate is disabled until it ends). Cancelling on
-failure is right and cheap.
+**Verdict:** the tiers no longer serve a need: nothing in a strategy's
+run waits on DCA's. The request IDs and state machine are machinery for a
+problem the page doesn't have (a run can't overlap another: Calculate is
+disabled until it ends). Cancelling on failure is right and cheap.
 
 **Recommendation:** keep promises, no IDs. Start every simulation at once
-and make only the stats step wait for DCA's mean; terminate the rest
-on the first failure (both long-term project 3). The doc describes that (I).
+and terminate the rest on the first failure (both long-term project 3).
+The doc describes that (I).
 
 ```mermaid
 flowchart TB
@@ -58,9 +59,7 @@ flowchart TB
         T1["DCA: sim + stats (~3 s)"] --> T2["20 strategies: sim + stats, in parallel"]
     end
     subgraph Rec["Recommended (project 3)"]
-        R1["all 21 sims start together"] --> R2["DCA stats → DCA mean"]
-        R1 --> R3["each strategy's stats wait only for DCA mean"]
-        R2 --> R3
+        R1["all 21 sims and stats start together"] --> R2["results aggregated when all are in"]
     end
 ```
 
@@ -91,7 +90,7 @@ prime rate, inflation) and a `Config` struct with GARCH, Heston and Merton
 fields, laid out in C.
 
 **Code:** flat `f64` buffers indexed by named constants in
-`assembly/contracts.ts`: config at `CONFIG_*` (10 fields), state at
+`assembly/contracts.ts`: config at `CONFIG_*` (11 fields), state at
 `STATE_SECURITIES`, `STATE_DEBT`, `STATE_LIQUIDATION` (a margin-call flag
 the doc doesn't mention, which stats reads). Drift and volatility are
 config, not state; no GARCH/Heston/regime fields exist, because no such
@@ -112,48 +111,25 @@ a layout, names the liquidation flag, and keeps the model state fields as
 **Code:** matches (`simulationOrchestrator.js:143-174`), with `months + 1`
 entries (the doc's snippet has `nMonths`: off by one, I).
 
-**Verdict and recommendation:** keep. C2 changes only what the LTV
-schedule means (the purchasing LTV), not how it's built.
+**Verdict and recommendation:** keep. The schedule holds the purchasing
+LTV (#9); how it's built is the doc's.
 
-## 5. Monthly step order and the engine change (C2)
+## 5. Monthly step order
 
-Settled by C2 (issue #9), which made `runGenericSimulationTemplate`
-follow the doc's step order; the architecture needed no change for it.
-Its three findings, all in C2:
-
-- **A wiped-out account.** When a fall leaves debt above the securities,
-  the margin call sells everything and debt remains (`math.ts:190`). Under
-  leveraged DCA the budget would then buy at `L` on top of that deficit,
-  and the next margin call would sell it again. The correct model: the
-  shortfall is owed. The budget repays it first, unlevered, and leveraged
-  buying resumes once it's gone. The run counts as a margin call (it
-  already does).
-- **Strategy spacing at high leverage.** `generateLTVSteps`
-  (`simulationOrchestrator.js:106-123`) spaces strategies evenly in LTV.
-  Leverage is `1 / (1 − LTV)`, so with the free input's 98% maximum, 0% to
-  90% (1x to 10x) takes most strategies and 90% to 98% (10x to 50x) gets
-  two or three. Spacing evenly in leverage (or its logarithm) spreads them
-  where the outcomes differ.
-- **The input's ceiling and the engine's.** The free input goes to 99.9%;
-  `clampTargetLTV` (`math.ts:176-178`) silently clamps at 99%. Either the
-  input stops at 99%, or the clamp moves to 99.9% (1,000x): pick one, so
-  what's shown is what's run.
+**Verdict and recommendation:** keep. `runGenericSimulationTemplate`
+(`assembly/math.ts`) follows the doc's Monthly Step Order.
 
 ## 6. Module contracts
 
 | Module                        | Doc                                                                                 | Code                                                                                                      | Verdict                                               |
 | ----------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | `sim.wasm`                  | returns raw state paths, `scenarios × (months + 1)` per state                    | matches, into a fixed 24M-value buffer (`index.ts:21`)                                                  | the contract is the problem: finding 1                |
-| math                          | one composite per combination; configurable Merton, GARCH, seed                     | composites match; Merton hard-coded; no seed                                                              | Merton: finding 5. Seed: see below                    |
-| `stats.wasm`                | mean, median, p90, survival, outcome categories summing to all scenarios, histogram | matches since E.12 (all runs counted, histogram trimmed)                                                  | keep                                                  |
+| math                          | one composite per combination; configurable Merton, GARCH, seed                     | composites match; Merton hard-coded; one seed per Calculate, shared by every worker (#14)                 | Merton: finding 5. Seed: keep                         |
+| `stats.wasm`                | mean, median, p90, survival, outcome categories summing to all scenarios, histogram | matches (all runs counted, histogram trimmed)                                                             | keep                                                  |
 | `simulationWorker.js`       | raw tensors stay in the worker                                                      | they do, but copied through JS (`simulationWorker.js:77-79, 104-127`)                                   | finding 1                                             |
 | `simulationOrchestrator.js` | saga                                                                                | two tiers, no IDs, no cancel                                                                              | section 1                                             |
-| `calculatorHandler.js`      | reads inputs, resolves the provider                                                 | matches; also writes to a `summaryCurrentLtv` element `index.html` doesn't have (lines 360-363, dead) | dead code: [long-term project 2](long_term_plan.md)   |
+| `calculatorHandler.js`      | reads inputs, resolves the provider                                                 | matches; also writes to a `summaryCurrentLtv` element `index.html` doesn't have (line 366, dead) | dead code: [long-term project 2](long_term_plan.md)   |
 | `math.wasm`                 | not in the doc                                                                      | built by `asbuild:math`, loaded by nothing                                                              | already parked: `docs/long_term_plan.md`, project 2 |
-
-**Seed:** runs use `Math.random()` seeded per instance, so no two runs are
-alike and tests can't check values. A seed input would make runs
-reproducible. Not needed now; recorded here only.
 
 ## 7. Required invariants
 
@@ -204,9 +180,7 @@ sequenceDiagram
     O->>P: 21 jobs + compiled modules
     P->>W: job
     W->>W: simulate, accumulating per-scenario and per-month results
-    W-->>O: DCA's results first (job 0)
-    O-->>W: DCA mean, to every waiting job
-    W->>W: stats (outcome split needs DCA mean)
+    W->>W: stats (outcome split against the same-path DCA twin)
     W-->>O: strategy result
     O-->>H: all 21 results (or the first error; the rest terminated)
 ```

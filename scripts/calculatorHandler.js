@@ -323,38 +323,6 @@ function getSimulationInputs() {
 }
 
 
-/**
- * Find Target Strategy Index based on Risk Target
- * Chooses the closest survival rate at or above the target,
- * or the maximum target-LTV strategy if none are safe.
- * Only considers leveraged strategies (indices 0-9).
- */
-function findTargetStrategyIndex(targetSurvival) {
-    if (!simulationResults) return DEFAULT_STRATEGY_INDEX;
-    
-    if (targetSurvival <= 0) {
-        return DEFAULT_STRATEGY_INDEX;
-    }
-
-    const strategies = simulationResults.strategies;
-    const leveragedStrategies = strategies.slice(0, 10);
-    const safeStrategies = leveragedStrategies
-        .map((strategy, index) => ({ strategy, index }))
-        .filter(({ strategy }) => strategy.survivalRate >= targetSurvival);
-
-    if (safeStrategies.length === 0) {
-        return 9;
-    }
-
-    const closest = safeStrategies.reduce((best, current) => {
-        const bestDiff = best.strategy.survivalRate - targetSurvival;
-        const currentDiff = current.strategy.survivalRate - targetSurvival;
-        return currentDiff < bestDiff ? current : best;
-    });
-
-    return closest.index;
-}
-
 function updateSummary(strategyIndex, isPartial = false) {
     if (!simulationResults) return;
     
@@ -369,7 +337,6 @@ function updateSummary(strategyIndex, isPartial = false) {
     }
     
     const summaryBox = document.getElementById('dynamicSummary');
-    const criteriaBox = document.getElementById('strategyCriteria');
     const medianRealWealth = strategy.medianWealth ?? 0;
     const survivalRate = strategy.survivalRate ?? 0;
 
@@ -377,7 +344,7 @@ function updateSummary(strategyIndex, isPartial = false) {
     // every level's figures are shown beside these.
     const plainDca = strategy.plainDca ?? simulationResults.plainDca;
 
-    // Base Case (0% LTV) Summary: No self-comparison, omit 3-zone grid and criteria table
+    // Base Case (0% LTV) Summary: no self-comparison, no outcome grid
     if (isBaseCase) {
         const plainDcaLine = plainDca
             ? `<p class="plain-dca-summary">${CopywritingHelpers.getPlainDcaSummary(plainDca.ruinPercent, plainDca.survivalRate)}</p>`
@@ -385,14 +352,12 @@ function updateSummary(strategyIndex, isPartial = false) {
         summaryBox.innerHTML = `${plainDcaLine}<div class="box box--info" style="margin-bottom: 1rem;">
             <strong>${isPartial ? '⏳ Background Processing:' : 'Results Ready:'}</strong> ${isPartial ? CopywritingHelpers.getBaselineProgressMessage() : CopywritingHelpers.getResultsReadyMessage()}
            </div>`;
-        if (criteriaBox) criteriaBox.innerHTML = '';
         return;
     }
 
     // Leveraged Strategy (>0% LTV) Summary
     // Use pre-calculated trinary statistics from orchestrator results
     const trinaryStats = strategy.trinaryStats;
-    const verdict = CopywritingHelpers.generateVerdict(trinaryStats);
     // The impact line compares medians: the strategy's against plain DCA's.
     const benchmarkMedian = simulationResults.benchmark?.medianWealth ?? medianRealWealth;
     const delta = medianRealWealth - benchmarkMedian;
@@ -403,29 +368,22 @@ function updateSummary(strategyIndex, isPartial = false) {
 
     // Build the summary HTML
     let summaryHTML = `
-
-        <!-- VERDICT CONTAINER (Traffic Light) -->
-        <div class="result-verdict">
-            <h3>${verdict.icon} ${verdict.title}</h3>
-            <p>${verdict.message}</p>
-        </div>
-        
         <!-- OUTCOME ZONES GRID -->
         <div class="outcome-grid">
             <div class="outcome-card outcome-card-ruin">
                 <div class="outcome-percent outcome-percent-ruin">${trinaryStats.ruinPercent.toFixed(1)}%</div>
                 ${plainDca ? `<div class="outcome-comparison">${CopywritingHelpers.getPlainDcaComparison(trinaryStats.ruinPercent, plainDca.ruinPercent)}</div>` : ''}
-                <div class="outcome-label">${CopywritingHelpers.getSuccessCriteriaLabel('ruin')}</div>
+                <div class="outcome-label">${CopywritingHelpers.getOutcomeLabel('ruin')}</div>
                 <div class="outcome-description">${CopywritingHelpers.getOutcomeDescription('ruin')}</div>
             </div>
             <div class="outcome-card outcome-card-sucker">
                 <div class="outcome-percent outcome-percent-sucker">${trinaryStats.suckerPercent.toFixed(1)}%</div>
-                <div class="outcome-label">${CopywritingHelpers.getSuccessCriteriaLabel('sucker')}</div>
+                <div class="outcome-label">${CopywritingHelpers.getOutcomeLabel('sucker')}</div>
                 <div class="outcome-description">${CopywritingHelpers.getOutcomeDescription('sucker')}</div>
             </div>
             <div class="outcome-card outcome-card-profit">
                 <div class="outcome-percent outcome-percent-profit">${trinaryStats.profitPercent.toFixed(1)}%</div>
-                <div class="outcome-label">${CopywritingHelpers.getSuccessCriteriaLabel('profit')}</div>
+                <div class="outcome-label">${CopywritingHelpers.getOutcomeLabel('profit')}</div>
                 <div class="outcome-description">${CopywritingHelpers.getOutcomeDescription('profit')}</div>
             </div>
         </div>
@@ -679,7 +637,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Outputs defines each outcome with the same words as the result cards. 💀 isn't
     // announced there: it first appears in the results (docs/DEVELOPMENT.md, Copy).
     ['ruin', 'sucker', 'profit'].forEach((type) => {
-        setText(`outcome-label-${type}`, `${CopywritingHelpers.getSuccessCriteriaLabel(type)}:`);
+        setText(`outcome-label-${type}`, `${CopywritingHelpers.getOutcomeLabel(type)}:`);
         setText(`outcome-${type}`, CopywritingHelpers.getOutcomeDescription(type));
     });
 

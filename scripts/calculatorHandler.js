@@ -358,8 +358,8 @@ function updateSummary(strategyIndex, isPartial = false) {
     // Leveraged Strategy (>0% LTV) Summary
     // Use pre-calculated trinary statistics from orchestrator results
     const trinaryStats = strategy.trinaryStats;
-    // The impact line compares medians: the strategy's against plain DCA's.
-    const benchmarkMedian = simulationResults.benchmark?.medianWealth ?? medianRealWealth;
+    // The impact line compares medians: the strategy's against plain DCA's on the same paths.
+    const benchmarkMedian = plainDca?.medianWealth ?? medianRealWealth;
     const delta = medianRealWealth - benchmarkMedian;
     const totalDeposits = strategy.totalDeposits ?? 0;
 
@@ -403,9 +403,10 @@ function renderSecuritiesDebtChart(strategyIndex) {
     if (!simulationResults || typeof Plotly === 'undefined') return;
 
     const strategy = simulationResults.strategies[strategyIndex];
-    const benchmark = simulationResults.benchmark;
+    // Plain DCA's average on the levels' paths (simulationOrchestrator.js plainDcaOnSharedPaths).
+    const plainDca = strategy?.plainDca ?? simulationResults.plainDca;
     const loanDetails = simulationResults.loanDetails;
-    if (!strategy || !benchmark || !strategy.meanSecuritiesPath || !strategy.meanDebtPath || !benchmark.meanSecuritiesPath) return;
+    if (!strategy || !plainDca || !strategy.meanSecuritiesPath || !strategy.meanDebtPath || !plainDca.meanSecuritiesPath) return;
 
     const months = loanDetails.months ?? Math.round((loanDetails.years ?? 0) * 12);
     const timePoints = Array.from({ length: months + 1 }, (_, month) => month / 12);
@@ -425,7 +426,7 @@ function renderSecuritiesDebtChart(strategyIndex) {
         },
         {
             x: timePoints,
-            y: benchmark.meanSecuritiesPath,
+            y: plainDca.meanSecuritiesPath,
             type: 'scatter',
             mode: 'lines',
             name: 'Average Securities (Unleveraged DCA)',

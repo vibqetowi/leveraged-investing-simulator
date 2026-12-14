@@ -8,21 +8,20 @@ engine runs that strategy (#9), "beating DCA" is measured on the same
 market path (#10), the copy passes its read-through (#11), and each
 level is shown beside plain DCA on the same paths (#14), and the
 histogram shows each outcome's share of all runs (#19). The critical
-path is **Z → Y → K → M → H → J → release**; D and I come after. The page
+path is **Y → K → M → H → J → release**; D and I come after. The page
 compares each level with plain DCA and judges none (Rule 2,
 [DEVELOPMENT.md, What the project is for](DEVELOPMENT.md#what-the-project-is-for));
 the docs and copy lead the code
 ([DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)).
 
-State, checked 2026-12-14: `dev` at `1af6d91` (W, #19), level with
-`origin/dev`, 16 commits ahead of `origin/main`; Tests passed on that
-push (run 49333706176). Z (#22) is written and uncommitted, waiting
-for your `npm run asbuild` and commit.
+State, checked 2026-12-14: `dev` at `2b14ca8` (Z, #22), level with
+`origin/dev`. Y (#21) is written and uncommitted, waiting for your
+`npm run asbuild` and commit.
 On `dev` and waiting for the release: #4 (`ac73b09`), #7 (`20b231a`),
 #6 (`8c1ac7e`), #5 (six commits, `748ec7e` to `2a03138`), #8
 (`a04566a`), #9 (`313516a`), #10 (`33f193e`), #11 (`6c4a2d1`), #14
-(`2a63158`), #15 (`5dba09d`), #19 (`1af6d91`). Each commit's message ends with `Closes #<n>`. Issues:
-Z #22, Y #21, K #16, M #17, H #18, J #13, D #12; #20 (the pipeline cuts) is
+(`2a63158`), #15 (`5dba09d`), #19 (`1af6d91`), #22 (`2b14ca8`). Each commit's message ends with `Closes #<n>`. Issues:
+Y #21, K #16, M #17, H #18, J #13, D #12; #20 (the pipeline cuts) is
 now part of [long-term project 3](long_term_plan.md). GitHub refused the blocked-by
 links (#16 by #15, #13 by #18: the account lacks the `addBlockedBy`
 permission); each body names its dependency instead.
@@ -32,14 +31,11 @@ evidence.
 
 ## Commits
 
-- **Z. The simulation stops recording margin calls nobody reads** (Z.1
-  to Z.4), #22: landed, uncommitted. Needs your `npm run asbuild`, then
-  the commit (Your steps).
 - **Y. Every comparison with plain DCA is on the levels' paths, at any
-  run counts** (Y.1 to Y.3), #21: next, after Z is committed; a bug fix,
-  pre-ticked, waiting for `/go Y`. Needs your `npm run asbuild`.
-- **K. The 💀 outcome in the results** (K.1, K.2), #16: after Y; signed
-  off, waiting for `/go K`. Its copy
+  run counts** (Y.1 to Y.3), #21: landed, uncommitted. Needs your
+  `npm run asbuild`, then the commit (Your steps).
+- **K. The 💀 outcome in the results** (K.1, K.2), #16: next, after Y
+  is committed; signed off, waiting for `/go K`. Its copy
   and DataFlow.md are written. Needs your `npm run asbuild` after the
   round (K.1 changes `assembly/stats.ts`).
 - **M. No new borrowing below a minimum equity** (M.1 to M.3), #17: after K,
@@ -57,6 +53,10 @@ evidence.
   release. #11 took its promise off the page; D puts it back.
 - **I. DataFlow.md follows the review** (I.1, I.2): after the release.
 
+Waiting on Claude-Code-Setup: its request AN (development-shared.md
+rule 10, "Efficient by default") is written there, uncommitted. Once it
+lands, DEVELOPMENT.md, Efficiency, links to it (a doc edit, made then).
+
 ## Awaiting sign-off
 
 | # | Item | Sign off | Recommendation & explanation | Comments |
@@ -71,13 +71,15 @@ evidence.
   card's share (all of it when every Ruin run is below the 95th
   percentile), and that the grey outline is plain DCA's (W's check on
   the page; CI covered its tests).
-- Z: run `npm run asbuild` (Z changes `assembly/`; the tests load the
-  committed `build/`), optionally `npm test`, then commit Z with the
-  rebuilt `build/` and push; report a failed Tests run on the push.
+- Y: run `npm run asbuild` (Y changes `assembly/stats.ts` and
+  `contracts.ts`; the tests load the committed `build/`), optionally
+  `npm test`, then commit Y with the rebuilt `build/` and push; report
+  a failed Tests run on the push. Then load the page: the Simulation
+  Period now goes up to 49 years.
 
-### After commit Z
+### After commit Y
 
-- `/go Y`.
+- `/go K`.
 
 ### After commit K
 
@@ -97,8 +99,7 @@ evidence.
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
 | Y | The run counts stay config, changeable at any time; every comparison with plain DCA uses the levels' paths whatever they are, and the shared paths' stats come from one copy. | [x] | Your answer: "10k can be changed at any time, hence why I wanted it flexible"; a comparison on other paths is a bug (Y in full). | |
-| Z | The per-month margin-call flag and the count read from it go now, before Y; the rest of #20's cuts stay in long-term project 3. | [x] | Your message ("shouldn't we remove the useless margin call now?") and DEVELOPMENT.md, Efficiency: it is the largest of #20's cuts and touches the files Y and K change next (Z in full). | |
-| Order | Z, then Y, before K; the rest of X (#20) stays out of the release, in long-term project 3 (X-A). | [x] | Your answers. Those cuts change no number the page shows, and project 3 replaces the raw tensor they trim. A margin-call figure, when the page shows one, is a counter per run (long_term_plan.md, project 3). | |
+| Order | Y before K; the rest of X (#20) stays out of the release, in long-term project 3 (X-A). | [x] | Your answers. Those cuts change no number the page shows, and project 3 replaces the raw tensor they trim. A margin-call figure, when the page shows one, is a counter per run (long_term_plan.md, project 3). | |
 | Rule | The efficiency rule binds every repo: request row AN.1 in Claude-Code-Setup's `docs/plan.md`; this repo's DEVELOPMENT.md, Efficiency, keeps its own applications. | [x] | Your answer. | |
 | K | 💀: final net worth (securities − debt) at or below zero, a fourth outcome, drawn in black; Ruin keeps the rest of "at or below real deposits". Its card appears only when the level has 💀 outcomes. | [x] | Your answers. Four exclusive outcomes, so Ruin becomes "above zero and at or below deposits"; survival doesn't change. The surprise rule is law: DEVELOPMENT.md, Copy. | |
 | M | No new borrowing, the initial loan included, while nominal net worth is below x; below x the deposit repays debt and buys only with cash; no forced sale for being below x. x = $5,000 nominal, the Standard mode's default, editable in both modes. | [x] | Your instruction and answers: brokers ask a minimum of liquid assets to open margin, and below it the account is plain DCA until it is back at x; the $5,000 is arbitrary, and the tooltip says so. No regulator sets it for Canada (CIRO's margin rates are percentages; another session's search, unverified); Questrade asks $1,000 to open margin (secondary sources, unverified). | |
@@ -116,64 +117,6 @@ evidence.
 | I.2 | DataFlow.md marks each section Implemented, Planned (commit) or Long-term; the other oscillators and the stochastic prime are parked as one long-term project; the deposit-model part of the function names is cut. | [x] | Your answer: "other oscillators are parked". | |
 
 ## The items in full
-
-### Z. The simulation stops recording margin calls nobody reads (Z.1 to Z.4)
-
-Checked at `1af6d91`. The sim records three states per run and month:
-securities, debt, and a flag for whether a margin call sold that month
-(`assembly/contracts.ts:29-31`; written at `assembly/math.ts:185`). The
-worker copies all three into stats (`scripts/simulationWorker.js:133`,
-`:156-160`), and stats reads the flag only to count the runs with at
-least one call (`assembly/stats.ts:170-176`, output index 8). The
-orchestrator stores that count as `marginCalls`
-(`scripts/simulationOrchestrator.js:362`, `:401`); nothing reads it.
-The flag is a third of what each worker writes and copies. The buffers
-stay 24M values each (`config.js:114`): what shrinks is what is written
-and copied per run, and the headroom for the period (33 years today
-fills 99% of the buffer; with two states the cap is 49, which Y.3
-derives: 24,000,000 ÷ (20,000 × 2) = 600 months, my arithmetic).
-
-`applyMarginCall`'s return still decides whether the month buys
-(`math.ts:184-187`); only its record goes.
-
-**Diagram Z1, when the flag goes:**
-
-```mermaid
-flowchart LR
-    N["Z now, before Y (taken)"] --> NX["Y.3 and K edit stats, worker and config<br/>on two states, once;<br/>a third less written and copied per run"]
-    L["with long-term project 3"] --> LX["the flag is written and copied<br/>for nothing until then;<br/>Y and K edited on three states, then again"]
-```
-
-- Z.1 `assembly/contracts.ts`, `assembly/math.ts`: `STATE_LIQUIDATION`
-  goes; `STATE_DCA_TWIN` becomes 2, `STATE_BUFFER_SIZE` 3;
-  `initializeLeveragedDCAState` and the monthly template stop writing
-  it. Rebuild `build/` (your step). Tests:
-  `tests/unit/assembly/math.test.js` reads two states; each test that
-  asserted the flag (`:79`, `:113`, `:127`, `:141`, `:157`, `:194`)
-  asserts the sale instead: securities and debt after the call, worked
-  by hand.
-- Z.2 `assembly/stats.ts`: the input is two states (the twin's block
-  moves to state index 2); the margin-call scan and its output field
-  go, and the fields after it move down one. Tests:
-  `tests/unit/assembly/stats.test.js` builds two-state inputs.
-- Z.3 `scripts/simulationOrchestrator.js` (`stateCount: 2`, `:177`; the
-  stats indices from 8 on; `marginCalls` goes),
-  `scripts/simulationWorker.js` (the state-count check, `:133`, and its
-  layout comment, `:156`), `config.js` (`calculateRequiredBufferSize`:
-  two states; `MAX_LOAN_PERIOD` stays 33 until Y.3 derives it).
-  Tests: `tests/helpers/orchestratorHarness.js` (`stateCount: 2`).
-  Changed in the round: `tests/integration/orchestrator-worker-wasm.test.js`
-  needed nothing, since it never names the state count or a stats index;
-  it runs the worker's new two-state check end to end.
-- Z.4 Docs: `docs/DataFlow.md` (sim.wasm Output Shape and Longest run;
-  State Vector and stats.wasm Responsibilities never named the flag),
-  architecture-review.md (finding 1's figures: about 175 MB a worker,
-  3.5 GB in all, the cap past 49 years; section 3; section 7 and R1:
-  a scenario needs its DCA twin's final wealth, not a flag),
-  long_term_plan.md (project 3 points to #22 and #21).
-
-Done in the working tree, all four items; `build/` is not rebuilt
-(your step).
 
 ### Y. Every comparison with plain DCA is on the levels' paths, at any run counts (Y.1 to Y.3)
 
@@ -232,6 +175,28 @@ flowchart LR
   years. Docs: DataFlow.md
   (sim.wasm Longest run; the orchestrator's plain-DCA line), the
   README if it states the cap.
+
+Done in the working tree, all three items; `build/` is not rebuilt
+(your step). What the round changed or added:
+
+- Y.1: the stats header is 11 values (slot 10, the layout's count;
+  `assembly/contracts.ts` `STATS_LAYOUT_SCENARIOS`); stats raises when
+  asked for more scenarios than the tensor holds. The worker writes
+  each summary's count through a fresh view, because a stats run that
+  grows its memory detaches the old one. The integration test checks
+  the shared figures at counts 20 and 40 (the 1-and-2 case it named
+  isn't in the file).
+- Y.2: the orchestrator's `benchmarkMean`, `benchmarkExpected` and
+  `benchmarkSigma`, copied onto every level, go: DCA's whole run, read
+  by no script (DEVELOPMENT.md, Efficiency). Tests:
+  `tests/unit/copywritingHelpers.test.js` (impact line and chart line
+  read `plainDca`'s figures, which differ from the benchmark's).
+- Y.3: the cap counts stats' 11-value header, the larger of the two
+  (49 years: 11 + 2 × 20,000 × 589 = 23,560,011, my arithmetic). The
+  load check throws when the default period (30) doesn't fit. Tests:
+  new `tests/unit/config.test.js`; `tests/unit/inputValidation.test.js`
+  moves from 33 to 49. The README doesn't state the cap;
+  architecture-review.md's finding 1 row now does, derived.
 
 ### K. The 💀 outcome in the results (K.1, K.2)
 

@@ -28,7 +28,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const STATS_INPUT_HEADER_SIZE = 10;
-const OUTPUT_HISTOGRAM_START = 13; // numBins, binMin, binMax, then the shares
+const OUTPUT_HISTOGRAM_START = 12; // numBins, binMin, binMax, then the shares
+const OUTPUT_RUIN_COUNT = 8; // then suckerCount, profitCount
 const TIMEOUT_MS = 60000;
 
 const WEALTH = [50, 60, 100, 120, 130, 150, 170, 210, 500, 900];
@@ -47,7 +48,7 @@ function runStats({ wealth, twins, totalRealDeposits = 100, retainedPercentile =
     const { memory, getInputPtr, getOutputPtr } = stats;
     const scenarios = wealth.length;
     const months = 0;
-    const input = new Float64Array(memory.buffer, getInputPtr(), STATS_INPUT_HEADER_SIZE + 3 * scenarios + scenarios);
+    const input = new Float64Array(memory.buffer, getInputPtr(), STATS_INPUT_HEADER_SIZE + 2 * scenarios + scenarios);
     input.fill(0);
     input[0] = months;
     input[1] = scenarios;
@@ -58,9 +59,9 @@ function runStats({ wealth, twins, totalRealDeposits = 100, retainedPercentile =
     input[7] = 50;
     input[8] = 90;
     input[9] = numBins;
-    // Securities, then debt (0) and the liquidation flags (0), then the twins.
+    // Securities, then debt (0), then the twins.
     input.set(wealth, STATS_INPUT_HEADER_SIZE);
-    if (twins) input.set(twins, STATS_INPUT_HEADER_SIZE + 3 * scenarios);
+    if (twins) input.set(twins, STATS_INPUT_HEADER_SIZE + 2 * scenarios);
 
     const size = stats.runStats();
     const output = Array.from(new Float64Array(memory.buffer, getOutputPtr(), size));
@@ -69,7 +70,11 @@ function runStats({ wealth, twins, totalRealDeposits = 100, retainedPercentile =
         OUTPUT_HISTOGRAM_START + 3 + (index + 1) * numBins
     );
     return {
-        counts: { ruin: output[9], sucker: output[10], profit: output[11] },
+        counts: {
+            ruin: output[OUTPUT_RUIN_COUNT],
+            sucker: output[OUTPUT_RUIN_COUNT + 1],
+            profit: output[OUTPUT_RUIN_COUNT + 2]
+        },
         numBins: output[OUTPUT_HISTOGRAM_START],
         binMin: output[OUTPUT_HISTOGRAM_START + 1],
         binMax: output[OUTPUT_HISTOGRAM_START + 2],

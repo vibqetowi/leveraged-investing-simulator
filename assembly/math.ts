@@ -11,7 +11,6 @@ import {
     CONFIG_MARGIN_CALL_LTV,
     STATE_SECURITIES,
     STATE_DEBT,
-    STATE_LIQUIDATION,
     STATE_DCA_TWIN
 } from './contracts';
 
@@ -112,7 +111,6 @@ export function initializeLeveragedDCAState(
     const debt = equity * clampedLTV / (1.0 - clampedLTV);
     state[STATE_SECURITIES] = equity + debt;
     state[STATE_DEBT] = debt;
-    state[STATE_LIQUIDATION] = 0.0;
     state[STATE_DCA_TWIN] = equity;
 }
 
@@ -181,9 +179,8 @@ function runGenericSimulationTemplate(
     const monthlyRate = (config[CONFIG_PRIME_RATE] + config[CONFIG_SPREAD]) / 12.0;
     state[STATE_DEBT] = accrueDebtInterest(state[STATE_DEBT], monthlyRate);
     deposit(state, monthlyDeposit);
-    const marginCall = applyMarginCall(state, marginCallLTV);
-    state[STATE_LIQUIDATION] = marginCall;
-    if (marginCall == 0.0) {
+    // A month with a margin call sells and buys nothing.
+    if (!applyMarginCall(state, marginCallLTV)) {
         recurringBuy(state, monthlyDeposit, clampTargetLTV(targetLTV), marginCallLTV);
     }
 }
@@ -197,17 +194,18 @@ function accrueDebtInterest(debt: f64, monthlyRate: f64): f64 {
     return debt > 0.0 ? debt * (1.0 + monthlyRate) : debt;
 }
 
-function applyMarginCall(state: StaticArray<f64>, marginCallLTV: f64): f64 {
+// Returns true when the lender sold.
+function applyMarginCall(state: StaticArray<f64>, marginCallLTV: f64): bool {
     const securities = state[STATE_SECURITIES];
     const debt = state[STATE_DEBT];
-    if (securities <= 0.0 || marginCallLTV <= 0.0 || debt / securities <= marginCallLTV) return 0.0;
+    if (securities <= 0.0 || marginCallLTV <= 0.0 || debt / securities <= marginCallLTV) return false;
 
     // Sell exactly enough to restore LTV; capped at holdings when equity is already gone
     const sale = Math.min(securities, securities - (securities - debt) / (1.0 - marginCallLTV));
 
     state[STATE_SECURITIES] = securities - sale;
     state[STATE_DEBT] = debt - sale;
-    return 1.0;
+    return true;
 }
 
 // Cash landing in a margin account repays debt; what is left is cash (debt below zero).

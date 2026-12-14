@@ -4,7 +4,8 @@
 section by section: what the doc says, what the code does, which is better,
 and what to do. Checked on 2026-11-09 against the code of `ac73b09` and
 the design of `748ec7e`; findings 1 and 3 and sections 1, 3, 5 and 6
-rechecked on 2026-12-14 at `2a63158`. Until a point here is acted on,
+rechecked on 2026-12-14 at `2a63158`; finding 1 and sections 3 and 7
+updated for the two recorded states of #22. Until a point here is acted on,
 [DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)
 still holds for it.
 
@@ -17,7 +18,7 @@ matter:
 
 | # | Finding                                                                                                                                                                                            | Cost of leaving it                                                                                                                                                                                                                  | Recommendation                                                                                                                                            | Plan                                                                                                                                                                                 |
 | - | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1 | Every worker holds the full raw tensor (every scenario × every month × 3 states) three times: in `sim.wasm`'s 192 MB output buffer, in a JS copy, and in `stats.wasm`'s 192 MB input buffer. | About 260 MB written per strategy worker, ~5 GB across the 20 that run at once; likely a large part of the 2–4 s `wasm-init` per worker in your log (unmeasured); and a hard cap: a simulation period past 33 years overflows the DCA benchmark's buffer and fails. | Stats need far less than the tensor. Accumulate them while simulating, and drop the tensor (diagram R1).                                                  | [Long-term project 3](long_term_plan.md), benchmark first; the period is capped at 33 years meanwhile (`MAX_LOAN_PERIOD`, `config.js:79`)                                                                                                                                                   |
+| 1 | Every worker holds the full raw tensor (every scenario × every month × 2 states, securities and debt) three times: in `sim.wasm`'s 192 MB output buffer, in a JS copy, and in `stats.wasm`'s 192 MB input buffer. | About 175 MB written per strategy worker, ~3.5 GB across the 20 that run at once; likely a large part of the 2–4 s `wasm-init` per worker in your log (unmeasured); and a hard cap: a simulation period past 49 years overflows the DCA benchmark's buffer and fails. | Stats need far less than the tensor. Accumulate them while simulating, and drop the tensor (diagram R1).                                                  | [Long-term project 3](long_term_plan.md), benchmark first; the period is capped at 33 years meanwhile (`MAX_LOAN_PERIOD`, `config.js:79`)                                                                                                                                                   |
 | 2 | Each worker fetches and compiles both WASM modules itself, and 21 workers start at once whatever the machine's core count.                                                                         | Compile time paid 21 times; cores oversubscribed.                                                                                                                                                                                   | Compile once in the orchestrator and hand the module to a pool of `navigator.hardwareConcurrency` workers.                                              | Long-term project 3                                                                                                                                                                                  |
 | 3 | The 20 leveraged strategies wait for the whole DCA run before they start (~3 s of a ~13.6 s run in your log), though none of them needs it: each splits Sucker from Profit against its own same-path DCA twin (#10), and only the summary's median line and plain DCA's figures read the DCA run. | ~20% of the run spent waiting.                                                                                                                                                                                                      | Start all simulations together; the DCA run is joined with the rest when the results are aggregated.                                                                  | Long-term project 3                                                                                                                                                                                  |
 | 4 | When a worker fails, the others run on (up to their 10-minute timeout) and the error surfaces only after `Promise.all` rejects.                                                                  | Wasted CPU after a failure.                                                                                                                                                                                                         | Terminate the others on the first failure. The doc's request IDs and job state machine aren't needed while the Calculate button is disabled during a run. | Long-term project 3                                                                                                                                                                                  |
@@ -91,8 +92,8 @@ fields, laid out in C.
 
 **Code:** flat `f64` buffers indexed by named constants in
 `assembly/contracts.ts`: config at `CONFIG_*` (11 fields), state at
-`STATE_SECURITIES`, `STATE_DEBT`, `STATE_LIQUIDATION` (a margin-call flag
-the doc doesn't mention, which stats reads). Drift and volatility are
+`STATE_SECURITIES` and `STATE_DEBT`, recorded each month, and
+`STATE_DCA_TWIN`, whose final value alone is output. Drift and volatility are
 config, not state; no GARCH/Heston/regime fields exist, because no such
 model exists yet.
 
@@ -101,7 +102,7 @@ shared by the WASM modules and the worker's marshalling, and nothing for
 models that don't exist.
 
 **Recommendation:** the doc points to `contracts.ts` instead of restating
-a layout, names the liquidation flag, and keeps the model state fields as
+a layout, and keeps the model state fields as
 "added with the first stateful model (GARCH)" (I).
 
 ## 4. Schedules
@@ -136,8 +137,7 @@ LTV (#9); how it's built is the doc's.
 **Doc:** "Every scenario and every month appears in the raw output."
 
 **Verdict:** this invariant is what forces finding 1. What the page shows
-needs, per scenario, its final wealth and whether it was ever
-margin-called, and, per month, the sums of securities and debt across
+needs, per scenario, its final wealth and its DCA twin's, and, per month, the sums of securities and debt across
 scenarios. All of it can be accumulated while simulating.
 
 **Recommendation:** replace it with "every scenario contributes to every
@@ -149,11 +149,11 @@ contract (long-term project 3, then I).
 ```mermaid
 flowchart TB
     subgraph Today["Today: the raw tensor"]
-        A1["sim.wasm writes S × (M+1) × 3 values (86 MB at S = 10,000, M = 360)"] --> A2["JS copies them (86 MB)"] --> A3["stats.wasm input buffer (86 MB of 192 MB)"]
+        A1["sim.wasm writes S × (M+1) × 2 values (58 MB at S = 10,000, M = 360)"] --> A2["JS copies them (58 MB)"] --> A3["stats.wasm input buffer (58 MB of 192 MB)"]
         A3 --> A4["stats sort S final wealths, sum per month"]
     end
     subgraph Rec["Recommended (project 3): accumulate while simulating"]
-        B1["sim keeps, per scenario: final wealth, margin-call flag (2 × S values)"]
+        B1["sim keeps, per scenario: final wealth, the DCA twin's final wealth (2 × S values)"]
         B2["sim keeps, per month: sum of securities, sum of debt (2 × (M+1) values)"]
         B1 --> B3["stats: sort S values, divide sums by S (~0.2 MB in all)"]
         B2 --> B3
@@ -161,11 +161,11 @@ flowchart TB
 ```
 
 The figures are computed from the code's buffer sizes and your run's
-dimensions (10,000 scenarios, 360 months, 3 states), not measured; the
-~5 GB is the 20 strategy workers of the second tier at ~260 MB each. Project 3
+dimensions (10,000 scenarios, 360 months, 2 states), not measured; the
+~3.5 GB is the 20 strategy workers of the second tier at ~175 MB each. Project 3
 also removes the 24-million-value cap, and with it the failure at
-simulation periods past 33 years (20,000 DCA scenarios × 409 months × 3
-= 24.5M at 34 years).
+simulation periods past 49 years (20,000 DCA scenarios × 601 months × 2
+= 24.04M at 50 years).
 
 **G1, what calls what after long-term project 3 (a large refactor, so diagrams before code):**
 

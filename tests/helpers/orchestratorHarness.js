@@ -107,7 +107,7 @@ export function buildSimulationInputs(overrides = {}) {
         simulationCount: 10000,
         baselineSimulationCount: 20000,
         providerId: 0,
-        stateCount: 3,
+        stateCount: 2,
         statsConfig: {
             retainedPercentile: UI_CONSTANTS.WEALTH_PERCENTILES.retained,
             medianPercentile: UI_CONSTANTS.WEALTH_PERCENTILES.median,

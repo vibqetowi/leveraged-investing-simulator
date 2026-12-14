@@ -174,7 +174,7 @@ async function runSimulationWithAdapter(uiInputs, options = {}) {
                 // The benchmark's stats on the leveraged strategies' paths, beside its own.
                 sharedScenarioCount: isBenchmark ? Math.min(simulationCount, baselineSimulationCount) : undefined,
                 providerId: uiInputs.providerId,
-                stateCount: 3,
+                stateCount: 2,
                 // A leveraged strategy is judged against plain DCA on each of its own market paths.
                 withDcaTwin: !isBenchmark,
                 statsConfig: uiInputs.statsConfig,
@@ -359,18 +359,17 @@ function unmarshalStrategyResults(statsBuffer, months, scenarios) {
     const p90Wealth = statsBuffer[5];
     const expectedWealth = statsBuffer[6];
     const survivorCount = Math.floor(statsBuffer[7]);
-    const marginCallCount = Math.floor(statsBuffer[8]);
-    const ruinCount = Math.floor(statsBuffer[9]);
-    const suckerCount = Math.floor(statsBuffer[10]);
-    const profitCount = Math.floor(statsBuffer[11]);
-    const standardDeviation = statsBuffer[12];
+    const ruinCount = Math.floor(statsBuffer[8]);
+    const suckerCount = Math.floor(statsBuffer[9]);
+    const profitCount = Math.floor(statsBuffer[10]);
+    const standardDeviation = statsBuffer[11];
 
     // The histogram: each outcome's share of all runs per bin, then plain DCA's on the
     // same bins (all zeros for the benchmark, which has no twin).
-    const numBins = Math.floor(statsBuffer[13]);
-    const binMin = statsBuffer[14];
-    const binMax = statsBuffer[15];
-    let pos = 16;
+    const numBins = Math.floor(statsBuffer[12]);
+    const binMin = statsBuffer[13];
+    const binMax = statsBuffer[14];
+    let pos = 15;
     const readBins = () => {
         const bins = Array.from(statsBuffer.subarray(pos, pos + numBins));
         pos += numBins;
@@ -398,7 +397,7 @@ function unmarshalStrategyResults(statsBuffer, months, scenarios) {
         histogram: { numBins, binMin, binMax, shares, dcaShares },
         securitiesPath: meanSeries, debtPath: debtMeanSeries, meanSecuritiesPath: meanSeries,
         meanDebtPath: debtMeanSeries, meanNetWorthPath: netWorthSeries,
-        totalDeposits: statsBuffer[2], numSurvived: survivorCount, marginCalls: marginCallCount,
+        totalDeposits: statsBuffer[2], numSurvived: survivorCount,
         trinaryStats: {
             ruinCount,
             suckerCount,

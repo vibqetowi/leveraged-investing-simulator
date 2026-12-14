@@ -76,7 +76,7 @@ const MERTON_PARAMS_DEFAULTS = {
 // Default Input Values
 const DEFAULT_INPUTS = {
     LOAN_PERIOD: STANDARD_MODE_DEFAULTS.PERIOD_YEARS,
-    MAX_LOAN_PERIOD: 33,       // Longest Simulation Period (years): the DCA benchmark's 20,000 runs fill the 24M-value buffers at 33 (calculateRequiredBufferSize)
+    MAX_LOAN_PERIOD: 33,       // Longest Simulation Period (years): fits the 24M-value buffers at the DCA benchmark's 20,000 runs (calculateRequiredBufferSize)
     MONTHLY_BUDGET: 500,       // Default monthly budget ($)
     STARTING_DEPOSIT: 10000,   // Default collateral value ($)
     STARTING_LTV: 40.0,        // Default max purchasing LTV (%)
@@ -105,7 +105,7 @@ const UI_CONSTANTS = {
  */
 function calculateRequiredBufferSize() {
     const rawHeaderSize = 9;
-    const stateCount = 3;
+    const stateCount = 2; // securities and debt (assembly/contracts.ts STATE_*)
     const months = DEFAULT_INPUTS.MAX_LOAN_PERIOD * 12;
     const benchmarkSize = rawHeaderSize + stateCount * UI_CONSTANTS.BASE_CASE_SIMULATIONS * (months + 1);
     const strategySize = rawHeaderSize + stateCount * UI_CONSTANTS.SIMULATION_COUNT * (months + 1)

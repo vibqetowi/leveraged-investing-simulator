@@ -85,7 +85,7 @@ function marshalInputs(inputs) {
     view[6] = inputs.years;
     view[7] = inputs.inflation;
     view[8] = inputs.simulationCount;
-    view[9] = inputs.stateCount || 3;
+    view[9] = inputs.stateCount || 2;
     view[10] = inputs.withDcaTwin ? 1 : 0;
 
     const months = Math.round(inputs.years * 12);
@@ -130,7 +130,7 @@ function validateRawResults(rawResults, withDcaTwin) {
 // scenarios: the same paths a run of scenarioCount with the same seed draws.
 function runStats(rawResults, tensor, scenarioCount, totalRealDeposits, statsConfig) {
     const { months, scenarios, stateCount, points, twinCount } = tensor;
-    if (stateCount !== 3) {
+    if (stateCount !== 2) {
         throw new Error(`Unsupported state count: ${stateCount}`);
     }
     if (!Number.isInteger(scenarioCount) || scenarioCount < 1 || scenarioCount > scenarios) {
@@ -153,7 +153,7 @@ function runStats(rawResults, tensor, scenarioCount, totalRealDeposits, statsCon
     view[7] = statsConfig.medianPercentile;
     view[8] = statsConfig.highPercentile;
     view[9] = statsConfig.histogramBins;
-    // Securities, debt, liquidation, then the DCA twins: the raw layout after its header.
+    // Securities, debt, then the DCA twins: the raw layout after its header.
     for (let state = 0; state < stateCount; state++) {
         const from = RAW_HEADER_SIZE + state * points;
         view.set(rawResults.subarray(from, from + blockSize), statsHeaderSize + state * blockSize);

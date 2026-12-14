@@ -19,13 +19,13 @@ const DCA_TWIN_SERIES: i32 = OUTCOME_COUNT;
 // Stats consumes the raw real-state tensor emitted by sim.
 // Input: [months, scenarios, equity, totalRealDeposits, inflation, hasDcaTwin,
 //         retainedPercentile, medianPercentile, highPercentile, histogramBins,
-//         securities[S*(M+1)], debt[S*(M+1)], liquidation[S*(M+1)],
+//         securities[S*(M+1)], debt[S*(M+1)],
 //         dcaTwin[S] (only when hasDcaTwin is 1: each scenario's final nominal DCA twin)]
 // totalRealDeposits is computed by the JS orchestrator from its own deposits schedule
 // (see docs/DataFlow.md "Schedule Optimization") rather than reconstructed here,
 // since the nominal monthly deposit is no longer a single constant.
 // Output: [status, months, totalRealDeposits, survivalRate, median, p90,
-//          expected, survivorCount, marginCallCount,
+//          expected, survivorCount,
 //          ruinCount, suckerCount, profitCount, standardDeviation,
 //          numBins, binMin, binMax,
 //          ruinShares[numBins], suckerShares[numBins], profitShares[numBins] (OUTCOME_* order),
@@ -91,8 +91,7 @@ export function runStats(): i32 {
     const points = scenarios * (months + 1);
     const securitiesOffset = statsStateOffset(0, scenarios, months);
     const debtOffset = statsStateOffset(1, scenarios, months);
-    const liquidationOffset = statsStateOffset(2, scenarios, months);
-    const dcaTwinOffset = statsStateOffset(3, scenarios, months);
+    const dcaTwinOffset = statsStateOffset(2, scenarios, months);
 
     if (scenarios <= 0) {
         let outputIdx = 0;
@@ -104,7 +103,6 @@ export function runStats(): i32 {
         outputBuffer[outputIdx++] = 0.0; // p90
         outputBuffer[outputIdx++] = 0.0; // expected
         outputBuffer[outputIdx++] = 0.0; // survivors
-        outputBuffer[outputIdx++] = 0.0; // marginCalls
         outputBuffer[outputIdx++] = 0.0; // ruinCount
         outputBuffer[outputIdx++] = 0.0; // suckerCount
         outputBuffer[outputIdx++] = 0.0; // profitCount
@@ -141,7 +139,6 @@ export function runStats(): i32 {
     const realWealth = new StaticArray<f64>(scenarios);
     const outcomes = new StaticArray<i32>(scenarios);
     let survivors = 0;
-    let marginCalls = 0;
     let ruinCount = 0;
     let suckerCount = 0;
     let profitCount = 0;
@@ -164,14 +161,6 @@ export function runStats(): i32 {
             } else {
                 suckerCount++;
                 outcomes[i] = OUTCOME_SUCKER;
-            }
-        }
-
-        for (let month = 1; month <= months; month++) {
-            const monthPoint = tensorIndex(scenario, month, months);
-            if (inputBuffer[liquidationOffset + monthPoint] > 0.0) {
-                marginCalls++;
-                break;
             }
         }
         expected += wealth;
@@ -223,7 +212,6 @@ export function runStats(): i32 {
     outputBuffer[outputIdx++] = p90;
     outputBuffer[outputIdx++] = expected;
     outputBuffer[outputIdx++] = f64(survivors);
-    outputBuffer[outputIdx++] = f64(marginCalls);
     outputBuffer[outputIdx++] = f64(ruinCount);
     outputBuffer[outputIdx++] = f64(suckerCount);
     outputBuffer[outputIdx++] = f64(profitCount);

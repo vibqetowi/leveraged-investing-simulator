@@ -20,7 +20,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const RUN_COUNT = Number(process.env.PERF_RUN_COUNT) || 10;
 // Overridable only for local smoke-testing this script; CI always uses the real production counts.
 const SIMULATION_COUNT = Number(process.env.PERF_SIMULATION_COUNT) || 10000;
-const BASELINE_SIMULATION_COUNT = Number(process.env.PERF_BASELINE_SIMULATION_COUNT) || 20000;
 const REPORT_PATH = path.join(ROOT, 'performance-report.log');
 
 function randomBetween(min, max) {
@@ -31,7 +30,7 @@ function randomInt(min, max) {
     return Math.floor(randomBetween(min, max + 1));
 }
 
-// Random but plausible inputs - production simulation counts are kept fixed (20000/10000),
+// Random but plausible inputs - the production simulation count is kept fixed (10000),
 // only the market/loan assumptions vary between runs.
 function generateRandomConfig(index) {
     return {
@@ -46,7 +45,6 @@ function generateRandomConfig(index) {
             inflation: randomBetween(0.02, 0.05),
             maxLTV: randomBetween(0.10, 0.60),
             simulationCount: SIMULATION_COUNT,
-            baselineSimulationCount: BASELINE_SIMULATION_COUNT,
             providerId: Math.random() < 0.5 ? 0 : 1
         })
     };
@@ -116,7 +114,7 @@ function buildReport(runs) {
     const lines = [];
     lines.push('Leveraged Investing Simulator - Performance Benchmark Report');
     lines.push(`Generated: ${new Date().toISOString()}`);
-    lines.push(`Runs: ${runs.length} (production simulation counts: 20000 baseline / 10000 per strategy)`);
+    lines.push(`Runs: ${runs.length} (production simulation count: 10000 per strategy, the baseline included)`);
     lines.push('');
     lines.push('Per-run results:');
     lines.push('-'.repeat(110));

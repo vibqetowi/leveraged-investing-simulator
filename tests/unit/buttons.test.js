@@ -85,7 +85,7 @@ describe('Button firing', () => {
             months: 360
         });
         expect(inputs.simulationCount).toBe(window.UI_CONSTANTS.SIMULATION_COUNT);
-        expect(inputs.baselineSimulationCount).toBe(window.UI_CONSTANTS.BASE_CASE_SIMULATIONS);
+        expect(inputs).not.toHaveProperty('baselineSimulationCount');
         expect(inputs.numStrategies).toBe(window.UI_CONSTANTS.NUM_STRATEGIES - 1);
         expect(inputs.statsConfig).toEqual({
             retainedPercentile: window.UI_CONSTANTS.WEALTH_PERCENTILES.retained,

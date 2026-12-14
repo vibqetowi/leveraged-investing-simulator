@@ -16,7 +16,6 @@ describe('orchestrator to worker to WASM integration', () => {
 
         const result = await runSimulationWithAdapter(buildSimulationInputs({ providerId: 0 }), {
             simulationCountOverride: 100,
-            baselineSimulationCountOverride: 100,
             WorkerConstructor: createNodeWorkerConstructor(workerInstances),
             onBaselineComplete: (partial) => {
                 baselineCallbackFired = true;
@@ -60,7 +59,6 @@ describe('orchestrator to worker to WASM integration', () => {
         const runSimulationWithAdapter = loadOrchestrator();
         const result = await runSimulationWithAdapter(buildSimulationInputs({ providerId: 0, volatility: 0 }), {
             simulationCountOverride: 10,
-            baselineSimulationCountOverride: 10,
             WorkerConstructor: createNodeWorkerConstructor(workerInstances)
         });
 
@@ -96,7 +94,6 @@ describe('orchestrator to worker to WASM integration', () => {
             buildSimulationInputs({ providerId: 0, volatility: 0, growth: -12, marginCallLTV: 0 }),
             {
                 simulationCountOverride: 10,
-                baselineSimulationCountOverride: 10,
                 WorkerConstructor: createNodeWorkerConstructor(workerInstances)
             }
         );
@@ -126,7 +123,6 @@ describe('orchestrator to worker to WASM integration', () => {
         const runSimulationWithAdapter = loadOrchestrator();
         const run = (seed) => runSimulationWithAdapter(buildSimulationInputs({ providerId: 1 }), {
             simulationCountOverride: 20,
-            baselineSimulationCountOverride: 20,
             seed,
             WorkerConstructor: createNodeWorkerConstructor(workerInstances)
         });
@@ -145,33 +141,27 @@ describe('orchestrator to worker to WASM integration', () => {
         await Promise.all(workerInstances.map((worker) => worker.terminate()));
     }, 120000);
 
-    it('measures plain DCA beside the levels on the benchmark\'s first simulationCount paths', async () => {
-        // A benchmark of 40 scenarios and one of 20, from one seed: the first 20 of the 40 are
-        // the 20, so plain DCA's figures on the shared paths are the 20-scenario benchmark's own:
-        // stats summarises that prefix of the 40 it already holds, and every figure a level is
-        // compared with (survival, Ruin, the median, the average securities path) matches.
+    it('runs plain DCA on as many scenarios as every level, and compares them with its own figures', async () => {
+        // One run count: the benchmark and every level run 20 scenarios from one seed, and the
+        // figures each level is compared with (survival, Ruin, the median, the average securities
+        // path) are the benchmark's own.
         const workerInstances = [];
         const runSimulationWithAdapter = loadOrchestrator();
-        const run = (baselineCount) => runSimulationWithAdapter(buildSimulationInputs({ providerId: 1, maxLTV: 0 }), {
+        const result = await runSimulationWithAdapter(buildSimulationInputs({ providerId: 1, maxLTV: 0 }), {
             simulationCountOverride: 20,
-            baselineSimulationCountOverride: baselineCount,
             seed: 0.5,
             WorkerConstructor: createNodeWorkerConstructor(workerInstances)
         });
 
-        const twenty = await run(20);
-        const forty = await run(40);
-
-        expect(forty.benchmark.scenarios).toBe(40);
-        expect(forty.plainDca).toEqual({
-            survivalRate: twenty.benchmark.survivalRate,
-            ruinPercent: twenty.benchmark.trinaryStats.ruinPercent,
-            medianWealth: twenty.benchmark.medianWealth,
-            meanSecuritiesPath: twenty.benchmark.meanSecuritiesPath,
+        expect(result.benchmark.scenarios).toBe(20);
+        result.strategies.forEach((strategy) => expect(strategy.scenarios).toBe(20));
+        expect(result.plainDca).toEqual({
+            survivalRate: result.benchmark.survivalRate,
+            ruinPercent: result.benchmark.trinaryStats.ruinPercent,
+            medianWealth: result.benchmark.medianWealth,
+            meanSecuritiesPath: result.benchmark.meanSecuritiesPath,
             scenarios: 20
         });
-        // At equal counts the shared paths are the benchmark's own.
-        expect(twenty.plainDca.medianWealth).toBe(twenty.benchmark.medianWealth);
 
         await Promise.all(workerInstances.map((worker) => worker.terminate()));
     }, 60000);
@@ -184,7 +174,6 @@ describe('orchestrator to worker to WASM integration', () => {
         const runSimulationWithAdapter = loadOrchestrator();
         const result = await runSimulationWithAdapter(buildSimulationInputs({ providerId }), {
             simulationCountOverride: 1,
-            baselineSimulationCountOverride: 1,
             WorkerConstructor: createNodeWorkerConstructor(workerInstances)
         });
 

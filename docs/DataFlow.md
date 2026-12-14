@@ -173,7 +173,7 @@ Merton is a jump-diffusion overlay on an oscillator, not a standalone oscillator
 
 **Output Shape:** `scenarioCount * (monthCount + 1)` values for each recorded state, `securities` then `debt`, then, for a leveraged strategy, `scenarioCount` final `dca_twin` values. Nothing else is recorded per month: a margin call shows in the `securities` and `debt` it leaves.
 
-**Longest run:** the buffers hold 24,000,000 values, and the longest Simulation Period (`MAX_LOAN_PERIOD`, `config.js`) is derived from them and the two run counts (`deriveMaxSimulationYears`), so either count can change: the longest whole number of years whose larger tensor, plus stats' 11-value header, fits. At 20,000 benchmark runs it is 49 years: `11 + 2 × 20,000 × (49 × 12 + 1)` = 23,560,011 values. A default period that doesn't fit stops the page at load.
+**Longest run:** the buffers hold 24,000,000 values, and the longest Simulation Period (`MAX_LOAN_PERIOD`, `config.js`) is derived from them and the run count (`deriveMaxSimulationYears`), so the count can change: the longest whole number of years whose leveraged level's tensor and twins, plus stats' 10-value header, fit. At 10,000 runs it is 99 years: `10 + 2 × 10,000 × (99 × 12 + 1) + 10,000` = 23,790,010 values. A default period that doesn't fit stops the page at load.
 
 ### math
 
@@ -194,7 +194,7 @@ Merton is a jump-diffusion overlay on an oscillator, not a standalone oscillator
 - Spread (fixed; prime_rate is state).
 - Inflation rate.
 - Margin call LTV threshold.
-- Random seed and random-state configuration: one seed per Calculate, drawn by the orchestrator and passed to every worker, so every level and the benchmark run on the same market paths (the benchmark's first `scenarioCount` scenarios are the levels' paths). AssemblyScript's `Math.random` calls the `seed` import once per instance and is deterministic from it, so the worker answers `seed` with the request's seed.
+- Random seed and random-state configuration: one seed per Calculate, drawn by the orchestrator and passed to every worker, so every level and the benchmark run on the same market paths, at one run count (`SIMULATION_COUNT`). AssemblyScript's `Math.random` calls the `seed` import once per instance and is deterministic from it, so the worker answers `seed` with the request's seed.
 
 ### stats.wasm
 
@@ -218,10 +218,8 @@ percentiles plus the histogram bin count. These values are defined in `config.js
 copied into each strategy input by the calculator, and passed through the worker;
 stats.wasm does not define distribution policy.
 
-The header also carries two scenario counts: how many the copied tensor holds, which
-places each state's block and the twins, and how many to summarise, its first that many.
-So the worker copies a run's tensor once, and stats summarises it whole, then, for the
-benchmark, the prefix that is the levels' paths.
+The header also carries the scenario count, which places each state's block and the
+twins. The worker copies a run's tensor once, and stats summarises it once.
 
 **Outcome Categories:** Defined from final real wealth. 💀 is final net worth (securities − debt) at or below zero, drawn in black; the page's Outputs doesn't announce it, so it first appears in the results ([DEVELOPMENT.md, Copy](DEVELOPMENT.md#copy)). Ruin is final real wealth above zero and at or below total real deposits. A survivor is Profit when it ends above its own `dca_twin`, plain DCA on the same market path deflated the same way, else Sucker: beating DCA means ending richer than plain DCA would have in the same market, not above DCA's mean over other paths. The benchmark has no twin and can't beat itself: its survivors are Sucker. Counts must be mutually exclusive and sum to the scenario count. Survival is final real wealth greater than total real deposits. Equality is not survival.
 
@@ -235,7 +233,7 @@ benchmark, the prefix that is the levels' paths.
 2. Supply strategy configuration and schedules to sim.
 3. Run the complete simulation (all scenarios, all months).
 4. Receive the complete raw scenario tensor.
-5. Copy the tensor into stats.wasm once, and run stats on all of it; for the benchmark, when the counts differ, run stats again on its first `sharedScenarioCount` scenarios (the levels' paths) from the same copy, as a second stats result.
+5. Copy the tensor into stats.wasm once, and run stats on it.
 6. Return the stats results and strategy dimensions to the orchestrator.
 
 Raw tensors remain inside the worker. The orchestrator never sees raw paths.
@@ -250,7 +248,7 @@ Raw tensors remain inside the worker. The orchestrator never sees raw paths.
 - Create strategy jobs (one per strategy).
 - Draw one seed per Calculate and give it to every job.
 - Spawn workers with the resolved providerId, schedules, seed, and config.
-- Give every strategy result plain DCA on the levels' paths (the benchmark's shared stats): its survival, Ruin share, median final real wealth and average securities path. Every comparison of a level with plain DCA reads these, whatever the two run counts are; the 0% level keeps its own figures over the benchmark's whole run.
+- Give every strategy result plain DCA's figures (the benchmark's stats: one seed and one run count, `SIMULATION_COUNT`, so the levels' paths): its survival, Ruin share, median final real wealth and average securities path. Every comparison of a level with plain DCA reads these.
 - Handle worker completion, errors, and timeouts.
 - Collect stats results from all workers.
 - Return the collection of strategy results.

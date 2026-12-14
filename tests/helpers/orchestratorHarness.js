@@ -105,7 +105,6 @@ export function buildSimulationInputs(overrides = {}) {
         marginCallLTV: 0.60,
         maxLTV: 0.50,
         simulationCount: 10000,
-        baselineSimulationCount: 20000,
         providerId: 0,
         stateCount: 2,
         statsConfig: {

@@ -165,9 +165,7 @@ comment to the agent, left in a tracked file such as the copy) never
 reach a commit: the commit that touches that file replaces them, or they
 wait in the working tree for it, and no commit steps are given while a
 file they name still holds one. Before giving commit steps, the agent
-reads the diff of every file they add for such notes. `dev` keeps one commit per
-issue: a fixup or a mixed commit is rebased before the release pull
-request (the user runs it, CLAUDE.md CONSENT-7).
+reads the diff of every file they add for such notes.
 
 **A tiny UI fix gets no commit of its own** (a heading's level or class,
 an alignment, a spacing): it has no issue, no plan commit and no commit
@@ -213,23 +211,24 @@ step for the user.
 `main` stays a history of small, logical releases, even though this is a
 personal project.
 
-- **`dev` is where work lands, one commit per GitHub issue.** Each commit
-  does what one issue asks, and its message ends with `Closes #<n>`. CI runs
-  the tests on every push to any branch.
+- **`dev` is where work lands, each commit for one GitHub issue.** Its
+  message ends with `Closes #<n>`. CI runs the tests on every push to any
+  branch.
 - **`main` holds only releases.** When `dev` is worth a release, a pull
   request merges `dev` into `main`, and the merge is tagged `vX.Y.Z` on
   `main`. The push to `main` runs the tests, and the Pages site is built
   and deployed when they pass (CI, below). GitHub
   closes the issues the release's commits name when they reach `main`, the
   default branch.
-- The release pull request is always merged with a merge commit, never
-  squashed, so `dev` and `main` never diverge and each issue's commit stays
-  on `main`.
+- Before its pull request, `dev` is rebased onto `origin/main` when `main`
+  holds commits `dev` lacks; the pull request is then merged with a merge
+  commit, never squashed, so `dev` and `main` never diverge and every
+  commit stays on `main` as it landed.
 - `main` is not protected, by choice: the rule holds by convention.
 
 ```mermaid
 flowchart LR
-    I["issue #n"] --> C["one commit on dev<br/>Closes #n"]
+    I["issue #n"] --> C["commits on dev<br/>Closes #n"]
     C --> T["CI: tests"]
     C --> R{"worth a release?"}
     R -- no --> I

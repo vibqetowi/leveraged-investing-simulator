@@ -309,7 +309,6 @@ function getSimulationInputs() {
         marginCallLTV,
         maxLTV,
         simulationCount: UI_CONSTANTS.SIMULATION_COUNT,
-        baselineSimulationCount: UI_CONSTANTS.BASE_CASE_SIMULATIONS,
         numStrategies: UI_CONSTANTS.NUM_STRATEGIES - 1,
         statsConfig: {
             retainedPercentile: UI_CONSTANTS.WEALTH_PERCENTILES.retained,
@@ -346,7 +345,7 @@ function updateSummary(strategyIndex, isPartial = false) {
     const medianRealWealth = strategy.medianWealth ?? 0;
     const survivalRate = strategy.survivalRate ?? 0;
 
-    // Plain DCA on the levels' paths (simulationOrchestrator.js plainDcaOnSharedPaths):
+    // Plain DCA on the levels' paths (simulationOrchestrator.js plainDcaFigures):
     // every level's figures are shown beside these.
     const plainDca = strategy.plainDca ?? simulationResults.plainDca;
 
@@ -410,7 +409,7 @@ function renderSecuritiesDebtChart(strategyIndex) {
     if (!simulationResults || typeof Plotly === 'undefined') return;
 
     const strategy = simulationResults.strategies[strategyIndex];
-    // Plain DCA's average on the levels' paths (simulationOrchestrator.js plainDcaOnSharedPaths).
+    // Plain DCA's average on the levels' paths (simulationOrchestrator.js plainDcaFigures).
     const plainDca = strategy?.plainDca ?? simulationResults.plainDca;
     const loanDetails = simulationResults.loanDetails;
     if (!strategy || !plainDca || !strategy.meanSecuritiesPath || !strategy.meanDebtPath || !plainDca.meanSecuritiesPath) return;
@@ -637,7 +636,6 @@ document.addEventListener('DOMContentLoaded', () => {
         'inflation-assumptions': CopywritingHelpers.getInflationText(),
         'sim-count-method': CopywritingHelpers.getSimulationCountText(),
         'sim-count-step3-2': CopywritingHelpers.getSimulationCountText(),
-        'baseline-sims-step3-2': CopywritingHelpers.getBaseCaseSimulationsText(),
         'loan-period-assumptions': DEFAULT_INPUTS.LOAN_PERIOD
     };
     Object.entries(copy).forEach(([id, text]) => setText(id, text));

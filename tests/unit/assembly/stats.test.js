@@ -21,11 +21,6 @@
  *
  * 100 is Ruin: survival is above deposits, and equality is not survival.
  *
- * The prefix test summarises the first 4 of the 10 from the same copy: 50, 60, 100 Ruin,
- * 120 Profit (above its twin 110). Retained: i32(4 × 0.8) = 3 runs, 50 to 100, four bins
- * 12.5 wide: 50 and 60 in the first, 100 (the top edge) in the last. Twins: 40 below the
- * edges, 90 in the last bin (i32(40 / 12.5) = 3), 210 and 110 above. Shares are of 4 runs.
- *
  * The 💀 test gives five runs a debt, deposits 100, four bins, the lowest 80% retained:
  * runs 1 to 4 of the sorted net worths, so the bins span −10 to 120, 32.5 wide.
  *
@@ -44,8 +39,7 @@ import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const STATS_INPUT_HEADER_SIZE = 11;
-const STATS_LAYOUT_SCENARIOS = 10; // how many scenarios the copied tensor holds
+const STATS_INPUT_HEADER_SIZE = 10;
 const OUTPUT_SURVIVAL_RATE = 3;
 const OUTPUT_RUIN_COUNT = 8; // then suckerCount, profitCount, skullCount (OUTCOME_* order)
 const OUTPUT_HISTOGRAM_START = 13; // numBins, binMin, binMax, then the shares
@@ -63,17 +57,16 @@ beforeAll(async () => {
     stats = instance.exports;
 }, TIMEOUT_MS);
 
-// The tensor holds every run of `wealth` (securities, with `debt` or none); stats summarises
-// the first `scenarios` of them.
-function runStats({ wealth, debt, twins, scenarios = wealth.length, totalRealDeposits = 100, retainedPercentile = 80, numBins = 4 }) {
+// The tensor holds every run of `wealth` (securities, with `debt` or none), and stats
+// summarises them all.
+function runStats({ wealth, debt, twins, totalRealDeposits = 100, retainedPercentile = 80, numBins = 4 }) {
     const { memory, getInputPtr, getOutputPtr } = stats;
-    const layoutScenarios = wealth.length;
+    const scenarios = wealth.length;
     const months = 0;
-    const input = new Float64Array(memory.buffer, getInputPtr(), STATS_INPUT_HEADER_SIZE + 3 * layoutScenarios);
+    const input = new Float64Array(memory.buffer, getInputPtr(), STATS_INPUT_HEADER_SIZE + 3 * scenarios);
     input.fill(0);
     input[0] = months;
     input[1] = scenarios;
-    input[STATS_LAYOUT_SCENARIOS] = layoutScenarios;
     input[3] = totalRealDeposits;
     input[4] = 0; // inflation
     input[5] = twins ? 1 : 0;
@@ -83,8 +76,8 @@ function runStats({ wealth, debt, twins, scenarios = wealth.length, totalRealDep
     input[9] = numBins;
     // Securities, then debt (0 unless given), then the twins.
     input.set(wealth, STATS_INPUT_HEADER_SIZE);
-    if (debt) input.set(debt, STATS_INPUT_HEADER_SIZE + layoutScenarios);
-    if (twins) input.set(twins, STATS_INPUT_HEADER_SIZE + 2 * layoutScenarios);
+    if (debt) input.set(debt, STATS_INPUT_HEADER_SIZE + scenarios);
+    if (twins) input.set(twins, STATS_INPUT_HEADER_SIZE + 2 * scenarios);
 
     const size = stats.runStats();
     const output = Array.from(new Float64Array(memory.buffer, getOutputPtr(), size));
@@ -149,19 +142,6 @@ describe('stats.wasm histogram', { timeout: TIMEOUT_MS }, () => {
         expect(result.sucker).toEqual([0, 0.1, 0.2, 0.2]);
         expect(result.profit).toEqual([0, 0, 0, 0]);
         expect(result.dca).toEqual([0, 0, 0, 0]);
-    });
-
-    it('summarises a prefix of the copied tensor as a run of that prefix alone', () => {
-        const prefix = runStats({ wealth: WEALTH, twins: TWINS, scenarios: 4 });
-        expect(prefix.counts).toEqual({ ruin: 3, sucker: 0, profit: 1, skull: 0 });
-        expect(prefix.binMin).toBe(50);
-        expect(prefix.binMax).toBe(100);
-        expect(prefix.ruin).toEqual([0.5, 0, 0, 0.25]);
-        expect(prefix.sucker).toEqual([0, 0, 0, 0]);
-        expect(prefix.profit).toEqual([0, 0, 0, 0]);
-        expect(prefix.dca).toEqual([0, 0, 0, 0.25]);
-        // The same four runs copied on their own give the same stats.
-        expect(runStats({ wealth: WEALTH.slice(0, 4), twins: TWINS.slice(0, 4) })).toEqual(prefix);
     });
 
     it('calls net worth at or below zero 💀, out of Ruin, and bins its shares after Profit\'s', () => {

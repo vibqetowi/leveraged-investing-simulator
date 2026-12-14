@@ -8,22 +8,21 @@ engine runs that strategy (#9), "beating DCA" is measured on the same
 market path (#10), the copy passes its read-through (#11), and each
 level is shown beside plain DCA on the same paths (#14), and the
 histogram shows each outcome's share of all runs (#19). The critical
-path is **K → AA → M → H → J → release**; D and I come after. The page
+path is **AA → M → H → J → release**; D and I come after. The page
 compares each level with plain DCA and judges none (Rule 2,
 [DEVELOPMENT.md, What the project is for](DEVELOPMENT.md#what-the-project-is-for));
 the docs and copy lead the code
 ([DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)).
 
-State, checked 2026-12-14: `dev` at `820175d` (Y, #21, with its
-rebuilt `build/`), one commit ahead of `origin/dev` (not pushed). K
-(#16) is written and uncommitted, waiting for your `npm run asbuild`
+State, checked 2026-12-14: `dev` at `d78d5d8` (K, #16). AA (#21's
+second commit) is written and uncommitted, waiting for your rebuild
 and commit.
 On `dev` and waiting for the release: #4 (`ac73b09`), #7 (`20b231a`),
 #6 (`8c1ac7e`), #5 (six commits, `748ec7e` to `2a03138`), #8
 (`a04566a`), #9 (`313516a`), #10 (`33f193e`), #11 (`6c4a2d1`), #14
 (`2a63158`), #15 (`5dba09d`), #19 (`1af6d91`), #22 (`2b14ca8`), #21
-(`820175d`). Each commit's message ends with `Closes #<n>`. Issues:
-K #16, AA #21 (Y's issue), M #17, H #18, J #13, D #12; #20 (the pipeline cuts) is
+(`820175d`), #16 (`d78d5d8`). Each commit's message ends with `Closes #<n>`. Issues:
+AA #21, M #17, H #18, J #13, D #12; #20 (the pipeline cuts) is
 now part of [long-term project 3](long_term_plan.md). GitHub refused the blocked-by
 links (#16 by #15, #13 by #18: the account lacks the `addBlockedBy`
 permission); each body names its dependency instead.
@@ -33,26 +32,21 @@ evidence.
 
 ## Commits
 
-- **K. The 💀 outcome in the results** (K.1, K.2), #16: landed,
-  uncommitted. Needs your `npm run asbuild` (K.1 changes
-  `assembly/stats.ts`), then the commit (Your steps).
-- **AA. Plain DCA runs as many scenarios as every level** (AA.1, AA.2),
-  for #21: next; signed off, waiting for `/go AA`. Your
-  instruction (2026-12-14): every level carries plain DCA on its own
-  paths (its twin), so the benchmark's extra 10,000 runs feed no
-  comparison. Lands as its own commit; the release's squash folds it
-  into #21's (`820175d`).
-- **M. No new borrowing below a minimum equity** (M.1 to M.3), #17: after AA,
-  before the release (your instruction). M.1 writes its copy and
-  DataFlow.md, M.2 and M.3 the code.
+- **AA. One run count for every level, plain DCA's included** (AA.1 to
+  AA.3), for #21: landed, uncommitted. Needs `npm run asbuild` (AA.3.1
+  changes `assembly/`), then the commit (Your steps).
+- **M. No new borrowing below a minimum equity** (M.1 to M.3), #17: next,
+  after AA's commit; signed off, M.1's wording included; waiting for `/go M`. Before the release
+  (your instruction). M.1 writes its copy and DataFlow.md, M.2 and M.3
+  the code.
 - **H. Merton inputs reach the engine** (H.1 to H.3, H.5), #18: after M,
   before J (your answer J4-A: J's defaults are Merton inputs).
 - **J. The market model's defaults and the jump overlay** (J.1 to
   J.4), #13: after H; signed off (J4-A, Wu's fitted jumps). J.3's
   wording for your sign-off comes first. Every number on the page
   moves with it.
-- **Release `v0.4.0`**: squash #5's parts, pull request `dev` into `main`,
-  merge, tag (Your steps).
+- **Release `v0.4.0`**: rebase `dev` onto `origin/main` if `main` has
+  moved, pull request `dev` into `main`, merge commit, tag (Your steps).
 - **D. Discretionary reserve** (D.1 to D.4), #12: signed off; after the
   release. #11 took its promise off the page; D puts it back.
 - **I. DataFlow.md follows the review** (I.1, I.2): after the release.
@@ -75,24 +69,28 @@ lands, DEVELOPMENT.md, Efficiency, links to it (a doc edit, made then).
   card's share (all of it when every Ruin run is below the 95th
   percentile), and that the grey outline is plain DCA's (W's check on
   the page; CI covered its tests).
-- K: run `npm run asbuild` (K changes `assembly/stats.ts` and
-  `contracts.ts`; the tests load the committed `build/`), optionally
-  `npm test`, then commit K with the rebuilt `build/` and push (this
-  also pushes Y); report a failed Tests run on the push. Then load the
-  page in Custom mode at a high purchasing LTV and a low margin call:
-  a level with 💀 runs shows a fourth, black card and a black bar; a
-  level without shows three cards.
+- K: load the page in Custom mode at a high purchasing LTV and a low
+  margin call: a level with 💀 runs shows a fourth, black card and a
+  black bar; a level without shows three cards.
+- AA: `npm run asbuild`
+  (AA.3.1 changes `assembly/stats.ts`; the tests load the committed
+  `build/`), commit with `build/`, push; report a failed Tests run on
+  the push. Then load the page: the Simulation Period goes up to 99
+  years, and methodology Step 3 reads "runs the same 10,000 randomized
+  market scenarios".
 
-### After commit K
+### After commit AA
 
-- `/go AA`.
+- `/go M`, then `npm run asbuild` after that round (M changes
+  `assembly/math.ts`).
 
-### Release `v0.4.0`, after K, AA, M, H and J
+### Release `v0.4.0`, after AA, M, H and J
 
-- Squash #5's parts 2 to 6 into part 1, and AA into #21's commit, so
-  `dev` keeps one commit per issue. I write the rebase when you get
-  there.
-- Pull request `dev` into `main`; report a failed `performance` job (its
+- If `origin/main` holds commits `dev` lacks, rebase `dev` onto it
+  first (I give the commands and the rebase mode then). Every commit
+  stays as it landed, #5's six and #21's two included (DEVELOPMENT.md,
+  Branches and releases).
+- Pull request `dev` into `main`, merged with a merge commit; report a failed `performance` job (its
   first run since #8's fix). After the merge, check in Actions that "Deploy
   Jekyll …" ran after Tests on `main`, then tag `v0.4.0`.
 
@@ -100,12 +98,13 @@ lands, DEVELOPMENT.md, Efficiency, links to it (a doc edit, made then).
 
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
-| AA.1 | Plain DCA runs `SIMULATION_COUNT` (10,000) scenarios, like every level; the counts stay two config values. | [x] | Your instruction. The longest Simulation Period, derived from the counts, goes from 49 to 99 years (AA in full). | |
-| AA.2 | Step 3 says, in one sentence, that every LTV strategy runs the same number of scenarios, read from config. | [x] | Your answer: "it must use the config var in case i change it. for every level the sim uses {config} iterations". AA2-A, its count from `UI_CONSTANTS.SIMULATION_COUNT`. Risk: with `BASE_CASE_SIMULATIONS` set apart from it again, the line is wrong for the 0% baseline. | |
+| M.1.1 | The new input's label and tooltip, as in M in full. | [x] | Your answer: "wording is that in standard mode its 5k chosen arbitrarily by dev"; the last sentence says so, with the author as "I" (brandbook §5.3.4). | |
+| M.1.2 | The monthly step list's item 5 gains one sentence, as drafted. | [x] | Your answer: approved. | |
+| M.1.3 | `#how-it-breaks` gains one sentence, as drafted. | [x] | Your answer: approved. | |
 | Order | The rest of X (#20) stays out of the release, in long-term project 3 (X-A). | [x] | Your answers. Those cuts change no number the page shows, and project 3 replaces the raw tensor they trim. A margin-call figure, when the page shows one, is a counter per run (long_term_plan.md, project 3). | |
 | Rule | The efficiency rule binds every repo: request row AN.1 in Claude-Code-Setup's `docs/plan.md`; this repo's DEVELOPMENT.md, Efficiency, keeps its own applications. | [x] | Your answer. | |
 | M | No new borrowing, the initial loan included, while nominal net worth is below x; below x the deposit repays debt and buys only with cash; no forced sale for being below x. x = $5,000 nominal, the Standard mode's default, editable in both modes. | [x] | Your instruction and answers: brokers ask a minimum of liquid assets to open margin, and below it the account is plain DCA until it is back at x; the $5,000 is arbitrary, and the tooltip says so. No regulator sets it for Canada (CIRO's margin rates are percentages; another session's search, unverified); Questrade asks $1,000 to open margin (secondary sources, unverified). | |
-| Scope | The release holds K, AA, M, H and J beside what is on `dev`; D and I come after it, and so does the shared-paths question (long-term project 3). | [x] | Your answers for D, M, V and J.4 (J4-A needs H's Merton inputs); your message of 2026-12-14 for AA and the shared paths. | |
+| Scope | The release holds AA, M, H and J beside what is on `dev`; D and I come after it, and so does the shared-paths question (long-term project 3). | [x] | Your answers for D, M, V and J.4 (J4-A needs H's Merton inputs); your message of 2026-12-14 for AA and the shared paths. | |
 | J.4 | Wu's fitted jumps as the Standard mode's Merton defaults (J4-A): λ 0.2029, μ −0.0560, σ 0.0886. | [x] | Your answer. H moves before J. | |
 | J.1 | The growth and volatility inputs are the whole model's: with jumps on, the diffusion's drift and variance are reduced by the jumps' own. | [x] | Bug fix: the defaults are Wu's whole-model figures and the engine adds jumps on top uncompensated, counting crash risk twice (J in full). Wu's own eq. (1) compensates the drift this way. | |
 | D.1 | The reserve input, % of the monthly budget, default 0%. | [x] | Your instruction. | |
@@ -120,98 +119,75 @@ lands, DEVELOPMENT.md, Efficiency, links to it (a doc edit, made then).
 
 ## The items in full
 
-### K. The 💀 outcome in the results (K.1, K.2)
+### AA. One run count for every level, plain DCA's included (AA.1 to AA.3)
 
-Signed off (your answers): 💀 is final net worth (securities − debt)
-at or below zero, a fourth exclusive outcome drawn in black; Ruin keeps
-the rest of "at or below real deposits"; survival doesn't change; the
-card appears only for a level with 💀 outcomes (DEVELOPMENT.md, Copy).
-The copy was already in place (`getOutcomeLabel('skull')`,
-`getOutcomeDescription('skull')`), and DataFlow.md's Outcome Categories
-already said it.
+Your instruction (2026-12-14): every leveraged level carries plain DCA
+on each of its own paths (its twin, `assembly/math.ts:176-178`), and
+every comparison with plain DCA reads the benchmark's first
+`SIMULATION_COUNT` runs, so the benchmark's extra 10,000 fed no
+comparison. Done in the working tree, both items:
 
-Done in the working tree, both items; `build/` is not rebuilt (your
-step), so `tests/unit/assembly/stats.test.js` and the integration tests
-fail until it is.
+- AA.1 Plain DCA runs 10,000, as every level (AA.3 then cut its own
+  count). The longest Simulation Period goes from 49 to 99 years. Tests: `tests/unit/config.test.js` (99 at the
+  defaults; the cases with their own counts stay);
+  `tests/unit/inputValidation.test.js` (99 allowed, 100 blocked, the
+  input's max 99); `tests/helpers/orchestratorHarness.js` and
+  `tests/perf/performanceBenchmark.js` send 10,000 and 10,000. Docs:
+  `docs/DataFlow.md` (sim.wasm's Longest run),
+  `docs/architecture-review.md` (finding 1 and the note under R1). The
+  test cases in `tests/unit/copywritingHelpers.test.js` that give the
+  benchmark 20,000 runs stay: they test different counts on purpose.
+- AA.2 `index.html:348`, your answer: "For each LTV strategy, the
+  simulator runs the same `<span id="sim-count-step3-2">` randomized
+  market scenarios.", the count from `UI_CONSTANTS.SIMULATION_COUNT`.
+  `getBaseCaseSimulationsText` (`scripts/copywritingHelper.js`) and its
+  fill in `scripts/calculatorHandler.js` are gone, read by nothing else.
 
-- K.1 `assembly/contracts.ts`: `OUTCOME_SKULL` 3, `OUTCOME_COUNT` 4.
-  `assembly/stats.ts`: net worth ≤ 0 is 💀 before the Ruin test; the
-  output gains `skullCount` after `profitCount` (every later slot moves
-  by one), and 💀's per-bin shares after Profit's, before the twin's.
-  `scripts/simulationOrchestrator.js`: reads the new layout;
-  `trinaryStats` gains `skullCount` and `skullPercent`. Tests:
-  `tests/unit/assembly/stats.test.js` (net worth 0 and −10 are 💀, 1 is
-  Ruin, survival 40%, bins and twins worked by hand);
-  `tests/integration/orchestrator-worker-wasm.test.js` (a forced
-  wipe-out, growth −1,200% a year with no margin calls: 0% has no 💀,
-  50% is all 💀; every level's four counts sum to its runs).
-- K.2 `scripts/calculatorHandler.js`: one card builder for the four
-  outcomes (it replaces three copies), the 💀 card first and the grid
-  on four columns only when the level's 💀 share is above 0
-  (`hasSkullOutcomes`); the histogram's 💀 bar, black and opaque, under
-  the same condition; every bar's name comes from `getOutcomeLabel`.
-  `styles.css`: `--md-chart-skull`, the 💀 card and percent,
-  `.outcome-grid--four` (one column on a phone, as the others). Tests:
-  `tests/unit/copywritingHelpers.test.js` (a level without 💀: three
-  cards, no bar; with 5%: the card, four columns, the black bar first).
+- AA.3 Your instruction (2026-12-14): "you dont need 2 vars to hold sim
+  count refactor it all to simulation_count". With one count, the
+  benchmark's run is the levels' paths, so everything that served a
+  second count goes: the second stats pass over a prefix, the stats
+  header's layout slot, and the prefix reader.
+  - AA.3.1 Done. `assembly/contracts.ts`: `STATS_LAYOUT_SCENARIOS` cut,
+    `STATS_INPUT_HEADER_SIZE` 11 → 10. `assembly/stats.ts`: the tensor's
+    offsets come from `scenarios`; the prefix check is cut.
+  - AA.3.2 Done. `scripts/simulationWorker.js`: one stats run
+    (`runStatsOf`, `sharedScenarioCount`, `sharedStatsResults` cut).
+    `scripts/simulationOrchestrator.js`: `baselineSimulationCount` cut,
+    every job runs `simulationCount`; `plainDcaOnSharedPaths` becomes
+    `plainDcaFigures`, read from the benchmark's own stats.
+    `scripts/calculatorHandler.js`: `baselineSimulationCount` cut.
+  - AA.3.3 Done. `config.js`: `BASE_CASE_SIMULATIONS` cut;
+    `requiredBufferValues(years, simulationCount)` and
+    `deriveMaxSimulationYears(simulationCount)` take the one count; 99
+    years at 10,000 (10 + 2 × 10,000 × 1,189 + 10,000 = 23,790,010 fit;
+    100 years' 24,030,010 don't; my arithmetic).
+  - AA.3.4 Done. Tests: `tests/unit/config.test.js` (rewritten for one
+    count: 99 at 10,000, 49 at 20,000, the error),
+    `tests/unit/inputValidation.test.js` (the comment's sums),
+    `tests/unit/buttons.test.js` (the inputs carry no second count),
+    `tests/helpers/orchestratorHarness.js`,
+    `tests/perf/performanceBenchmark.js` (`BASELINE_SIMULATION_COUNT`
+    and `PERF_BASELINE_SIMULATION_COUNT` cut).
+  - AA.3.5 Done. Docs: `docs/DataFlow.md` (stats header, the worker's
+    step 5, the orchestrator's plain-DCA figures, the seed, Longest
+    run), `docs/architecture-review.md` (finding 1, the note under R1).
+  - AA.3.6 Done. `tests/integration/orchestrator-worker-wasm.test.js`:
+    the 40-versus-20 prefix test becomes "runs plain DCA on as many
+    scenarios as every level": one run at 20, the benchmark and every
+    level at 20 scenarios, `plainDca` equal to the benchmark's survival,
+    Ruin share, median and average securities path; the five
+    `baselineSimulationCountOverride` lines go.
+  - AA.3.7 Done. `tests/unit/assembly/stats.test.js`:
+    `STATS_INPUT_HEADER_SIZE` 10, the layout slot cut, the tensor laid
+    out by its one count; the prefix test and its header note go, as
+    the feature they tested is gone.
+  - AA.3.8 Done. `scripts/calculatorHandler.js`: two comments name
+    `plainDcaFigures`.
 
-Not done: `trinaryStats` keeps its name though it now holds four
-outcomes; renaming it touches every reader and changes nothing the
-page shows.
-
-### AA. Plain DCA runs as many scenarios as every level (AA.1, AA.2)
-
-Your instruction (2026-12-14), with its reason: every leveraged level
-already carries plain DCA on each of its own paths (its twin,
-`assembly/math.ts:176-178`), and since Y every comparison with plain DCA
-reads the benchmark's first `SIMULATION_COUNT` runs
-(`plainDcaOnSharedPaths`, `scripts/simulationOrchestrator.js`). Today the
-benchmark runs `BASE_CASE_SIMULATIONS` (20,000, `config.js:80`): the
-extra 10,000 feed only the 0% level's own figures, which no comparison
-reads. At equal counts the worker runs stats once
-(`scripts/simulationWorker.js`, `sharedScenarioCount`).
-
-**Diagram AA1, Step 3's wording (`index.html:348`, AA.2):**
-
-```mermaid
-flowchart LR
-    T["today: 'For each LTV strategy, the simulator runs 10,000 randomized market scenarios.<br/>For the baseline (DCA with no borrowing), 10,000 scenarios run for higher statistical precision.'"] --> TX["false at equal counts"]
-    A["AA2-A (recommended): 'For each LTV strategy, the simulator runs the same 10,000 randomized market scenarios.'"] --> AX["Step 2 counts the 0% baseline among the strategies;<br/>'the same' says why levels compare;<br/>getBaseCaseSimulationsText and its span go"]
-    B["AA2-B: cut 'for higher statistical precision'"] --> BX["true at any counts;<br/>says the count twice at equal counts"]
-```
-
-- AA.1 `config.js`: `BASE_CASE_SIMULATIONS` 10,000; the
-  `deriveMaxSimulationYears` comment: 99 years, since 11 + 2 × 10,000 ×
-  1,189 + 10,000 = 23,790,011 values fit in 24,000,000 and 100 years'
-  24,030,011 don't (my arithmetic). The page then offers up to 99 years.
-  Tests: `tests/unit/config.test.js` (99 at the defaults; the other
-  cases pass their own counts and stay); `tests/unit/inputValidation.test.js`
-  (99 allowed, 100 blocked, the input's max 99);
-  `tests/helpers/orchestratorHarness.js` and
-  `tests/perf/performanceBenchmark.js` send the page's counts, 10,000
-  and 10,000. Docs: `docs/DataFlow.md` (sim.wasm's Longest run),
-  `docs/architecture-review.md` (finding 1's "49 years today", and the
-  note under diagram R1).
-- AA.2 `index.html:348`: AA2-A, signed off. Before: "For each LTV
-  strategy, the simulator runs `<span id="sim-count-step3-2">` randomized
-  market scenarios. For the baseline (DCA with no borrowing),
-  `<span id="baseline-sims-step3-2">` scenarios run for higher
-  statistical precision." After: "For each LTV strategy, the simulator
-  runs the same `<span id="sim-count-step3-2">` randomized market
-  scenarios." The span is filled from `UI_CONSTANTS.SIMULATION_COUNT`
-  (`getSimulationCountText`, `scripts/copywritingHelper.js:112`), so the
-  page follows the config. `getBaseCaseSimulationsText` and its fill in
-  `scripts/calculatorHandler.js` (`baseline-sims-step3-2`) go, read by
-  nothing else. The brandbook was read for this item; the posts
-  weren't: AA.2 cuts and adds one word, writing no line in the user's
-  voice.
-
-Read-through of AA2-A in Step 3, as a visitor reads it: Step 2 says the
-strategies run from 0% (DCA baseline) to the max; Step 3 then says each
-runs the same 10,000 scenarios, and the next paragraph says what one
-simulation does. Order, referents ("the same" scenarios, across the
-strategies Step 2 listed) and claims (one seed, `simulationWorker.js:5-8`)
-hold; nothing is said twice.
+Also in this commit: `docs/DEVELOPMENT.md`, your answer on commits per
+issue (Commits and messages; Branches and releases: rebase onto
+`origin/main` when needed, then a merge commit).
 
 ### M. No new borrowing below a minimum equity (M.1 to M.3)
 
@@ -224,11 +200,42 @@ dollars, not indexed. Today `recurringBuy` borrows at any net worth
 (`assembly/math.ts:222`).
 
 - M.1 Copy and design, before the code: `docs/DataFlow.md` (Monthly
-  Step Order, step 6; the config), `index.html` (the input "Minimum
-  Equity to Borrow ($)", its tooltip saying $5,000 is completely
-  arbitrary, set by no broker or regulator; methodology step 5),
-  `scripts/copywritingHelper.js` (`#how-it-breaks`, one sentence).
-  Wording for your sign-off before the `/go` that writes it.
+  Step Order, step 6; the config), and the three lines below, for your
+  sign-off (Signed off). Drafted 2026-12-14 after reading the
+  brandbook and the posts; no copy edits of yours are uncommitted.
+  "$5,000" is a `<span>` filled from config, as the other defaults are.
+  - M.1.1 `index.html`, a new input after Margin Call Threshold (today
+    nothing), signed off with your change to its last sentence. Label: "Minimum Equity to Borrow ($)". Tooltip: "While the
+    account's net worth (securities − debt) is below this amount, the
+    simulator borrows nothing new, the initial loan included: each
+    deposit repays debt, and only the cash left buys. Being below it
+    forces no sale. The amount is in dollars of the day, not adjusted
+    for inflation. In Standard Mode it is $5,000, an amount I chose
+    arbitrarily."
+  - M.1.2 `index.html:358`, the methodology's monthly step list, item 5.
+    Before: "**Recurring
+    investment:** The fixed purchase is bought on margin if the account
+    can fund it without crossing the margin call threshold. Otherwise it
+    is skipped this month." After: the same, then "While net worth is
+    below the minimum equity to borrow, nothing is borrowed: the month
+    buys only with the cash the deposit left after repaying debt."
+  - M.1.3 `scripts/copywritingHelper.js`, `#how-it-breaks`, after "…the
+    broker skips it (Wealthsimple)." Before: nothing. After: "Below a
+    minimum net worth (securities − debt), nothing new is borrowed:
+    each deposit repays debt first, and only the cash left buys."
+
+  Read-through, as a visitor who opens no dropdown: `#how-it-breaks`
+  says how the account fails (margin call, skipped buy), then the new
+  line says what the account does below the minimum; the monthly step
+  list's item 3 (Deposit) already says the deposit pays down debt, so
+  item 5's sentence refers back to it. Terms: net worth is defined where it first appears
+  in each (the preamble and the tooltip); "minimum equity to borrow" is
+  the input's own name. Category: nothing "borrows" but the simulator or
+  the account, passive where no actor is named. Claims: the rule is the
+  signed-off mechanism; "an amount I chose arbitrarily" says only where
+  the default comes from, as the author's own. No "you", no instruction
+  (brandbook §5.3.4). Nothing is said twice: the tooltip carries the
+  nominal-dollar detail, the preamble doesn't.
 - M.2 `config.js`, `assembly/contracts.ts` (the next free `CONFIG_*`
   index), `scripts/simulationWorker.js`, `scripts/calculatorHandler.js`,
   `assembly/math.ts`: the input, default 5000 in both modes, editable in

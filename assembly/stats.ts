@@ -3,7 +3,6 @@ import {
     statsStateOffset,
     STATS_HAS_DCA_TWIN,
     STATS_SCENARIOS,
-    STATS_LAYOUT_SCENARIOS,
     STATS_RETAINED_PERCENTILE,
     STATS_MEDIAN_PERCENTILE,
     STATS_HIGH_PERCENTILE,
@@ -21,12 +20,10 @@ const DCA_TWIN_SERIES: i32 = OUTCOME_COUNT;
 
 // Stats consumes the raw real-state tensor emitted by sim.
 // Input: [months, scenarios, equity, totalRealDeposits, inflation, hasDcaTwin,
-//         retainedPercentile, medianPercentile, highPercentile, histogramBins, layoutScenarios,
-//         securities[L*(M+1)], debt[L*(M+1)],
-//         dcaTwin[L] (only when hasDcaTwin is 1: each scenario's final nominal DCA twin)]
-// The tensor holds L = layoutScenarios scenarios, laid out scenario by scenario; stats
-// summarises the first `scenarios` of them (S <= L), the paths a run of S with the same
-// seed draws. So one copy serves the whole run and any prefix of it.
+//         retainedPercentile, medianPercentile, highPercentile, histogramBins,
+//         securities[S*(M+1)], debt[S*(M+1)],
+//         dcaTwin[S] (only when hasDcaTwin is 1: each scenario's final nominal DCA twin)]
+// The tensor holds S = scenarios, laid out scenario by scenario.
 // totalRealDeposits is computed by the JS orchestrator from its own deposits schedule
 // (see docs/DataFlow.md "Schedule Optimization") rather than reconstructed here,
 // since the nominal monthly deposit is no longer a single constant.
@@ -89,7 +86,6 @@ function binIndex(value: f64, binMin: f64, binWidth: f64, numBins: i32): i32 {
 export function runStats(): i32 {
     const months = i32(inputBuffer[0]);
     const scenarios = i32(inputBuffer[STATS_SCENARIOS]);
-    const layoutScenarios = i32(inputBuffer[STATS_LAYOUT_SCENARIOS]);
     // inputBuffer[2] (equity) is informational only; totalRealDeposits already includes it.
     const totalRealDeposits = inputBuffer[3];
     const inflation = inputBuffer[4];
@@ -98,12 +94,9 @@ export function runStats(): i32 {
     const medianPercentile = inputBuffer[STATS_MEDIAN_PERCENTILE];
     const highPercentile = inputBuffer[STATS_HIGH_PERCENTILE];
     const numBins = max(1, i32(inputBuffer[STATS_HISTOGRAM_BINS]));
-    const securitiesOffset = statsStateOffset(0, layoutScenarios, months);
-    const debtOffset = statsStateOffset(1, layoutScenarios, months);
-    const dcaTwinOffset = statsStateOffset(2, layoutScenarios, months);
-
-    // A prefix longer than the tensor would read past it: the worker checks this first.
-    if (scenarios > layoutScenarios) throw new Error('Stats asked for more scenarios than the tensor holds');
+    const securitiesOffset = statsStateOffset(0, scenarios, months);
+    const debtOffset = statsStateOffset(1, scenarios, months);
+    const dcaTwinOffset = statsStateOffset(2, scenarios, months);
 
     if (scenarios <= 0) {
         let outputIdx = 0;

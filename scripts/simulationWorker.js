@@ -6,14 +6,11 @@
  * import once per instance and is deterministic from it, so each request runs on a
  * fresh sim.wasm instance that answers `seed` with the request's: every strategy of a
  * run then draws the same market paths (docs/DataFlow.md, math's Configuration).
- * With sharedScenarioCount, the response also carries the stats of the first that many
- * scenarios: the benchmark's figures on the paths every leveraged strategy ran. The tensor
- * is copied into stats.wasm once; stats summarises it whole, then that prefix of it.
+ * The tensor is copied into stats.wasm once and summarised once.
  */
 const RAW_HEADER_SIZE = 9; // assembly/contracts.ts RAW_HEADER_SIZE
-const STATS_INPUT_HEADER_SIZE = 11; // assembly/contracts.ts STATS_INPUT_HEADER_SIZE
+const STATS_INPUT_HEADER_SIZE = 10; // assembly/contracts.ts STATS_INPUT_HEADER_SIZE
 const STATS_SCENARIOS = 1; // assembly/contracts.ts STATS_SCENARIOS
-const STATS_LAYOUT_SCENARIOS = 10; // assembly/contracts.ts STATS_LAYOUT_SCENARIOS
 let simModule = null;
 let simInstance = null;
 let statsInstance = null;
@@ -129,9 +126,8 @@ function validateRawResults(rawResults, withDcaTwin) {
     return { months, scenarios, stateCount, twinCount };
 }
 
-// Copies the whole raw tensor into stats.wasm once: the header, then securities, debt and
-// the DCA twins exactly as sim laid them out after its own header. runStatsOf sets the
-// scenario count for each summary.
+// Copies the whole raw tensor into stats.wasm: the header, then securities, debt and
+// the DCA twins exactly as sim laid them out after its own header.
 function copyTensorToStats(rawResults, tensor, totalRealDeposits, statsConfig) {
     const { months, scenarios, stateCount, twinCount } = tensor;
     if (stateCount !== 2) {
@@ -155,20 +151,7 @@ function copyTensorToStats(rawResults, tensor, totalRealDeposits, statsConfig) {
     view[7] = statsConfig.medianPercentile;
     view[8] = statsConfig.highPercentile;
     view[9] = statsConfig.histogramBins;
-    view[STATS_LAYOUT_SCENARIOS] = scenarios;
     view.set(rawResults.subarray(RAW_HEADER_SIZE), STATS_INPUT_HEADER_SIZE);
-}
-
-// Stats of the copied tensor's first scenarioCount scenarios (all of them, or a prefix).
-// Each state's block, and the twins, are laid out scenario by scenario, so a prefix of
-// each is those scenarios: the same paths a run of scenarioCount with the same seed draws.
-// The count goes through a fresh view: a stats run that grows its memory detaches old ones.
-function runStatsOf(tensor, scenarioCount) {
-    if (!Number.isInteger(scenarioCount) || scenarioCount < 1 || scenarioCount > tensor.scenarios) {
-        throw new Error(`Invalid stats scenario count: ${scenarioCount} of ${tensor.scenarios}`);
-    }
-    new Float64Array(statsMemory.buffer, statsInstance.exports.getInputPtr(), STATS_INPUT_HEADER_SIZE)[STATS_SCENARIOS] = scenarioCount;
-    return copyOutput(statsInstance, statsMemory, statsInstance.exports.runStats());
 }
 
 self.onmessage = async function (event) {
@@ -203,11 +186,7 @@ self.onmessage = async function (event) {
 
         perfMark('run-stats-start');
         copyTensorToStats(rawResults, tensor, inputs.totalRealDeposits, inputs.statsConfig);
-        const statsResults = runStatsOf(tensor, tensor.scenarios);
-        const sharedScenarioCount = inputs.sharedScenarioCount ?? tensor.scenarios;
-        const sharedStatsResults = sharedScenarioCount === tensor.scenarios
-            ? statsResults
-            : runStatsOf(tensor, sharedScenarioCount);
+        const statsResults = copyOutput(statsInstance, statsMemory, statsInstance.exports.runStats());
         perfMark('run-stats-end');
         perfMeasure('run-stats', 'run-stats-start', 'run-stats-end');
 
@@ -218,7 +197,6 @@ self.onmessage = async function (event) {
             months: tensor.months,
             scenarios: tensor.scenarios,
             statsResults,
-            sharedStatsResults,
             computeTime: performance.now() - workerStart,
             timings: PERF_TRACE_ENABLED ? perfEntries : undefined,
             targetLTV: inputs.targetLTV ?? 0

@@ -113,13 +113,6 @@ const CopywritingHelpers = {
     },
 
     /**
-     * Get base case simulations text
-     */
-    getBaseCaseSimulationsText() {
-        return UI_CONSTANTS.BASE_CASE_SIMULATIONS.toLocaleString();
-    },
-
-    /**
      * Get mode description for Standard Mode
      */
     getModeStandardDescription() {

@@ -78,7 +78,6 @@ function runStrategyWorker(strategyIndex, inputs, WorkerConstructor = Worker) {
                 months: event.data.months,
                 scenarios: event.data.scenarios,
                 statsResults: event.data.statsResults,
-                sharedStatsResults: event.data.sharedStatsResults,
                 strategyIndex,
                 computeTime: event.data.computeTime,
                 timings: event.data.timings,
@@ -123,17 +122,15 @@ function generateLTVSteps(maxLTVPercent) {
 
 /**
  * Run simulation using one worker per generated strategy step.
- * Each worker processes one strategy independently, from the run's one seed: every
- * strategy draws the same market paths, and the benchmark's first simulationCount
- * scenarios are the leveraged strategies' paths. Plain DCA's ruin and survival on those
- * paths (aggregated.plainDca) are what each level is shown beside. options.seed fixes
- * the seed (tests); otherwise each Calculate draws one.
+ * Each worker processes one strategy independently, from the run's one seed and with the
+ * same simulationCount: every strategy, the benchmark included, draws the same market
+ * paths. Plain DCA's figures on them (aggregated.plainDca) are what each level is shown
+ * beside. options.seed fixes the seed (tests); otherwise each Calculate draws one.
  */
 async function runSimulationWithAdapter(uiInputs, options = {}) {
     const strategyCount = options.strategyCount ?? UI_CONSTANTS.NUM_STRATEGIES;
     const WorkerConstructor = options.WorkerConstructor ?? Worker;
     const simulationCount = options.simulationCountOverride ?? uiInputs.simulationCount;
-    const baselineSimulationCount = options.baselineSimulationCountOverride ?? uiInputs.baselineSimulationCount;
     const seed = options.seed ?? Math.random();
     const strategyLTVs = generateLTVSteps((uiInputs.maxLTV ?? 0) * 100);
     const actualStrategyCount = Math.max(strategyCount, strategyLTVs.length);
@@ -169,10 +166,8 @@ async function runSimulationWithAdapter(uiInputs, options = {}) {
                 growth: uiInputs.growth,
                 inflation: uiInputs.inflation,
                 marginCallLTV: uiInputs.marginCallLTV,
-                simulationCount: isBenchmark ? baselineSimulationCount : simulationCount,
+                simulationCount,
                 seed,
-                // The benchmark's stats on the leveraged strategies' paths, beside its own.
-                sharedScenarioCount: isBenchmark ? Math.min(simulationCount, baselineSimulationCount) : undefined,
                 providerId: uiInputs.providerId,
                 stateCount: 2,
                 // A leveraged strategy is judged against plain DCA on each of its own market paths.
@@ -200,7 +195,7 @@ async function runSimulationWithAdapter(uiInputs, options = {}) {
                 const baselineData = unmarshalStrategyResults(benchmarkStats, benchmarkResult.months, benchmarkResult.scenarios);
                 baselineData.targetLTV = 0;
                 baselineData.initialLoan = 0;
-                const plainDca = plainDcaOnSharedPaths(benchmarkResult);
+                const plainDca = plainDcaFigures(baselineData);
                 baselineData.plainDca = plainDca;
                 const partialAggregated = {
                     benchmark: baselineData,
@@ -302,7 +297,7 @@ function aggregateWorkerResults(workerResults, uiInputs, totalTime) {
         
         if (isBenchmark) {
             aggregated.benchmark = strategyData;
-            aggregated.plainDca = plainDcaOnSharedPaths(result);
+            aggregated.plainDca = plainDcaFigures(strategyData);
         }
         aggregated.strategies.push(strategyData);
 
@@ -317,23 +312,17 @@ function aggregateWorkerResults(workerResults, uiInputs, totalTime) {
 }
 
 /**
- * Plain DCA on the leveraged strategies' paths: the benchmark worker's stats of its first
- * simulationCount scenarios (sharedStatsResults). Every comparison of a level with plain
- * DCA reads these, so it is on the same paths whatever the two run counts are: survival
- * and Ruin share (%), the median final real wealth, and the average real securities path.
+ * Plain DCA's figures every level is compared with, from the benchmark's own stats (on the
+ * levels' paths: one seed, one count): survival and Ruin share (%), the median final real
+ * wealth, and the average real securities path.
  */
-function plainDcaOnSharedPaths(benchmarkResult) {
-    const shared = unmarshalStrategyResults(
-        benchmarkResult.sharedStatsResults ?? benchmarkResult.statsResults,
-        benchmarkResult.months,
-        benchmarkResult.scenarios
-    );
+function plainDcaFigures(benchmarkData) {
     return {
-        survivalRate: shared.survivalRate,
-        ruinPercent: shared.trinaryStats.ruinPercent,
-        medianWealth: shared.medianWealth,
-        meanSecuritiesPath: shared.meanSecuritiesPath,
-        scenarios: shared.scenarios
+        survivalRate: benchmarkData.survivalRate,
+        ruinPercent: benchmarkData.trinaryStats.ruinPercent,
+        medianWealth: benchmarkData.medianWealth,
+        meanSecuritiesPath: benchmarkData.meanSecuritiesPath,
+        scenarios: benchmarkData.scenarios
     };
 }
 

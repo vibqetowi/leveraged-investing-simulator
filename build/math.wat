@@ -3448,13 +3448,6 @@
   i32.store
   local.get $0
   i32.const 2
-  f64.const 0
-  call $~lib/staticarray/StaticArray<f64>#__set
-  global.get $~lib/memory/__stack_pointer
-  local.get $0
-  i32.store
-  local.get $0
-  i32.const 3
   local.get $3
   call $~lib/staticarray/StaticArray<f64>#__set
   global.get $~lib/memory/__stack_pointer
@@ -3566,9 +3559,9 @@
    local.get $0
    i32.store offset=4
    local.get $0
-   i32.const 3
+   i32.const 2
    local.get $0
-   i32.const 3
+   i32.const 2
    call $~lib/staticarray/StaticArray<f64>#__get
    local.get $7
    f64.mul
@@ -3580,9 +3573,9 @@
    local.get $0
    i32.store offset=4
    local.get $0
-   i32.const 3
+   i32.const 2
    local.get $0
-   i32.const 3
+   i32.const 2
    call $~lib/staticarray/StaticArray<f64>#__get
    local.get $8
    f64.mul
@@ -3594,9 +3587,9 @@
    local.get $0
    i32.store offset=4
    local.get $0
-   i32.const 3
+   i32.const 2
    local.get $0
-   i32.const 3
+   i32.const 2
    call $~lib/staticarray/StaticArray<f64>#__get
    local.get $2
    f64.add
@@ -3673,7 +3666,7 @@
    i32.const 8
    i32.add
    global.set $~lib/memory/__stack_pointer
-   block $__inlined_func$assembly/math/applyMarginCall$154 (result f64)
+   block $__inlined_func$assembly/math/applyMarginCall$154 (result i32)
     global.get $~lib/memory/__stack_pointer
     local.get $0
     i32.store
@@ -3719,7 +3712,7 @@
      i32.const 4
      i32.add
      global.set $~lib/memory/__stack_pointer
-     f64.const 0
+     i32.const 0
      br $__inlined_func$assembly/math/applyMarginCall$154
     end
     global.get $~lib/memory/__stack_pointer
@@ -3755,19 +3748,9 @@
     i32.const 4
     i32.add
     global.set $~lib/memory/__stack_pointer
-    f64.const 1
+    i32.const 1
    end
-   local.set $7
-   global.get $~lib/memory/__stack_pointer
-   local.get $0
-   i32.store
-   local.get $0
-   i32.const 2
-   local.get $7
-   call $~lib/staticarray/StaticArray<f64>#__set
-   local.get $7
-   f64.const 0
-   f64.eq
+   i32.eqz
    if
     global.get $~lib/memory/__stack_pointer
     local.get $0
@@ -4022,7 +4005,7 @@
    if
     i32.const 7776
     i32.const 7856
-    i32.const 100
+    i32.const 99
     i32.const 9
     call $~lib/builtins/abort
     unreachable

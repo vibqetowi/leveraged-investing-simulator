@@ -171,9 +171,9 @@ Merton is a jump-diffusion overlay on an oscillator, not a standalone oscillator
 - Record the state returned by that behavior.
 - Return raw state paths.
 
-**Output Shape:** `scenarioCount * (monthCount + 1)` values per state variable, then, for a leveraged strategy, `scenarioCount` final `dca_twin` values.
+**Output Shape:** `scenarioCount * (monthCount + 1)` values for each recorded state, `securities` then `debt`, then, for a leveraged strategy, `scenarioCount` final `dca_twin` values. Nothing else is recorded per month: a margin call shows in the `securities` and `debt` it leaves.
 
-**Longest run:** the buffers hold 24,000,000 values, so the Simulation Period stops at 33 years: the benchmark's 20,000 scenarios need `20,000 × (33 × 12 + 1) × 3` = 23.8M values (`config.js`, `calculateRequiredBufferSize`).
+**Longest run:** the buffers hold 24,000,000 values, and the Simulation Period stops at 33 years (`MAX_LOAN_PERIOD`, `config.js`): the benchmark's 20,000 scenarios need `20,000 × (33 × 12 + 1) × 2` = 15.9M values (`calculateRequiredBufferSize`).
 
 ### math
 

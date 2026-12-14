@@ -28,12 +28,11 @@ export const CONFIG_DCA_TWIN: i32 = 10;
 // output tensor each month; the DCA twin is not, only its final value (CONFIG_DCA_TWIN).
 export const STATE_SECURITIES: i32 = 0;
 export const STATE_DEBT: i32 = 1;
-export const STATE_LIQUIDATION: i32 = 2;
 // Plain DCA on the same market path: the same factors and deposits, no debt.
-export const STATE_DCA_TWIN: i32 = 3;
-export const STATE_BUFFER_SIZE: i32 = 4;
+export const STATE_DCA_TWIN: i32 = 2;
+export const STATE_BUFFER_SIZE: i32 = 3;
 
-// Stats input header slot: 1 when each scenario's final DCA twin follows the three state tensors.
+// Stats input header slot: 1 when each scenario's final DCA twin follows the two state tensors.
 export const STATS_HAS_DCA_TWIN: i32 = 5;
 
 // Outcome categories, in the order the stats output gives their histogram shares.

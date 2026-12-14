@@ -9,6 +9,7 @@ import {
     CONFIG_VOLATILITY,
     CONFIG_GROWTH,
     CONFIG_MARGIN_CALL_LTV,
+    CONFIG_MIN_EQUITY_TO_BORROW,
     STATE_SECURITIES,
     STATE_DEBT,
     STATE_DCA_TWIN
@@ -101,13 +102,14 @@ export function getSimulationMethod(providerId: i32): SimulationMethod {
     return PROVIDERS[providerId];
 }
 
+// Below the minimum equity to borrow, the initial loan is not taken: the deposit buys alone.
 export function initializeLeveragedDCAState(
     state: StaticArray<f64>,
     config: StaticArray<f64>,
     targetLTV: f64
 ): void {
     const equity = config[CONFIG_EQUITY];
-    const clampedLTV = clampTargetLTV(targetLTV);
+    const clampedLTV = equity < config[CONFIG_MIN_EQUITY_TO_BORROW] ? 0.0 : clampTargetLTV(targetLTV);
     const debt = equity * clampedLTV / (1.0 - clampedLTV);
     state[STATE_SECURITIES] = equity + debt;
     state[STATE_DEBT] = debt;
@@ -181,7 +183,7 @@ function runGenericSimulationTemplate(
     deposit(state, monthlyDeposit);
     // A month with a margin call sells and buys nothing.
     if (!applyMarginCall(state, marginCallLTV)) {
-        recurringBuy(state, monthlyDeposit, clampTargetLTV(targetLTV), marginCallLTV);
+        recurringBuy(state, monthlyDeposit, clampTargetLTV(targetLTV), marginCallLTV, config[CONFIG_MIN_EQUITY_TO_BORROW]);
     }
 }
 
@@ -216,21 +218,35 @@ function deposit(state: StaticArray<f64>, monthlyBudget: f64): void {
 // Buys C = budget / (1 − L), drawn wholly on margin (cash first), only when the
 // buying power A / (1 − m), with A = m·S − D, covers it: after the buy, LTV ≤ m.
 // Otherwise the buy is skipped this month. A margin-call LTV of 0 means no limit,
-// as in applyMarginCall. Returns 1.0 when the buy went through.
+// as in applyMarginCall. While net worth S − D is below the minimum equity to
+// borrow, nothing is borrowed: the cash the deposit left (debt below zero) buys,
+// and nothing else; being below it forces no sale.
 function recurringBuy(
     state: StaticArray<f64>,
     monthlyBudget: f64,
     purchasingLTV: f64,
-    marginCallLTV: f64
-): f64 {
+    marginCallLTV: f64,
+    minEquityToBorrow: f64
+): void {
     const purchase = monthlyBudget / (1.0 - purchasingLTV);
-    if (purchase <= 0.0) return 0.0;
+    if (purchase <= 0.0) return;
+    if (state[STATE_SECURITIES] - state[STATE_DEBT] < minEquityToBorrow) {
+        buyWithCash(state);
+        return;
+    }
     if (marginCallLTV > 0.0) {
         const availableMargin = marginCallLTV * state[STATE_SECURITIES] - state[STATE_DEBT];
-        if (availableMargin / (1.0 - marginCallLTV) < purchase) return 0.0;
+        if (availableMargin / (1.0 - marginCallLTV) < purchase) return;
     }
     state[STATE_SECURITIES] += purchase;
     state[STATE_DEBT] += purchase;
-    return 1.0;
+}
+
+// Spends the account's cash (debt below zero) on securities, borrowing nothing.
+function buyWithCash(state: StaticArray<f64>): void {
+    const cash = -state[STATE_DEBT];
+    if (cash <= 0.0) return;
+    state[STATE_SECURITIES] += cash;
+    state[STATE_DEBT] = 0.0;
 }
 

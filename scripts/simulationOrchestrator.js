@@ -166,6 +166,7 @@ async function runSimulationWithAdapter(uiInputs, options = {}) {
                 growth: uiInputs.growth,
                 inflation: uiInputs.inflation,
                 marginCallLTV: uiInputs.marginCallLTV,
+                minEquityToBorrow: uiInputs.minEquityToBorrow,
                 simulationCount,
                 seed,
                 providerId: uiInputs.providerId,
@@ -194,7 +195,6 @@ async function runSimulationWithAdapter(uiInputs, options = {}) {
             if (typeof options.onBaselineComplete === 'function') {
                 const baselineData = unmarshalStrategyResults(benchmarkStats, benchmarkResult.months, benchmarkResult.scenarios);
                 baselineData.targetLTV = 0;
-                baselineData.initialLoan = 0;
                 const plainDca = plainDcaFigures(baselineData);
                 baselineData.plainDca = plainDca;
                 const partialAggregated = {
@@ -293,7 +293,6 @@ function aggregateWorkerResults(workerResults, uiInputs, totalTime) {
         const strategyData = unmarshalStrategyResults(statsBuffer, result.months, result.scenarios);
         const targetLTV = Number(result.targetLTV ?? 0);
         strategyData.targetLTV = targetLTV;
-        strategyData.initialLoan = uiInputs.initialEquity * targetLTV / (1 - targetLTV);
         
         if (isBenchmark) {
             aggregated.benchmark = strategyData;

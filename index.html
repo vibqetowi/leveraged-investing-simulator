@@ -269,6 +269,13 @@
             </div>
             <input type="number" id="marginCall" step="0.1">
         </div>
+        <div class="input-group" id="minEquityToBorrowGroup">
+            <div class="label-wrapper">
+                <label>Minimum Equity to Borrow ($) <div class="tooltip-icon">?</div></label>
+                <div class="tooltip-popup">While the account's net worth (securities − debt) is below this amount, the simulator borrows nothing new, the initial loan included: each deposit repays debt, and only the cash left buys. Being below it forces no sale. The amount is in dollars of the day, not adjusted for inflation. In Standard Mode it is <span id="min-equity-to-borrow-tooltip"></span>, an amount I chose arbitrarily.</div>
+            </div>
+            <input type="number" id="minEquityToBorrow" step="1" min="0">
+        </div>
         <div class="input-group">
             <div class="label-wrapper">
                 <label>Initial Inflation Rate (%) <div class="tooltip-icon">?</div></label>
@@ -355,7 +362,7 @@
             <li><strong>Interest accrual:</strong> Debt grows by the monthly cost of borrowing.</li>
             <li><strong>Deposit:</strong> The monthly budget pays down debt directly. Deposits escalate with the inflation rate so that the real monthly contribution remains constant in today's dollars.</li>
             <li><strong>Check margin:</strong> If LTV exceeds the threshold, the lender forces a liquidation to restore the margin requirement.</li>
-            <li><strong>Recurring investment:</strong> The fixed purchase is bought on margin if the account can fund it without crossing the margin call threshold. Otherwise it is skipped this month.</li>
+            <li><strong>Recurring investment:</strong> The fixed purchase is bought on margin if the account can fund it without crossing the margin call threshold. Otherwise it is skipped this month. While net worth is below the minimum equity to borrow, nothing is borrowed: the month buys only with the cash the deposit left after repaying debt.</li>
         </ol>
 <div class="box box--info" style="margin-top: 24px;">
     <h3 class="section-title-left" style="margin: 0;">Market Models Currently Supported</h3>

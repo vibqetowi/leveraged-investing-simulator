@@ -128,6 +128,7 @@ const DEFAULT_INPUTS = {
     MONTHLY_BUDGET: 500,       // Default monthly budget ($)
     STARTING_DEPOSIT: 10000,   // Default collateral value ($)
     STARTING_LTV: 40.0,        // Default max purchasing LTV (%)
+    MIN_EQUITY_TO_BORROW: 5000, // Nominal net worth ($) below which nothing new is borrowed; the author's arbitrary choice, editable in both modes
     CUSTOM_MAX_LTV: 99.0       // Highest max purchasing LTV in Custom Mode (%): 100x leverage; the engine clamps at 0.99
 };
 

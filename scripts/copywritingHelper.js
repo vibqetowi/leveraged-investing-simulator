@@ -75,6 +75,13 @@ const CopywritingHelpers = {
     },
 
     /**
+     * Get the default minimum equity to borrow, in dollars: "$5,000"
+     */
+    getMinEquityToBorrowText() {
+        return formatMoney(DEFAULT_INPUTS.MIN_EQUITY_TO_BORROW);
+    },
+
+    /**
      * Get inflation rate text
      */
     getInflationText() {
@@ -315,6 +322,8 @@ const CopywritingHelpers = {
                 recurring investment, the broker skips it
                 (<a href="https://help.wealthsimple.com/hc/en-ca/articles/9544942923547-Set-up-a-recurring-investment"
                     target="_blank">Wealthsimple</a>).
+                Below a minimum net worth (securities − debt), nothing new is borrowed:
+                each deposit repays debt first, and only the cash left buys.
             </p>
 
             <div class="box box--info" id="leverage-per-purchase">

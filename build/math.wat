@@ -3408,18 +3408,31 @@
   local.get $1
   i32.const 0
   call $~lib/staticarray/StaticArray<f64>#__get
-  local.tee $3
-  f64.const 0
-  f64.const 0.99
-  local.get $2
-  local.get $2
-  f64.const 0.99
+  local.set $3
+  global.get $~lib/memory/__stack_pointer
+  local.get $1
+  i32.store
+  local.get $3
+  local.get $1
+  i32.const 11
+  call $~lib/staticarray/StaticArray<f64>#__get
+  local.get $3
   f64.gt
-  select
-  local.get $2
-  f64.const 0
-  f64.lt
-  select
+  if (result f64)
+   f64.const 0
+  else
+   f64.const 0
+   f64.const 0.99
+   local.get $2
+   local.get $2
+   f64.const 0.99
+   f64.gt
+   select
+   local.get $2
+   f64.const 0
+   f64.lt
+   select
+  end
   local.tee $2
   f64.mul
   f64.const 1
@@ -3463,11 +3476,11 @@
   i32.const 8
   i32.sub
   global.set $~lib/memory/__stack_pointer
-  block $folding-inner0
+  block $folding-inner2
    global.get $~lib/memory/__stack_pointer
    i32.const 8580
    i32.lt_s
-   br_if $folding-inner0
+   br_if $folding-inner2
    global.get $~lib/memory/__stack_pointer
    i64.const 0
    i64.store
@@ -3644,7 +3657,7 @@
    global.get $~lib/memory/__stack_pointer
    i32.const 8580
    i32.lt_s
-   br_if $folding-inner0
+   br_if $folding-inner2
    global.get $~lib/memory/__stack_pointer
    i64.const 0
    i64.store
@@ -3666,7 +3679,7 @@
    i32.const 8
    i32.add
    global.set $~lib/memory/__stack_pointer
-   block $__inlined_func$assembly/math/applyMarginCall$154 (result i32)
+   block $__inlined_func$assembly/math/applyMarginCall$156 (result i32)
     global.get $~lib/memory/__stack_pointer
     local.get $0
     i32.store
@@ -3677,7 +3690,7 @@
     global.get $~lib/memory/__stack_pointer
     i32.const 8580
     i32.lt_s
-    br_if $folding-inner0
+    br_if $folding-inner2
     global.get $~lib/memory/__stack_pointer
     i32.const 0
     i32.store
@@ -3713,7 +3726,7 @@
      i32.add
      global.set $~lib/memory/__stack_pointer
      i32.const 0
-     br $__inlined_func$assembly/math/applyMarginCall$154
+     br $__inlined_func$assembly/math/applyMarginCall$156
     end
     global.get $~lib/memory/__stack_pointer
     local.get $0
@@ -3756,36 +3769,117 @@
     local.get $0
     i32.store
     global.get $~lib/memory/__stack_pointer
+    local.get $1
+    i32.store offset=4
+    f64.const 0
+    f64.const 0.99
+    local.get $3
+    local.get $3
+    f64.const 0.99
+    f64.gt
+    select
+    local.get $3
+    f64.const 0
+    f64.lt
+    select
+    local.set $3
+    local.get $1
+    i32.const 11
+    call $~lib/staticarray/StaticArray<f64>#__get
+    local.set $7
+    global.get $~lib/memory/__stack_pointer
     i32.const 8
     i32.sub
     global.set $~lib/memory/__stack_pointer
-    global.get $~lib/memory/__stack_pointer
-    i32.const 8580
-    i32.lt_s
-    br_if $folding-inner0
-    global.get $~lib/memory/__stack_pointer
-    i64.const 0
-    i64.store
-    block $__inlined_func$assembly/math/recurringBuy$155
+    block $__inlined_func$assembly/math/recurringBuy
+     global.get $~lib/memory/__stack_pointer
+     i32.const 8580
+     i32.lt_s
+     br_if $folding-inner2
+     global.get $~lib/memory/__stack_pointer
+     i64.const 0
+     i64.store
      local.get $2
      f64.const 1
-     f64.const 0
-     f64.const 0.99
      local.get $3
-     local.get $3
-     f64.const 0.99
-     f64.gt
-     select
-     local.get $3
-     f64.const 0
-     f64.lt
-     select
      f64.sub
      f64.div
      local.tee $2
      f64.const 0
      f64.le
-     br_if $__inlined_func$assembly/math/recurringBuy$155
+     br_if $__inlined_func$assembly/math/recurringBuy
+     global.get $~lib/memory/__stack_pointer
+     local.get $0
+     i32.store
+     local.get $0
+     i32.const 0
+     call $~lib/staticarray/StaticArray<f64>#__get
+     local.set $3
+     global.get $~lib/memory/__stack_pointer
+     local.get $0
+     i32.store
+     local.get $3
+     local.get $0
+     i32.const 1
+     call $~lib/staticarray/StaticArray<f64>#__get
+     f64.sub
+     local.get $7
+     f64.lt
+     if
+      global.get $~lib/memory/__stack_pointer
+      local.get $0
+      i32.store
+      global.get $~lib/memory/__stack_pointer
+      i32.const 8
+      i32.sub
+      global.set $~lib/memory/__stack_pointer
+      global.get $~lib/memory/__stack_pointer
+      i32.const 8580
+      i32.lt_s
+      br_if $folding-inner2
+      global.get $~lib/memory/__stack_pointer
+      i64.const 0
+      i64.store
+      global.get $~lib/memory/__stack_pointer
+      local.get $0
+      i32.store
+      local.get $0
+      i32.const 1
+      call $~lib/staticarray/StaticArray<f64>#__get
+      f64.neg
+      local.tee $2
+      f64.const 0
+      f64.le
+      i32.eqz
+      if
+       global.get $~lib/memory/__stack_pointer
+       local.get $0
+       i32.store
+       global.get $~lib/memory/__stack_pointer
+       local.get $0
+       i32.store offset=4
+       local.get $0
+       i32.const 0
+       local.get $0
+       i32.const 0
+       call $~lib/staticarray/StaticArray<f64>#__get
+       local.get $2
+       f64.add
+       call $~lib/staticarray/StaticArray<f64>#__set
+       global.get $~lib/memory/__stack_pointer
+       local.get $0
+       i32.store
+       local.get $0
+       i32.const 1
+       f64.const 0
+       call $~lib/staticarray/StaticArray<f64>#__set
+      end
+      global.get $~lib/memory/__stack_pointer
+      i32.const 8
+      i32.add
+      global.set $~lib/memory/__stack_pointer
+      br $__inlined_func$assembly/math/recurringBuy
+     end
      local.get $6
      f64.const 0
      f64.gt
@@ -3813,7 +3907,7 @@
       f64.div
       local.get $2
       f64.lt
-      br_if $__inlined_func$assembly/math/recurringBuy$155
+      br_if $__inlined_func$assembly/math/recurringBuy
      end
      global.get $~lib/memory/__stack_pointer
      local.get $0
@@ -4005,7 +4099,7 @@
    if
     i32.const 7776
     i32.const 7856
-    i32.const 99
+    i32.const 100
     i32.const 9
     call $~lib/builtins/abort
     unreachable

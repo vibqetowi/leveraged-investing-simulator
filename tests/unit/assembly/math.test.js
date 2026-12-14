@@ -27,7 +27,7 @@ beforeAll(async () => {
     sim = instance.exports;
 }, TIMEOUT_MS);
 
-function runOneScenario({ equity, months = 12, budget, ltv, marginCallLTV = 0.6, annualRate = 0, growth = 0, withDcaTwin = 0 }) {
+function runOneScenario({ equity, months = 12, budget, ltv, marginCallLTV = 0.6, annualRate = 0, growth = 0, withDcaTwin = 0, minEquityToBorrow = 0 }) {
     const { memory, getInputPtr, getDepositsPtr, getLtvSchedulePtr, getOutputPtr, runSimulation } = sim;
 
     const config = new Float64Array(memory.buffer, getInputPtr(), 20);
@@ -43,6 +43,7 @@ function runOneScenario({ equity, months = 12, budget, ltv, marginCallLTV = 0.6,
     config[8] = 1; // scenarios
     config[9] = 2; // states: securities, debt
     config[10] = withDcaTwin; // 1: the output ends with the scenario's final DCA twin value
+    config[11] = minEquityToBorrow; // x: below this net worth nothing new is borrowed
 
     const ltvAt = typeof ltv === 'function' ? ltv : () => ltv;
     new Float64Array(memory.buffer, getDepositsPtr(), months + 1).fill(budget);
@@ -206,6 +207,80 @@ describe('leveraged DCA monthly step', { timeout: TIMEOUT_MS }, () => {
         });
         expect(debt[12]).toBe(0);
         expect(securities[12] - debt[12]).toBe(dcaTwin);
+    });
+
+    it('takes no initial loan below the minimum equity to borrow, and buys only with cash', async () => {
+        // x = 5,000, equity 1,000 at 50%: no loan, S = 1,000, D = 0. Each month B = 100 lands
+        // as cash (D = −100); net worth 1,100 and up stays below x, so the cash buys, unborrowed:
+        // plain DCA, S = 1,000 + 100 × month, D = 0.
+        const { securities, debt } = await runOneScenario({ equity: 1000, budget: 100, ltv: 0.5, minEquityToBorrow: 5000 });
+        securities.forEach((value, month) => expect(value).toBeCloseTo(1000 + 100 * month, 6));
+        expect(debt.every((value) => value === 0)).toBe(true);
+    });
+
+    it('takes the initial loan at exactly the minimum equity to borrow', async () => {
+        // Equity 5,000 = x at 50%: S = 10,000, D = 5,000. Month 1: D = 4,900, net worth 5,100 ≥ x;
+        // A = 0.6 × 10,000 − 4,900 = 1,100, buying power 2,750 ≥ C = 200: S = 10,200, D = 5,100.
+        const { securities, debt } = await runOneScenario({ equity: 5000, budget: 100, ltv: 0.5, minEquityToBorrow: 5000 });
+        expect(securities[0]).toBeCloseTo(10000, 6);
+        expect(debt[0]).toBeCloseTo(5000, 6);
+        expect(securities[1]).toBeCloseTo(10200, 6);
+        expect(debt[1]).toBeCloseTo(5100, 6);
+    });
+
+    it('borrows again once net worth reaches the minimum equity to borrow', async () => {
+        // Equity 4,999, just below x = 5,000: no loan, S = 4,999, D = 0. Month 1: D = −100,
+        // net worth 5,099 ≥ x: A = 0.6 × 4,999 + 100 = 3,099.4, buying power 7,748.5 ≥ C = 200,
+        // bought on margin, cash first: S = 5,199, D = 100.
+        const { securities, debt } = await runOneScenario({ equity: 4999, budget: 100, ltv: 0.5, minEquityToBorrow: 5000 });
+        expect(securities[0]).toBeCloseTo(4999, 6);
+        expect(debt[0]).toBeCloseTo(0, 6);
+        expect(securities[1]).toBeCloseTo(5199, 6);
+        expect(debt[1]).toBeCloseTo(100, 6);
+    });
+
+    it('below the minimum equity to borrow, repays debt and sells nothing', async () => {
+        // Equity 6,000 at 50%: S = 12,000, D = 6,000; the market falls 10% a month.
+        // Month 1: S = 10,800, D = 5,900, LTV 54.6% ≤ 60%: no call. Net worth 4,900 < x = 5,000:
+        // nothing is borrowed, and no cash is left to buy with: S stays 10,800.
+        // Month 2: S = 9,720, D = 5,800, LTV 59.7%: no call, no buy.
+        const below = await runOneScenario({
+            equity: 6000,
+            budget: 100,
+            ltv: 0.5,
+            growth: 12 * Math.log(0.9),
+            minEquityToBorrow: 5000
+        });
+        expect(below.securities[1]).toBeCloseTo(10800, 6);
+        expect(below.debt[1]).toBeCloseTo(5900, 6);
+        expect(below.securities[2]).toBeCloseTo(9720, 6);
+        expect(below.debt[2]).toBeCloseTo(5800, 6);
+
+        // With no minimum, month 1 buys on margin: A = 6,480 − 5,900 = 580, buying power
+        // 1,450 ≥ C = 200: S = 11,000, D = 6,100.
+        const without = await runOneScenario({ equity: 6000, budget: 100, ltv: 0.5, growth: 12 * Math.log(0.9) });
+        expect(without.securities[1]).toBeCloseTo(11000, 6);
+        expect(without.debt[1]).toBeCloseTo(6100, 6);
+    });
+
+    it('below the minimum equity to borrow, buys with the cash the deposit leaves after repaying debt', async () => {
+        // Equity 5,000 = x at 20%: S = 6,250, D = 1,250. No margin-call limit; the market halves
+        // monthly. Month 1: S = 3,125, D = 1,250 − 1,000 = 250, net worth 2,875 < x: no buy.
+        // Month 2: S = 1,562.5, D = 250 − 1,000 = −750: the 750 of cash buys, S = 2,312.5, D = 0.
+        const { securities, debt } = await runOneScenario({
+            equity: 5000,
+            budget: 1000,
+            ltv: 0.2,
+            marginCallLTV: 0,
+            growth: 12 * Math.log(0.5),
+            minEquityToBorrow: 5000
+        });
+        expect(securities[0]).toBeCloseTo(6250, 6);
+        expect(debt[0]).toBeCloseTo(1250, 6);
+        expect(securities[1]).toBeCloseTo(3125, 6);
+        expect(debt[1]).toBeCloseTo(250, 6);
+        expect(securities[2]).toBeCloseTo(2312.5, 6);
+        expect(debt[2]).toBeCloseTo(0, 6);
     });
 
     it('caps the purchasing LTV at 99%', async () => {

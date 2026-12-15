@@ -12,10 +12,10 @@ compares each level with plain DCA and judges none (Rule 2,
 the docs and copy lead the code
 ([DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)).
 
-State, checked 2026-12-15: `dev` at `cb7796a` (the worker limit, #25),
-pushed, 27 commits ahead of `origin/main` and 0 behind; Tests passed on
-that push (run 49638147717). Uncommitted: the 50-year maximum, V #26
-(`temp/commit-message-V.txt`), which carries this plan. The issues on
+State, checked 2026-12-15: `dev` at `f8d9695` (the 50-year maximum, #26),
+pushed, 28 commits ahead of `origin/main` and 0 behind; Tests passed on
+that push (run 49648071539). Uncommitted: this plan and
+`docs/long_term_plan.md` (`temp/commit-message-docs.txt`). The issues on
 `dev` close when the release reaches `main` (`temp/gh/pr-release.md`
 lists them). The open work's issues: H #18, J #13, D #12;
 #20 is in [long-term project 3](long_term_plan.md).
@@ -25,12 +25,11 @@ evidence.
 
 ## Commits
 
-- **V. The Simulation Period goes up to 50 years** (V.1), #26: written,
-  uncommitted; its tests haven't run yet.
-- **Release `v0.4.0`**: next, once V is pushed. You open the pull request
-  `dev` into `main`: the agent's `gh` account, `minh-granitemfo`, only
-  has READ on this repo, so GitHub refuses it (2026-12-15). It merges
-  once its checks pass and your page checks are done (Your steps).
+- **Release `v0.4.0`**: next. You open the pull request `dev` into
+  `main`: the agent's `gh` account, `minh-granitemfo`, only has READ on
+  this repo, and GitHub refused its attempt ("must be a collaborator",
+  2026-12-15). It merges once its checks pass and your page checks are
+  done (Your steps).
 
 After the release:
 
@@ -54,8 +53,8 @@ After the release:
 
 ### Now
 
-- Commit and push the 50-year maximum (`temp/commit-message-V.txt`). CI
-  runs the tests on the push.
+- Commit and push this plan and `docs/long_term_plan.md`
+  (`temp/commit-message-docs.txt`).
 - Then open the release's pull request, `dev` into `main`, signed in to
   GitHub as `vibqetowi`, with `temp/gh/pr-release.md` as its text. It runs
   the tests and the benchmark.
@@ -85,10 +84,9 @@ release; tell me which fail:
   mode an Initial Deposit below it gives every level the same results
   as 0% until net worth reaches it.
 
-### Release `v0.4.0`, after the push and the page checks
+### Release `v0.4.0`, after the page checks
 
-- Merge the pull request with a merge commit, once both its jobs pass on
-  V's commit. Report a failed `performance` job: it is the first run of
+- Merge the pull request with a merge commit, once both its jobs pass. Report a failed `performance` job: it is the first run of
   the jump and 50-year configurations, and the 50-year one needs about 8%
   more memory than the 30-year one
   ([review, section 7](architecture-review.md#7-required-invariants)), so
@@ -109,8 +107,7 @@ release; tell me which fail:
 
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
-| V.1 | The longest Simulation Period is 50 years. | [x] | Your instruction (2026-12-15): "just 50 years max, arbitrarily". | |
-| Scope | The release holds what is on `dev`, plus V; H, J, D and I come after it, and so does the shared-paths question (long-term project 3). | [x] | Your instructions (2026-12-14): only the critical path goes in a release. J.1's bug (crash risk counted twice) is in the live v0.3.0 too, so releasing without it makes nothing worse. | |
+| Scope | The release holds what is on `dev`; H, J, D and I come after it, and so does the shared-paths question (long-term project 3). | [x] | Your instructions (2026-12-14): only the critical path goes in a release. J.1's bug (crash risk counted twice) is in the live v0.3.0 too, so releasing without it makes nothing worse. | |
 | J.4 | Wu's fitted jumps as the Standard mode's Merton defaults (J4-A): λ 0.2029, μ −0.0560, σ 0.0886. | [x] | Your answer. H moves before J. | |
 | J.1 | The growth and volatility inputs are the whole model's: with jumps on, the diffusion's drift and variance are reduced by the jumps' own. | [x] | Bug fix: the defaults are Wu's whole-model figures and the engine adds jumps on top uncompensated, counting crash risk twice (J in full). Wu's own eq. (1) compensates the drift this way. | |
 | D.1 | The reserve input, % of the monthly budget, default 0%. | [x] | Your instruction. | |
@@ -128,20 +125,10 @@ release; tell me which fail:
 
 ## The items in full
 
-### V. The Simulation Period goes up to 50 years (V.1)
-
-- V.1 `config.js`: `SIMULATION_YEARS_LIMIT` (50) caps
-  `deriveMaxSimulationYears`, which still returns fewer years when a
-  higher run count's runs don't fit the buffers (49 at 20,000). The page's
-  message for a longer period (`scripts/calculatorHandler.js`) drops its
-  memory reason. Tests: `tests/unit/config.test.js`,
-  `tests/unit/inputValidation.test.js`. Docs: DataFlow.md, the review's
-  finding 1 and section 7.
-
 ### H. Merton inputs reach the engine (H.1 to H.3, H.5)
 
 - H.1 `assembly/contracts.ts`: `CONFIG_JUMP_LAMBDA`, `CONFIG_JUMP_MU`,
-  `CONFIG_JUMP_SIGMA` (12 to 14, the next free indices: 11 is M's
+  `CONFIG_JUMP_SIGMA` (12 to 14, the next free indices: 11 is
   `CONFIG_MIN_EQUITY_TO_BORROW`);
   `scripts/simulationWorker.js` (`marshalInputs`) writes them;
   `scripts/calculatorHandler.js` reads the three inputs (Standard mode:

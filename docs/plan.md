@@ -12,24 +12,23 @@ compares each level with plain DCA and judges none (Rule 2,
 the docs and copy lead the code
 ([DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)).
 
-State, checked 2026-12-15: `dev` at `70e8db8`, even with `origin/dev`,
-22 commits ahead of `origin/main` and 0 behind; Tests passed on that
-push. Uncommitted: docs only (this plan and the `/review`). Fifteen
-issues have landed on `dev` and close when the release reaches `main`
-(`temp/gh/pr-release.md` lists them). The open work's issues: H #18,
-J #13, D #12; #20 is in [long-term project 3](long_term_plan.md); N and
-P have none yet (drafts `temp/gh/new-n.md` and `temp/gh/new-p.md`, for
-a `/gh`). `temp/survival-rate-report.md` (another session's study of the market
+State, checked 2026-12-15: `dev` at `20dbbeb`, 23 commits ahead of
+`origin/main` and 0 behind; Tests passed on that push. Uncommitted: N.
+Fifteen issues have landed on `dev` and close when the release reaches
+`main` (`temp/gh/pr-release.md` lists them). The open work's issues:
+N #23, P #24, H #18, J #13, D #12; #20 is in
+[long-term project 3](long_term_plan.md).
+`temp/survival-rate-report.md` (another session's study of the market
 model) and `temp/wu-2003.pdf`, `temp/hanson-westman-2002.pdf` are J's
 evidence.
 
 ## Commits
 
-- **N. Backend tests** (N.1 to N.7): next, signed off, waiting for
-  `/go N`. Tests of `sim.wasm` and `stats.wasm` for what the page shows
-  and no test covers today. Tests only: no code changes.
-- **P. The benchmark, comparable between releases** (P.1 to P.5):
-  after N; signed off, then `/go P`.
+- **N. Backend tests**, #23: landed, uncommitted, not yet run (CI runs
+  them on the push). `tests/unit/assembly/math.test.js` and
+  `stats.test.js`; no code changes.
+- **P. The benchmark, comparable between releases** (P.1 to P.5), #24:
+  next, signed off, waiting for `/go P`.
 - **Release `v0.4.0`**: after N and P. `dev` holds `origin/main`'s tip
   (0 behind), so no rebase: pull request `dev` into
   `main`, merge commit, tag (Your steps).
@@ -57,6 +56,9 @@ After the release:
 
 ### Now
 
+- Commit and push N (`temp/commit-message-N.txt`), then report a failed
+  Tests run: the new tests have not run anywhere before it.
+
 Checks of what has landed, on the page (`npm run dev`), before the
 release; tell me which fail:
 
@@ -78,8 +80,8 @@ release; tell me which fail:
 ### Release `v0.4.0`, after N and P are committed and pushed
 
 - `/gh` opens the pull request `dev` into `main`
-  (`temp/gh/pr-release.md`, which gains N's and P's lines once they
-  land). Merge it with a merge commit; report a
+  (`temp/gh/pr-release.md`, which gains P's line once it
+  lands). Merge it with a merge commit; report a
   failed `performance` job (its first run since #8's fix). After the
   merge, check in Actions that "Deploy Jekyll …" ran after Tests on
   `main`, then tag `v0.4.0`.
@@ -94,13 +96,6 @@ release; tell me which fail:
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
 | Scope | The release holds what is on `dev`, plus N and P; H, J, D and I come after it, and so does the shared-paths question (long-term project 3). | [x] | Your instructions (2026-12-14): only the critical path goes in a release, and no pull request until the backend's tests and the benchmark are written. J.1's bug (crash risk counted twice) is in the live v0.3.0 too, so releasing without it makes nothing worse. | |
-| N.1 | `sim.wasm`'s GBM month: the log factor's mean and spread match the model's. | [x] | Your instruction (backend tests). No unit test runs volatility above 0 (`math.test.js:38`). Statistical and deterministic: the WASM's seed is fixed (`seed: () => 0.5`). | |
-| N.2 | `sim.wasm`'s Merton provider: today's jump frequency and size. | [x] | Your answer: test it now, since v0.4.0 ships it; H rewrites the test. Provider 1 is never run in a unit test today. | |
-| N.3 | Interest accrues at prime plus spread. | [x] | Your instruction. Every test sets the spread to 0 (`math.test.js:36`). | |
-| N.4 | Each month uses its own deposit; an unknown provider raises. | [x] | Your instruction. The tests fill one deposit for every month (`math.test.js:49`); `math.ts:100`'s error is untested. | |
-| N.5 | `stats.wasm` deflates by inflation before judging outcomes. | [x] | Your instruction. Every stats test uses month 0 and 0% inflation (`stats.test.js:65`, `:71`). | |
-| N.6 | `stats.wasm`'s median and survival rate. | [x] | Your instruction. The page shows both (`calculatorHandler.js:347-348`). p90, mean, standard deviation and the mean paths stay untested: the page reads none, and long-term project 3 cuts them. | |
-| N.7 | A test that every level runs on plain DCA's own market paths. | [x] | Your answer. Every comparison the page makes rests on it, and no test shows it ([gap audit](gap-audit.md), 3). | |
 | P.1 | The benchmark runs fixed configs instead of random ones. | [x] | Your answer: speed, comparable between releases. | |
 | P.2 | Each config runs several times; the report gives mean and range per config. | [x] | Follows from P.1. | |
 | P.3 | The report goes to `temp/test-results/`. | [x] | Follows from development-shared.md, Generated files (long-term project 1's benchmark row, pulled forward since P touches the file). | |
@@ -122,46 +117,6 @@ release; tell me which fail:
 | I.2 | DataFlow.md marks each section Implemented, Planned (commit) or Long-term; the other oscillators and the stochastic prime are parked as one long-term project; the deposit-model part of the function names is cut. | [x] | Your answer: "other oscillators are parked". | |
 
 ## The items in full
-
-### N. Backend tests (N.1 to N.7)
-
-What exists, checked at `70e8db8`: `tests/unit/assembly/math.test.js`
-(18 cases: the monthly step at zero volatility, provider 0 only, one
-scenario, spread 0, one deposit for all months),
-`tests/unit/assembly/stats.test.js` (6 cases: the histogram and the
-outcomes at month 0, 0% inflation), and
-`tests/integration/orchestrator-worker-wasm.test.js` (6 cases through
-the worker). Every assertion's expected value is worked out by hand from
-the model (development-shared.md, Assertions). A statistical assertion
-takes its expected value from the model's formula and its tolerance
-from the sample's standard error (4 SE): the seed is fixed, so the test
-is deterministic, and the tolerance is the sampling error the formula
-predicts, not a fudge.
-
-- N.1 `tests/unit/assembly/math.test.js`: 10,000 scenarios of 1 month,
-  ltv 0, no deposit, growth 10%, volatility 20%: the mean of
-  ln(S₁/S₀) is (0.10 − 0.02)/12 and its standard deviation
-  0.20/√12, each within 4 standard errors.
-- N.2 same file: provider 1 at volatility 0, growth 0, no deposit, ltv
-  0, 10,000 scenarios of 12 months: the share of months whose factor
-  isn't 1 is 1/96 within 4 SE; every such factor is in [0.70, 0.85].
-  H rewrites this test with H.2's model.
-- N.3 same file: debt 1,000, prime 5%, spread 1%: after one month,
-  1,000 × (1 + 0.06/12) before the deposit.
-- N.4 same file: a deposits schedule of 100, 200, 300 shows each month's
-  own deposit; provider 2 throws.
-- N.5 `tests/unit/assembly/stats.test.js`: 12 months, inflation 10%:
-  nominal 110 against real deposits 100 is real 100, Ruin (equality is
-  not survival); nominal 111 is Profit or Sucker by its twin, deflated
-  the same way.
-- N.6 same file: on the existing ten runs, median index
-  i32(10 × 50 / 100) = 5, the sixth sorted run, 150; survival 7 of 10,
-  70% (three Ruin).
-- N.7 `tests/unit/assembly/math.test.js`: volatility 20%, provider 1,
-  one seed, two fresh `sim.wasm` instances, at 0% and at 40%: each
-  run's final DCA twin at 40% equals the 0% run's final securities.
-
-Docs: with N.7, gap 3 leaves `docs/gap-audit.md`; else none. `build/` is unchanged: N adds no code.
 
 ### P. The benchmark, comparable between releases (P.1 to P.5)
 
@@ -234,6 +189,8 @@ are taken from the Benchmarking guide at `/go P`.
   each month a jump arrives with probability `1 − e^(−λ/12)`, its factor
   `exp(μ + σ·Z)`. Rebuild `build/` (your step).
 - H.3 tests: `tests/unit/` (the request carries the three inputs);
+  `tests/unit/assembly/math.test.js` (its test of the 1/96 jump is
+  rewritten for H.2's model);
   `tests/integration/orchestrator-worker-wasm.test.js` (λ = 0 matches no
   jumps). Docs: DataFlow.md, math's Configuration. Code comments made
   false by H.1 go: `index.html:179-180` ("Aspirational … still

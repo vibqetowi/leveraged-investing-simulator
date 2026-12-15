@@ -1,7 +1,12 @@
 /**
  * The monthly step of leveraged DCA (assembly/math.ts, docs/DataFlow.md "Monthly Step Order"),
- * run through the committed build/sim.wasm on one scenario with zero volatility and no jumps,
- * so every month's market factor is exp(growth / 12) and every value below is worked out by hand.
+ * and the market paths it runs on, through the committed build/sim.wasm.
+ *
+ * - "leveraged DCA monthly step": one scenario with zero volatility and no jumps, so every
+ *   month's market factor is exp(growth / 12) and every value below is worked out by hand.
+ * - "market paths": many scenarios with volatility or jumps. Each expected value comes from the
+ *   model's formula, and its tolerance is 4 standard errors of the sample. Each run has its own
+ *   instance and a fixed seed, so its draws don't depend on the tests before it.
  *
  * m is the margin-call LTV, S securities, D debt, B the month's deposit, L the purchasing LTV.
  */
@@ -13,56 +18,88 @@ import { beforeAll, describe, expect, it } from 'vitest';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const RAW_HEADER_SIZE = 9;
 const GBM_WITHOUT_JUMPS = 0;
+const GBM_WITH_MERTON_JUMPS = 1;
 
-// Each instance allocates sim.wasm's 24M-value output buffer (192 MB), so the file shares one:
-// runSimulation resets the state at month 0, and runOneScenario writes every input it reads.
+// Each instance allocates sim.wasm's 24M-value output buffer (192 MB), so the monthly-step tests
+// share one: runSimulation resets the state at month 0, and runScenarios writes every input it reads.
 // The integration tests' timeout (TIMEOUT_MS): under the full suite their workers compete for the machine.
 const TIMEOUT_MS = 60000;
+let simModule = null;
 let sim = null;
 
 beforeAll(async () => {
-    const { instance } = await WebAssembly.instantiate(fs.readFileSync(path.join(ROOT, 'build/sim.wasm')), {
-        env: { abort: () => {}, seed: () => 0.5 }
-    });
-    sim = instance.exports;
+    simModule = await WebAssembly.compile(fs.readFileSync(path.join(ROOT, 'build/sim.wasm')));
+    sim = await instantiateSim();
 }, TIMEOUT_MS);
 
-function runOneScenario({ equity, months = 12, budget, ltv, marginCallLTV = 0.6, annualRate = 0, growth = 0, withDcaTwin = 0, minEquityToBorrow = 0 }) {
-    const { memory, getInputPtr, getDepositsPtr, getLtvSchedulePtr, getOutputPtr, runSimulation } = sim;
+// A fresh sim.wasm, its Math.random seeded with 0.5. An AssemblyScript error calls abort with a
+// pointer to its message: UTF-16, its length in bytes just before it.
+async function instantiateSim() {
+    let memory = null;
+    const abort = (message) => {
+        const byteLength = new Uint32Array(memory.buffer, message - 4, 1)[0];
+        throw new Error(String.fromCharCode(...new Uint16Array(memory.buffer, message, byteLength / 2)));
+    };
+    const instance = await WebAssembly.instantiate(simModule, { env: { abort, seed: () => 0.5 } });
+    memory = instance.exports.memory;
+    return instance.exports;
+}
+
+// budget and ltv are one value for every month, or a function of the month.
+function runScenarios(exports, {
+    equity, months = 12, budget, ltv, marginCallLTV = 0.6, annualRate = 0, spread = 0, growth = 0, volatility = 0,
+    withDcaTwin = 0, minEquityToBorrow = 0, scenarios = 1, providerId = GBM_WITHOUT_JUMPS
+}) {
+    const { memory, getInputPtr, getDepositsPtr, getLtvSchedulePtr, getOutputPtr, runSimulation } = exports;
 
     const config = new Float64Array(memory.buffer, getInputPtr(), 20);
     config.fill(0);
     config[0] = equity;
-    config[1] = 0; // spread
+    config[1] = spread;
     config[2] = annualRate; // prime
-    config[3] = 0; // volatility
+    config[3] = volatility;
     config[4] = growth;
     config[5] = marginCallLTV;
     config[6] = months / 12;
     config[7] = 0; // inflation
-    config[8] = 1; // scenarios
+    config[8] = scenarios;
     config[9] = 2; // states: securities, debt
-    config[10] = withDcaTwin; // 1: the output ends with the scenario's final DCA twin value
+    config[10] = withDcaTwin; // 1: the output ends with each scenario's final DCA twin value
     config[11] = minEquityToBorrow; // x: below this net worth nothing new is borrowed
 
-    const ltvAt = typeof ltv === 'function' ? ltv : () => ltv;
-    new Float64Array(memory.buffer, getDepositsPtr(), months + 1).fill(budget);
-    new Float64Array(memory.buffer, getLtvSchedulePtr(), months + 1).set(
-        Array.from({ length: months + 1 }, (_, month) => ltvAt(month))
-    );
+    const points = months + 1;
+    const schedule = (value) => Array.from({ length: points }, (_, month) => (typeof value === 'function' ? value(month) : value));
+    new Float64Array(memory.buffer, getDepositsPtr(), points).set(schedule(budget));
+    new Float64Array(memory.buffer, getLtvSchedulePtr(), points).set(schedule(ltv));
 
-    const size = runSimulation(GBM_WITHOUT_JUMPS);
+    const size = runSimulation(providerId);
     const output = new Float64Array(memory.buffer, getOutputPtr(), size);
-    // Copied out, so a later run on the shared instance can't change them.
-    const state = (index) => Array.from(output.subarray(RAW_HEADER_SIZE + index * (months + 1), RAW_HEADER_SIZE + (index + 1) * (months + 1)));
-    const tensorEnd = RAW_HEADER_SIZE + 2 * (months + 1);
+    const tensorEnd = RAW_HEADER_SIZE + 2 * scenarios * points;
+    // Copied out, so a later run on the same instance can't change them.
+    const path = (state, scenario) => {
+        const start = RAW_HEADER_SIZE + (state * scenarios + scenario) * points;
+        return Array.from(output.subarray(start, start + points));
+    };
     return {
-        securities: state(0),
-        debt: state(1),
         size,
-        dcaTwin: size > tensorEnd ? output[tensorEnd] : undefined
+        runs: Array.from({ length: scenarios }, (_, scenario) => ({
+            securities: path(0, scenario),
+            debt: path(1, scenario),
+            dcaTwin: size > tensorEnd ? output[tensorEnd + scenario] : undefined
+        }))
     };
 }
+
+function runOneScenario(inputs) {
+    const { size, runs } = runScenarios(sim, inputs);
+    return { size, ...runs[0] };
+}
+
+const mean = (values) => values.reduce((total, value) => total + value, 0) / values.length;
+
+// Each month's market factor S(t) / S(t − 1), over every run: with no debt and no deposit,
+// nothing else moves securities.
+const monthlyFactors = (runs) => runs.flatMap(({ securities }) => securities.slice(1).map((value, index) => value / securities[index]));
 
 describe('leveraged DCA monthly step', { timeout: TIMEOUT_MS }, () => {
     it('buys B / (1 − L) on margin each month; at 0% interest in a flat market the LTV stays at L', async () => {
@@ -288,5 +325,99 @@ describe('leveraged DCA monthly step', { timeout: TIMEOUT_MS }, () => {
         const { securities, debt } = await runOneScenario({ equity: 10, budget: 0, ltv: 0.995, marginCallLTV: 0 });
         expect(securities[0]).toBeCloseTo(1000, 6);
         expect(debt[0]).toBeCloseTo(990, 6);
+    });
+
+    it('charges interest at prime plus the spread', async () => {
+        // 5% prime + 1% spread is 0.5% a month: D = 1,000 × 1.005 = 1,005, then × 1.005 = 1,010.025.
+        // S = 2,000, LTV about 50.5%: no margin call, and no deposit.
+        const { securities, debt } = await runOneScenario({ equity: 1000, budget: 0, ltv: 0.5, annualRate: 0.05, spread: 0.01 });
+        expect(debt[0]).toBeCloseTo(1000, 6);
+        expect(debt[1]).toBeCloseTo(1005, 6);
+        expect(debt[2]).toBeCloseTo(1010.025, 6);
+        expect(securities[2]).toBeCloseTo(2000, 6);
+    });
+
+    it('deposits each month\'s own amount, in the account and in the DCA twin', async () => {
+        // A flat market at 0%: 1,000, then + 100, + 200, + 300. Month 0's 999 is never deposited:
+        // the equity is the first deposit.
+        const { securities, dcaTwin } = await runOneScenario({
+            equity: 1000,
+            months: 3,
+            budget: (month) => [999, 100, 200, 300][month],
+            ltv: 0,
+            withDcaTwin: 1
+        });
+        expect(securities).toEqual([1000, 1100, 1300, 1600]);
+        expect(dcaTwin).toBe(1600);
+    });
+
+    it.each([-1, 2])('refuses provider %i, just outside the two that exist', async (providerId) => {
+        expect(() => runOneScenario({ equity: 1000, budget: 100, ltv: 0, providerId })).toThrow('Invalid simulation provider ID');
+    });
+});
+
+describe('market paths', { timeout: TIMEOUT_MS }, () => {
+    const UNLEVERAGED = { equity: 1000, budget: 0, ltv: 0, scenarios: 10000 };
+
+    it('draws GBM months with the model\'s mean and spread', async () => {
+        // Growth 10%, volatility 20%: a month's log factor is normal with mean
+        // (0.10 − 0.20² / 2) / 12 = 0.08 / 12 and standard deviation 0.20 / √12.
+        // 10,000 runs of 12 months are n = 120,000 independent draws. The standard errors are
+        // sd / √n = 0.000167 for the mean and sd / √(2n) = 0.000118 for the standard deviation.
+        // 4 of the first is 0.00067, below the 0.00167 a missing −σ²/2 would shift the mean by.
+        const { runs } = runScenarios(await instantiateSim(), { ...UNLEVERAGED, growth: 0.10, volatility: 0.20 });
+        const logFactors = monthlyFactors(runs).map(Math.log);
+        const n = 120000;
+        expect(logFactors).toHaveLength(n);
+
+        const expectedSd = 0.20 / Math.sqrt(12);
+        const sampleMean = mean(logFactors);
+        const sampleSd = Math.sqrt(mean(logFactors.map((value) => (value - sampleMean) ** 2)));
+        expect(Math.abs(sampleMean - 0.08 / 12)).toBeLessThan(4 * expectedSd / Math.sqrt(n));
+        expect(Math.abs(sampleSd - expectedSd)).toBeLessThan(4 * expectedSd / Math.sqrt(2 * n));
+    });
+
+    it('draws a jump in 1 month of 96, each a uniform 15% to 30% drop', async () => {
+        // No growth and no volatility: a month without a jump has a factor of exactly 1.
+        // The share of months with a jump is p = 1/96, standard error √(p(1 − p) / n).
+        // A jump's factor is uniform on [0.70, 0.85]: mean 0.775, standard deviation 0.15 / √12.
+        const { runs } = runScenarios(await instantiateSim(), { ...UNLEVERAGED, providerId: GBM_WITH_MERTON_JUMPS });
+        const factors = monthlyFactors(runs);
+        const n = 120000;
+        expect(factors).toHaveLength(n);
+
+        const jumps = factors.filter((factor) => factor !== 1);
+        const p = 1 / 96;
+        expect(Math.abs(jumps.length / n - p)).toBeLessThan(4 * Math.sqrt(p * (1 - p) / n));
+        // 1e-12: S(t) / S(t − 1) is the factor up to rounding.
+        expect(Math.min(...jumps)).toBeGreaterThan(0.70 - 1e-12);
+        expect(Math.max(...jumps)).toBeLessThan(0.85 + 1e-12);
+        expect(Math.abs(mean(jumps) - 0.775)).toBeLessThan(4 * (0.15 / Math.sqrt(12)) / Math.sqrt(jumps.length));
+    });
+
+    it('runs every level on plain DCA\'s own market paths', async () => {
+        // One seed, two instances, as two workers of a run: the account at 40% borrows, is
+        // margin-called and skips buys, and none of it may change what the market draws. So run
+        // by run, its DCA twin ends where the 0% level, plain DCA itself, ends: to the last bit,
+        // since both apply the same factors and deposits in the same order.
+        const inputs = {
+            equity: 10000,
+            months: 120,
+            budget: 500,
+            annualRate: 0.12,
+            volatility: 0.30,
+            scenarios: 100,
+            providerId: GBM_WITH_MERTON_JUMPS
+        };
+        const plainDca = runScenarios(await instantiateSim(), { ...inputs, ltv: 0 }).runs;
+        const leveraged = runScenarios(await instantiateSim(), { ...inputs, ltv: 0.4, withDcaTwin: 1 }).runs;
+
+        const finals = plainDca.map(({ securities }) => securities.at(-1));
+        expect(leveraged.map(({ dcaTwin }) => dcaTwin)).toEqual(finals);
+        // The check means something: the runs are different markets, and some account was sold
+        // down to the 60% margin-call LTV.
+        expect(new Set(finals).size).toBe(100);
+        const marginCalled = leveraged.some(({ securities, debt }) => debt.some((value, month) => Math.abs(value / securities[month] - 0.6) < 1e-9));
+        expect(marginCalled).toBe(true);
     });
 });

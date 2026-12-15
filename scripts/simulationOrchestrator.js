@@ -95,6 +95,29 @@ function runStrategyWorker(strategyIndex, inputs, WorkerConstructor = Worker) {
     });
 }
 
+/**
+ * Run the jobs (functions that return a promise) in order, at most `limit` at once: the next
+ * starts when one finishes. Resolves to their results in job order. The first failure rejects,
+ * and no waiting job starts after it.
+ */
+async function runLimited(jobs, limit) {
+    const results = new Array(jobs.length);
+    let nextIndex = 0;
+    const runUntilEmpty = async () => {
+        while (nextIndex < jobs.length) {
+            const index = nextIndex++;
+            try {
+                results[index] = await jobs[index]();
+            } catch (error) {
+                nextIndex = jobs.length;
+                throw error;
+            }
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(limit, jobs.length) }, runUntilEmpty));
+    return results;
+}
+
 const LTV_STEP_INTERVALS = 20;
 const MAX_PURCHASING_LTV_PERCENT = 99;
 
@@ -126,12 +149,15 @@ function generateLTVSteps(maxLTVPercent) {
  * same simulationCount: every strategy, the benchmark included, draws the same market
  * paths. Plain DCA's figures on them (aggregated.plainDca) are what each level is shown
  * beside. options.seed fixes the seed (tests); otherwise each Calculate draws one.
+ * Each worker holds hundreds of MB from start to end, so at most one per core runs at once;
+ * options.maxWorkers sets another limit (tests).
  */
 async function runSimulationWithAdapter(uiInputs, options = {}) {
     const strategyCount = options.strategyCount ?? UI_CONSTANTS.NUM_STRATEGIES;
     const WorkerConstructor = options.WorkerConstructor ?? Worker;
     const simulationCount = options.simulationCountOverride ?? uiInputs.simulationCount;
     const seed = options.seed ?? Math.random();
+    const maxWorkers = options.maxWorkers ?? navigator.hardwareConcurrency;
     const strategyLTVs = generateLTVSteps((uiInputs.maxLTV ?? 0) * 100);
     const actualStrategyCount = Math.max(strategyCount, strategyLTVs.length);
     console.log(`[Integration] Starting simulation with ${actualStrategyCount} workers...`);
@@ -220,10 +246,11 @@ async function runSimulationWithAdapter(uiInputs, options = {}) {
                 }
             }
 
-            // Tier 2: the leveraged strategies, in parallel. Each carries its own DCA twin.
+            // Tier 2: the leveraged strategies, maxWorkers at a time. Each carries its own DCA twin.
             perfMark('tier2-wait-start');
-            const strategyResults = await Promise.all(
-                strategyInputs.slice(1).map((inputs, offset) => runStrategyWorker(offset + 1, inputs, WorkerConstructor))
+            const strategyResults = await runLimited(
+                strategyInputs.slice(1).map((inputs, offset) => () => runStrategyWorker(offset + 1, inputs, WorkerConstructor)),
+                maxWorkers
             );
             perfMark('tier2-wait-end');
             perfMeasure('tier2-wait', 'tier2-wait-start', 'tier2-wait-end');
@@ -250,7 +277,7 @@ async function runSimulationWithAdapter(uiInputs, options = {}) {
             }
             return aggregated;
         } catch (promiseError) {
-            console.error('[Integration] Promise.all() failed:', promiseError);
+            console.error('[Integration] A strategy worker failed:', promiseError);
             throw promiseError;
         }
         

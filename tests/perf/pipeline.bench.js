@@ -9,8 +9,8 @@
  * config.js, at its run count and from one fixed seed, so every release measures the same work:
  *
  * - the default period, with each provider of PROVIDER_ID_MAP;
- * - the longest period the WASM buffers hold at that run count (deriveMaxSimulationYears), with
- *   the Standard Mode's provider.
+ * - the longest period the page allows at that run count (deriveMaxSimulationYears), with the
+ *   Standard Mode's provider.
  *
  * Vitest prints the times and writes them, in ms (mean, min, max ...), to
  * temp/test-results/benchmark/<name>.json. When tests/perf/baseline/<name>.json exists, the last

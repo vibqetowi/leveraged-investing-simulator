@@ -602,7 +602,7 @@ function validateInputs() {
 
     const years = parseFloat(document.getElementById('loanPeriod')?.value);
     if (years > DEFAULT_INPUTS.MAX_LOAN_PERIOD) {
-        alert(`The Simulation Period can be at most ${DEFAULT_INPUTS.MAX_LOAN_PERIOD} years: a longer one doesn't fit the simulator's memory.`);
+        alert(`The Simulation Period can be at most ${DEFAULT_INPUTS.MAX_LOAN_PERIOD} years.`);
         return false;
     }
 

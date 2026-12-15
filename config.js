@@ -107,24 +107,28 @@ function requiredBufferValues(years, simulationCount = UI_CONSTANTS.SIMULATION_C
         + RECORDED_STATE_COUNT * simulationCount * points + simulationCount;
 }
 
+// The longest Simulation Period offered, in years: the author's arbitrary choice.
+const SIMULATION_YEARS_LIMIT = 50;
+
 /**
- * The longest whole Simulation Period, in years, whose run fits the buffers at a run count:
- * 99 at 10,000, since 10 + 2 × 10,000 × (99 × 12 + 1) + 10,000 = 23,790,010 values fit in
- * 24,000,000 and 100 years' 24,030,010 don't.
+ * The longest whole Simulation Period, in years, at a run count: SIMULATION_YEARS_LIMIT, or
+ * fewer when the run wouldn't fit the buffers. At 10,000 runs, 50 years need
+ * 10 + 2 × 10,000 × (50 × 12 + 1) + 10,000 = 12,030,010 of the 24,000,000 values.
  */
 function deriveMaxSimulationYears(simulationCount = UI_CONSTANTS.SIMULATION_COUNT) {
     if (!Number.isInteger(simulationCount) || simulationCount < 1) {
         throw new Error(`The simulation count must be a positive whole number, not ${simulationCount}`);
     }
     let years = 0;
-    while (requiredBufferValues(years + 1, simulationCount) <= WASM_BUFFER_VALUES) years++;
+    while (years < SIMULATION_YEARS_LIMIT
+        && requiredBufferValues(years + 1, simulationCount) <= WASM_BUFFER_VALUES) years++;
     return years;
 }
 
 // Default Input Values
 const DEFAULT_INPUTS = {
     LOAN_PERIOD: STANDARD_MODE_DEFAULTS.PERIOD_YEARS,
-    MAX_LOAN_PERIOD: deriveMaxSimulationYears(), // Longest Simulation Period (years) the buffers hold at the run count
+    MAX_LOAN_PERIOD: deriveMaxSimulationYears(), // Longest Simulation Period (years) at the run count
     MONTHLY_BUDGET: 500,       // Default monthly budget ($)
     STARTING_DEPOSIT: 10000,   // Default collateral value ($)
     STARTING_LTV: 40.0,        // Default max purchasing LTV (%)
@@ -132,13 +136,13 @@ const DEFAULT_INPUTS = {
     CUSTOM_MAX_LTV: 99.0       // Highest max purchasing LTV in Custom Mode (%): 100x leverage; the engine clamps at 0.99
 };
 
-// The page opens on the default period: it must fit the buffers.
+// The page opens on the default period: it must be one the page allows.
 if (DEFAULT_INPUTS.LOAN_PERIOD > DEFAULT_INPUTS.MAX_LOAN_PERIOD) {
     throw new Error(
-        `The default Simulation Period (${DEFAULT_INPUTS.LOAN_PERIOD} years) doesn't fit the WASM buffers ` +
-        `at ${UI_CONSTANTS.SIMULATION_COUNT} runs: ` +
-        `the longest that does is ${DEFAULT_INPUTS.MAX_LOAN_PERIOD}. Reduce the run count, or enlarge ` +
-        `the AssemblyScript buffers and rebuild.`
+        `The default Simulation Period (${DEFAULT_INPUTS.LOAN_PERIOD} years) is longer than the longest allowed ` +
+        `at ${UI_CONSTANTS.SIMULATION_COUNT} runs, ${DEFAULT_INPUTS.MAX_LOAN_PERIOD} years: the lower of ` +
+        `SIMULATION_YEARS_LIMIT (${SIMULATION_YEARS_LIMIT}) and what the WASM buffers hold. Shorten the default, ` +
+        `raise the limit, reduce the run count, or enlarge the AssemblyScript buffers and rebuild.`
     );
 }
 

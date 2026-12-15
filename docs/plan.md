@@ -4,24 +4,20 @@ Goal: **release `v0.4.0`, the first version whose results keep the
 page's promise.** The page asks one question: given a margin account, a
 monthly budget and a horizon, how do the odds of ruin and of beating DCA
 change as more of each purchase is borrowed (`index.html:61-65`)? The
-code that answers it is on `dev`. **No pull request until the backend's
-tests and the benchmark are written** (your instruction): the tests have
-landed, and the benchmark, the test timeout fix and the worker limit are
-written, uncommitted. The release comes next, and the other commits after
-it. The page
+code that answers it is on `dev`, with the backend's tests and the
+benchmark you asked for before any pull request. The release comes next,
+and the other commits after it. The page
 compares each level with plain DCA and judges none (Rule 2,
 [DEVELOPMENT.md, What the project is for](DEVELOPMENT.md#what-the-project-is-for));
 the docs and copy lead the code
 ([DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)).
 
-State, checked 2026-12-15: `dev` at `02040bb` (the backend tests, #23),
-pushed, 24 commits ahead of `origin/main` and 0 behind; Tests passed on
-that push. Uncommitted: the test timeout fix
-(`temp/commit-message-T.txt`), the benchmark (`temp/commit-message-P.txt`)
-and the worker limit (`temp/commit-message-U.txt`), which carries the docs
-audit of the same day. The issues landed on
+State, checked 2026-12-15: `dev` at `cb7796a` (the worker limit, #25),
+pushed, 27 commits ahead of `origin/main` and 0 behind; Tests passed on
+that push (run 49638147717). Uncommitted: the 50-year maximum, V #26
+(`temp/commit-message-V.txt`), which carries this plan. The issues on
 `dev` close when the release reaches `main` (`temp/gh/pr-release.md`
-lists them). The open work's issues: P #24, U #25, H #18, J #13, D #12;
+lists them). The open work's issues: H #18, J #13, D #12;
 #20 is in [long-term project 3](long_term_plan.md).
 `temp/survival-rate-report.md` (another session's study of the market
 model) and `temp/wu-2003.pdf`, `temp/hanson-westman-2002.pdf` are J's
@@ -29,19 +25,12 @@ evidence.
 
 ## Commits
 
-- **P. The benchmark, comparable between releases** (P.1 to P.7), #24:
-  written, uncommitted. Your run of 2026-12-15 timed the 30-year
-  configuration without jumps: mean 33.0 s, 17.3 to 58.5 s over 10 runs,
-  on your machine. The jump and 99-year configurations haven't run.
-- **T. One test timeout for the whole suite** (T.1, T.2): written,
-  uncommitted; the full suite passes on your machine (2026-12-15). No
-  issue.
-- **U. A worker starts only when a core is free for it** (U.1, U.2), #25:
-  written, uncommitted; its tests haven't run yet. It lands after P: its
-  `tests/helpers/orchestratorHarness.js` also drops the option only P's
-  deleted script used.
-- **Release `v0.4.0`**: once these three are pushed. `dev` holds `origin/main`'s tip, so no
-  rebase: pull request `dev` into `main`, merge commit, tag (Your steps).
+- **V. The Simulation Period goes up to 50 years** (V.1), #26: written,
+  uncommitted; its tests haven't run yet.
+- **Release `v0.4.0`**: next, once V is pushed. You open the pull request
+  `dev` into `main`: the agent's `gh` account, `minh-granitemfo`, only
+  has READ on this repo, so GitHub refuses it (2026-12-15). It merges
+  once its checks pass and your page checks are done (Your steps).
 
 After the release:
 
@@ -65,15 +54,18 @@ After the release:
 
 ### Now
 
-- Commit and push, in this order: the test timeout fix
-  (`temp/commit-message-T.txt`), the benchmark
-  (`temp/commit-message-P.txt`; its `git rm` deletes the old script, which
-  the agent's tools can't), the worker limit
-  (`temp/commit-message-U.txt`), which also carries this plan. CI runs
-  the tests on the push; tell me if they fail. CI runs the benchmark on
-  the release's pull request only.
-- Time one calculation again (the 30-year benchmark without jumps; 33.0 s
-  on average before the worker limit) and report the mean.
+- Commit and push the 50-year maximum (`temp/commit-message-V.txt`). CI
+  runs the tests on the push.
+- Then open the release's pull request, `dev` into `main`, signed in to
+  GitHub as `vibqetowi`, with `temp/gh/pr-release.md` as its text. It runs
+  the tests and the benchmark.
+- Report your machine's logical processor count
+  (`[Environment]::ProcessorCount`). It says whether your benchmark runs
+  of 2026-12-15 tested the worker limit: at 20 or more, the limit changes
+  nothing there. The 30-year configuration without jumps, 10 runs each:
+  before the limit, mean 33.0 s (17.3 to 58.5 s); after, mean 34.8 s
+  (29.8 to 49.1 s), ± 3.9 s at 95%. The means don't differ measurably.
+  This doesn't hold up the release.
 
 Checks of what has landed, on the page (`npm run dev`), before the
 release; tell me which fail:
@@ -85,20 +77,22 @@ release; tell me which fail:
 - 💀 (#16), in Custom mode at a high purchasing LTV and a low margin
   call: a level with 💀 runs shows a fourth, black card and a black bar;
   a level without shows three cards.
-- The run count (#21): the Simulation Period goes up to 99 years (the
-  longest the buffers hold at today's 10,000 runs), and
-  methodology Step 3 reads "runs the same 10,000 randomized market
+- The run count (#21, #26): the Simulation Period goes up to 50 years
+  (51 is refused with a message), and methodology Step 3 reads "runs the same 10,000 randomized market
   scenarios".
 - The minimum equity (#17): the Minimum Equity to Borrow input shows
   5000 after Margin Call Threshold, editable in both modes; in Custom
   mode an Initial Deposit below it gives every level the same results
   as 0% until net worth reaches it.
 
-### Release `v0.4.0`, after the three commits are pushed and Tests pass
+### Release `v0.4.0`, after the push and the page checks
 
-- `/gh` opens the pull request `dev` into `main`
-  (`temp/gh/pr-release.md`) and ticks #24 and #25. Merge it with a merge commit; report a
-  failed `performance` job (its first run since #8's fix). After the
+- Merge the pull request with a merge commit, once both its jobs pass on
+  V's commit. Report a failed `performance` job: it is the first run of
+  the jump and 50-year configurations, and the 50-year one needs about 8%
+  more memory than the 30-year one
+  ([review, section 7](architecture-review.md#7-required-invariants)), so
+  whether they fit CI's runner is unknown. After the
   merge, check in Actions that "Deploy Jekyll …" ran after Tests on
   `main`, then tag `v0.4.0`.
 
@@ -106,7 +100,7 @@ release; tell me which fail:
 
 - Download the `performance-report` artifact of the release's pull
   request and copy its JSON files into `tests/perf/baseline/`: they are
-  what the next release is compared with (P.2). They land with the next
+  what the next release is compared with. They land with the next
   commit.
 - `/go H`, then `npm run asbuild` after that round (H changes
   `assembly/math.ts`; the tests load the committed `build/`).
@@ -115,18 +109,8 @@ release; tell me which fail:
 
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
-| Scope | The release holds what is on `dev`, plus P, T and U; H, J, D and I come after it, and so does the shared-paths question (long-term project 3). | [x] | Your instructions (2026-12-14): only the critical path goes in a release, and no pull request until the backend's tests and the benchmark are written. J.1's bug (crash risk counted twice) is in the live v0.3.0 too, so releasing without it makes nothing worse. | |
-| P.1 | The benchmark runs fixed configs instead of random ones. | [x] | Your answer: speed, comparable between releases. | |
-| P.2 | Each config runs several times; the report gives mean and range per config. | [x] | Follows from P.1. | |
-| P.3 | The report goes to `temp/test-results/`. | [x] | Follows from development-shared.md, Generated files (long-term project 1's benchmark row, pulled forward since P touches the file). | |
-| P.4 | No time budget fails CI. | [x] | Your answer: report only. | |
-| P.5 | The benchmark is written as Vitest bench files (P-B), replacing the hand-written script. | [x] | Your answer. Vitest's own docs are read (P in full). | |
-| P.6 | The benchmark times the whole calculation only; the split between simulation time and statistics time goes with the old script. | [x] | Your answer. The total is what a visitor waits for; the split still prints in the browser console under `npm run dev` (`scripts/simulationOrchestrator.js:5-52`). | |
-| P.7 | A benchmark config's name holds the run count, so a changed count starts a new baseline. | [x] | Bug fix in the uncommitted benchmark. | |
-| T.1 | `vitest.config.js` gives every test and hook 60 s. | [x] | Bug fix: the page-loading hooks are the only slow ones left at Vitest's 10 s default (T in full). | |
-| T.2 | The 60 s copies in the WASM and integration tests go. | [x] | Shared value (CLAUDE.md CRAFT-3); follows from T.1. | |
-| U.1 | At most as many workers run at once as the machine has cores; the next starts when one finishes. | [x] | Your instruction: before the pull request, and only this. | |
-| U.2 | After a worker fails, no waiting one starts. | [x] | Follows from U.1: without it, the queue would go on launching workers for a run that has already failed. | |
+| V.1 | The longest Simulation Period is 50 years. | [x] | Your instruction (2026-12-15): "just 50 years max, arbitrarily". | |
+| Scope | The release holds what is on `dev`, plus V; H, J, D and I come after it, and so does the shared-paths question (long-term project 3). | [x] | Your instructions (2026-12-14): only the critical path goes in a release. J.1's bug (crash risk counted twice) is in the live v0.3.0 too, so releasing without it makes nothing worse. | |
 | J.4 | Wu's fitted jumps as the Standard mode's Merton defaults (J4-A): λ 0.2029, μ −0.0560, σ 0.0886. | [x] | Your answer. H moves before J. | |
 | J.1 | The growth and volatility inputs are the whole model's: with jumps on, the diffusion's drift and variance are reduced by the jumps' own. | [x] | Bug fix: the defaults are Wu's whole-model figures and the engine adds jumps on top uncompensated, counting crash risk twice (J in full). Wu's own eq. (1) compensates the drift this way. | |
 | D.1 | The reserve input, % of the monthly budget, default 0%. | [x] | Your instruction. | |
@@ -144,173 +128,15 @@ release; tell me which fail:
 
 ## The items in full
 
-### P. The benchmark, comparable between releases (P.1 to P.7)
+### V. The Simulation Period goes up to 50 years (V.1)
 
-Written, uncommitted, every item below. `tests/perf/pipeline.bench.js`
-replaces `tests/perf/performanceBenchmark.js`, which ran 10 random
-configs once each and is deleted by the commit's `git rm`.
-
-**What Vitest 5 offers** (the repo installs Vitest 5.1.0,
-`package-lock.json:1761`, and tinybench 6.2.3, its bench engine,
-`package-lock.json:1600`). Read in full 2026-12-15, at tag `v5.1.0`:
-`docs/guide/benchmarking.md` and `docs/config/benchmark.md` of
-https://github.com/vitest-dev/vitest, copied to
-`temp/vitest-guide-benchmarking.md` and `temp/vitest-config-benchmark.md`.
-
-- A benchmark is a `bench` fixture inside a regular `test()`, only in
-  files `benchmark.include` matches. Its default,
-  `**/*.{bench,benchmark}.?(c|m)[jt]s?(x)`, already matches
-  `tests/perf/pipeline.bench.js`, so `vitest.config.js` needs no change
-  for it.
-- `benchmark.enabled` defaults to false, so `vitest run` (`npm test`)
-  ignores those files; `vitest bench` runs only them, one at a time.
-- `bench(name, options, fn)`: the options are tinybench's per-function
-  ones, and `writeResult`, a JSON path resolved against the project
-  root, rewritten on every successful run, not written if it throws.
-- `bench.compare(…, options)` takes the run count (`iterations`, `time`)
-  last. `bench.from(name, path)` reads a stored result into it.
-- A baseline is a committed file, generated in one environment,
-  "typically CI": results vary between machines.
-- The config page marks `benchmark` experimental: a Vitest upgrade may
-  change it.
-
-**Settled by the installed code**, read 2026-12-15 (your copies,
-`temp/vitest-dist/chunks/` and `temp/tinybench-dist/index.js`):
-
-- `.run(options)` takes the run count; `bench.compare()` throws on fewer
-  than 2 benchmarks (`index.CZzC1gGg.js:8166`, `:8203`). So a config with
-  no baseline calls `.run()`, one with a baseline `bench.compare()`.
-- tinybench runs until both `time` (default 1,000 ms) and `iterations`
-  (64) are reached, after a warmup of 250 ms and 16 runs
-  (`tinybench-dist/index.js:438`, `:610`). An exact count needs all four
-  set: `{ iterations: 10, time: 0, warmupIterations: 1, warmupTime: 0 }`.
-- A per-benchmark `afterEach` is awaited and untimed (`:421-427`): it
-  terminates each run's workers before the next starts.
-- `writeResult` makes its folder (`index.Di8au7q4.js:4016-4020`); the
-  file has the mean, min and max.
-- A benchmark test times out at 60 s by default
-  (`index.Di8au7q4.js:7501`): each gets an hour, to stop a hang, not as a budget (P.4).
-- `vitest bench` watches in a local terminal (`defaults.B1FCaFfh.js:53`),
-  so `perf` is `vitest bench --run`, or it would never exit.
-
-**Memory:** the 99-year configuration needs about 30% more than the
-30-year one, which ran on your machine
-([review, section 7](architecture-review.md#7-required-invariants)).
-Whether it fits CI's runner shows on the release's pull request.
-
-**Diagram P1, how the benchmark is built (P.5):**
-
-```mermaid
-flowchart LR
-    A["P-A: fix the hand-written script<br/>fixed configs, own repeat loop, own mean and range"] --> AX["a second timing harness beside Vitest's;<br/>no baseline: releases compared by eye"]
-    B["P-B (taken): Vitest bench files<br/>tests/perf/*.bench.js, the same fixed configs"] --> BX["tinybench's statistics (mean, margin, samples);<br/>a stored baseline compared by bench.compare;<br/>npm test unchanged; the script is deleted"]
-```
-
-Why P-B: Vitest is already the test runner and its bench gives
-the statistics and the baseline P-A would hand-write (development-shared.md,
-rule 3, one way to do each thing).
-
-- `tests/helpers/loadConfig.js` loads `config.js` outside the browser,
-  for `tests/unit/config.test.js` and `tests/perf/pipeline.bench.js`.
-- P.1 the configs: the Standard mode's defaults
-  (`config.js`, `DEFAULT_INPUTS`) with each provider, and the longest
-  period (`MAX_LOAN_PERIOD`) at the defaults; one seed. They pass the
-  page's retained percentile, 95 (`config.js`), since the harness's own
-  default is 90 (`tests/helpers/orchestratorHarness.js`). Written in
-  `tests/perf/pipeline.bench.js`, through `tests/helpers/orchestratorHarness.js`;
-  `package.json`'s `perf` becomes `vitest bench --run`;
-  `tests/perf/performanceBenchmark.js` is deleted: the agent's tools can't
-  delete a tracked file, so `git rm` is in the commit steps. A config's
-  name holds its period, its provider and its run count (P.7).
-- P.2 tinybench's samples, with the run count set in the bench file. Each config's result is written by
-  `writeResult` to `temp/test-results/benchmark/<config>.json`, and
-  compared by `bench.compare()` with the last release's,
-  `tests/perf/baseline/<config>.json`, committed from CI's artifact after
-  each release. A config with no baseline file runs alone: so does every
-  config at `v0.4.0`, the first measured. GitHub's runners differ from
-  one run to the next, so a small difference between releases is noise.
-- P.3 `writeResult`'s files are the report, so no JSON reporter:
-  `.github/workflows/test.yml` uploads `temp/test-results/benchmark/`. Docs: DEVELOPMENT.md's Generated files
-  row moves out of pending, and its CI section; the README's perf lines.
-- P.4 No budget; the report is read by you at each release.
-- P.7 `tests/perf/pipeline.bench.js`: a config's name also holds the run
-  count (`30-years-gbm-none-10000-runs`). Without it, a changed
-  `SIMULATION_COUNT` would print the 30-year configs beside a baseline
-  that measured a different amount of work.
-- P.6 `tests/perf/pipeline.bench.js` reports no split. The harness's
-  `perfTracing` option (`tests/helpers/orchestratorHarness.js:38`, `:54`)
-  then has no caller and is cut, in U's commit. The orchestrator's
-  `onPerfTrace` hook (`scripts/simulationOrchestrator.js:270-277`) has
-  none either:
-  `docs/long_term_plan.md`, project 2, takes its removal.
-
-**Diagram P2, the sim and stats split (P.6):**
-
-```mermaid
-flowchart LR
-    A["drop it (taken)"] --> AX["one time per config, all from Vitest;<br/>the split stays in the browser console"]
-    B["keep it"] --> BX["shows which module slowed down;<br/>hand-written averaging beside Vitest's, no baseline for it"]
-```
-
-### T. One test timeout for the whole suite (T.1, T.2)
-
-Your local `npm test`, 2026-12-15 13:10: 6 of 127 tests failed, all with
-"Hook timed out in 10000ms", no assertion failed, 96.22 s in all. CI's
-last run, on `02040bb`, passed all 14 files in 15.28 s (run 49579596845).
-Each failure is the `beforeEach` of one test in its file, the one that
-calls `loadApp()` (`tests/helpers/loadApp.js:26`): `buttons`,
-`loanLtvSync`, `modeToggle`, `navTabs`, `providerSelection`, `smoke`.
-
-Cause: the page loads while the WASM tests compete for the machine, the
-reason the WASM tests already had their own 60 s. The
-six files pass when run without the WASM tests (your run, 2026-12-15).
-Unmeasured: how long the hooks need under the full suite.
-
-- T.1 `vitest.config.js`: `testTimeout: 60000` and `hookTimeout: 60000`,
-  with the reason in a comment. It changes no assertion.
-- T.2 `tests/unit/assembly/math.test.js`, `tests/unit/assembly/stats.test.js`,
-  `tests/integration/orchestrator-worker-wasm.test.js`: their own 60 s
-  (`TIMEOUT_MS`, `60000`) go, since the config gives it. The integration
-  test that runs the pipeline three times keeps its own 120 s.
-
-### U. A worker starts only when a core is free for it (U.1, U.2)
-
-Written, uncommitted. At `02040bb`, all 20 leveraged workers start at once
-after plain DCA's run
-(`scripts/simulationOrchestrator.js:225`), and each holds about 450 MB
-from its start to its end at 30 years
-([review, section 7](architecture-review.md#7-required-invariants)), while
-only as many compute as there are cores. The raw paths stay as they are
-(DEVELOPMENT.md, Efficiency), and `build/` doesn't change.
-
-**Diagram U1, when the workers start:**
-
-```mermaid
-flowchart LR
-    A["before: all 20 at once"] --> AX["20 × 450 MB = 9.0 GB at most,<br/>on any machine"]
-    B["U (taken): one per core,<br/>the next when one finishes"] --> BX["cores × 450 MB at most:<br/>3.6 GB on 8 cores, 1.8 GB on 4;<br/>20 cores or more: as today"]
-```
-
-- U.1 `scripts/simulationOrchestrator.js`: `runLimited(jobs, limit)` runs
-  the jobs in order, at most `limit` at once, and returns their results in
-  order; the leveraged strategies go through it.
-  - U.1.1 The limit is `options.maxWorkers`, else
-    `navigator.hardwareConcurrency`. Each strategy keeps a worker of its
-    own, and its 10-minute timeout counts from its own start.
-  - U.1.2 `tests/helpers/orchestratorHarness.js`: the sandbox gets Node's
-    `navigator`, so the tests and the benchmark run under the same limit as
-    the page.
-- U.2 Same file: the first failure empties the queue. Workers already
-  running are still left to end; stopping them stays in
-  [long-term project 3](long_term_plan.md).
-- Tests: `tests/unit/simulationOrchestrator.test.js`, new, with fake
-  workers: at a limit of 3, never more than 3 alive and all 20 run; results
-  in strategy order when they finish out of order; a limit above 20 starts
-  20; with no limit given, it is the core count; after a failure, none of the
-  waiting ones starts.
-- Docs: DataFlow.md, the request lifecycle's step 3 and
-  simulationOrchestrator.js; the review's findings 1, 2 and 4, and its
-  sections 1, 4, 6 and 7.
+- V.1 `config.js`: `SIMULATION_YEARS_LIMIT` (50) caps
+  `deriveMaxSimulationYears`, which still returns fewer years when a
+  higher run count's runs don't fit the buffers (49 at 20,000). The page's
+  message for a longer period (`scripts/calculatorHandler.js`) drops its
+  memory reason. Tests: `tests/unit/config.test.js`,
+  `tests/unit/inputValidation.test.js`. Docs: DataFlow.md, the review's
+  finding 1 and section 7.
 
 ### H. Merton inputs reach the engine (H.1 to H.3, H.5)
 

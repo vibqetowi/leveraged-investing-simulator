@@ -173,7 +173,7 @@ Merton is a jump-diffusion overlay on an oscillator, not a standalone oscillator
 
 **Output Shape:** `scenarioCount * (monthCount + 1)` values for each recorded state, `securities` then `debt`, then, for a leveraged strategy, `scenarioCount` final `dca_twin` values. Nothing else is recorded per month: a margin call shows in the `securities` and `debt` it leaves.
 
-**Longest run:** the buffers hold 24,000,000 values, and the longest Simulation Period (`MAX_LOAN_PERIOD`, `config.js`) is derived from them and the run count (`deriveMaxSimulationYears`), so the count can change: the longest whole number of years whose leveraged level's tensor and twins, plus stats' 10-value header, fit. At 10,000 runs it is 99 years: `10 + 2 × 10,000 × (99 × 12 + 1) + 10,000` = 23,790,010 values. A default period that doesn't fit stops the page at load.
+**Longest run:** the longest Simulation Period (`MAX_LOAN_PERIOD`, `config.js`) is 50 years, an arbitrary choice (`SIMULATION_YEARS_LIMIT`), or fewer when the run count grows past what the buffers hold (`deriveMaxSimulationYears`): the longest whole number of years whose leveraged level's tensor and twins, plus stats' 10-value header, fit their 24,000,000 values. At 10,000 runs, 50 years need `10 + 2 × 10,000 × (50 × 12 + 1) + 10,000` = 12,030,010 values. A default period longer than that maximum stops the page at load.
 
 ### math
 

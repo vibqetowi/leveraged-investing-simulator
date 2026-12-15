@@ -64,7 +64,7 @@ npm run perf
 
 This project has no bundler or server-side runtime. Production consists of serving the repository as static files.
 
-The live site is deployed by GitHub Pages: when the Tests workflow passes on a push to `main`, `.github/workflows/jekyll-gh-pages.yml` runs `npm ci` and `npm run asbuild`, builds the site with Jekyll (`_config.yml` excludes the sources, `docs/` and dev files), checks that `index.html`, `config.js`, `styles.css` and `build/sim.wasm` are in it, and deploys it. The steps below are for any other static host.
+The live site is deployed by GitHub Pages: when the Tests workflow passes on a push to `main`, `.github/workflows/jekyll-gh-pages.yml` runs `npm ci` and `npm run asbuild`, builds the site with Jekyll (`_config.yml` lists what it leaves out, such as `assembly/` and `docs/`), checks that `index.html`, `config.js`, `styles.css` and `build/sim.wasm` are in it, and deploys it. The steps below are for any other static host.
 
 1. Install dependencies and generate release WebAssembly artifacts:
 

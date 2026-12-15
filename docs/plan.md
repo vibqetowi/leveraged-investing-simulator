@@ -4,40 +4,35 @@ Goal: **release `v0.4.0`, the first version whose results keep the
 page's promise.** The page asks one question: given a margin account, a
 monthly budget and a horizon, how do the odds of ruin and of beating DCA
 change as more of each purchase is borrowed (`index.html:61-65`)? The
-engine runs that strategy (#9), "beating DCA" is measured on the same
-market path (#10), the copy passes its read-through (#11), and each
-level is shown beside plain DCA on the same paths (#14), and the
-histogram shows each outcome's share of all runs (#19). **The critical
-path is done**: all of it is on `dev`, so the release's pull request is
-next. H, J, D and I come after it. The page
+code that answers it is on `dev`. **No pull request until the backend's
+tests and the benchmark are written** (your instruction): N and P are
+the critical path, then the release. H, J, D and I come after it. The page
 compares each level with plain DCA and judges none (Rule 2,
 [DEVELOPMENT.md, What the project is for](DEVELOPMENT.md#what-the-project-is-for));
 the docs and copy lead the code
 ([DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)).
 
-State, checked 2026-12-14: `dev` at `cef1dba`, even with `origin/dev`,
-21 commits ahead of `origin/main`, working tree clean; Tests passed on
-every push.
-On `dev` and waiting for the release: #4 (`ac73b09`), #7 (`20b231a`),
-#6 (`8c1ac7e`), #5 (six commits, `748ec7e` to `2a03138`), #8
-(`a04566a`), #9 (`313516a`), #10 (`33f193e`), #11 (`6c4a2d1`), #14
-(`2a63158`), #15 (`5dba09d`), #19 (`1af6d91`), #22 (`2b14ca8`), #21
-(`820175d`, `c576522`), #16 (`d78d5d8`), #17 (`cef1dba`). Each issue
-has a commit whose message ends with `Closes #<n>` (#5's is `62ccab1`),
-so GitHub closes it when the release reaches `main`. Issues:
-H #18, J #13, D #12; #20 (the pipeline cuts) is
-now part of [long-term project 3](long_term_plan.md). GitHub refused the blocked-by
-links (#16 by #15, #13 by #18: the account lacks the `addBlockedBy`
-permission); each body names its dependency instead.
-`temp/survival-rate-report.md` (another session's study of the market
+State, checked 2026-12-15: `dev` at `70e8db8`, even with `origin/dev`,
+22 commits ahead of `origin/main` and 0 behind; Tests passed on that
+push. Uncommitted: docs only (this plan and the `/review`). Fifteen
+issues have landed on `dev` and close when the release reaches `main`
+(`temp/gh/pr-release.md` lists them). The open work's issues: H #18,
+J #13, D #12; #20 is in [long-term project 3](long_term_plan.md); N and
+P have none yet (drafts `temp/gh/new-n.md` and `temp/gh/new-p.md`, for
+a `/gh`). `temp/survival-rate-report.md` (another session's study of the market
 model) and `temp/wu-2003.pdf`, `temp/hanson-westman-2002.pdf` are J's
 evidence.
 
 ## Commits
 
-- **Release `v0.4.0`**: next. `dev` holds `origin/main`'s tip (0
-  behind), so no rebase: pull request `dev` into `main`, merge commit,
-  tag (Your steps).
+- **N. Backend tests** (N.1 to N.7): next, signed off, waiting for
+  `/go N`. Tests of `sim.wasm` and `stats.wasm` for what the page shows
+  and no test covers today. Tests only: no code changes.
+- **P. The benchmark, comparable between releases** (P.1 to P.5):
+  after N; signed off, then `/go P`.
+- **Release `v0.4.0`**: after N and P. `dev` holds `origin/main`'s tip
+  (0 behind), so no rebase: pull request `dev` into
+  `main`, merge commit, tag (Your steps).
 
 After the release:
 
@@ -62,27 +57,29 @@ After the release:
 
 ### Now
 
-- Load the page (`npm run dev`), run the defaults, and check at 0% and
-  at a leveraged level that the red bars add up to about the Ruin
-  card's share (all of it when every Ruin run is below the 95th
-  percentile), and that the grey outline is plain DCA's (W's check on
-  the page; CI covered its tests).
-- K: load the page in Custom mode at a high purchasing LTV and a low
-  margin call: a level with 💀 runs shows a fourth, black card and a
-  black bar; a level without shows three cards.
-- AA (landed, `c576522`): load the page: the Simulation Period goes up
-  to 99 years, and methodology Step 3 reads "runs the same 10,000
-  randomized market scenarios".
-- M (landed, `cef1dba`, #17): load the page: the Minimum Equity to
-  Borrow input shows 5000 after Margin Call Threshold, editable in both
-  modes; in Custom mode an Initial Deposit below it gives every level
-  the same results as 0% until net worth reaches it.
+Checks of what has landed, on the page (`npm run dev`), before the
+release; tell me which fail:
 
-### Release `v0.4.0`, now
+- The histogram (#19), at the defaults, at 0% and at a leveraged level:
+  the red bars add up to about the Ruin card's share (all of it when
+  every Ruin run is below the 95th percentile), and the grey outline is
+  plain DCA's.
+- 💀 (#16), in Custom mode at a high purchasing LTV and a low margin
+  call: a level with 💀 runs shows a fourth, black card and a black bar;
+  a level without shows three cards.
+- The run count (#21): the Simulation Period goes up to 99 years, and
+  methodology Step 3 reads "runs the same 10,000 randomized market
+  scenarios".
+- The minimum equity (#17): the Minimum Equity to Borrow input shows
+  5000 after Margin Call Threshold, editable in both modes; in Custom
+  mode an Initial Deposit below it gives every level the same results
+  as 0% until net worth reaches it.
 
-- Commit and push the docs (`temp/commit-message-review.txt`), then
-  `/gh` opens the pull request `dev` into `main`
-  (`temp/gh/pr-release.md`). Merge it with a merge commit; report a
+### Release `v0.4.0`, after N and P are committed and pushed
+
+- `/gh` opens the pull request `dev` into `main`
+  (`temp/gh/pr-release.md`, which gains N's and P's lines once they
+  land). Merge it with a merge commit; report a
   failed `performance` job (its first run since #8's fix). After the
   merge, check in Actions that "Deploy Jekyll …" ran after Tests on
   `main`, then tag `v0.4.0`.
@@ -96,8 +93,19 @@ After the release:
 
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
-| Order | The rest of X (#20) stays out of the release, in long-term project 3 (X-A). | [x] | Your answers. Those cuts change no number the page shows, and project 3 replaces the raw tensor they trim. A margin-call figure, when the page shows one, is a counter per run (long_term_plan.md, project 3). | |
-| Scope | The release holds what is on `dev`, nothing more; H, J, D and I come after it, and so does the shared-paths question (long-term project 3). | [x] | Your instruction (2026-12-14): only the critical path goes in a release. J.1's bug (crash risk counted twice) is in the live v0.3.0 too, so releasing without it makes nothing worse. | |
+| Scope | The release holds what is on `dev`, plus N and P; H, J, D and I come after it, and so does the shared-paths question (long-term project 3). | [x] | Your instructions (2026-12-14): only the critical path goes in a release, and no pull request until the backend's tests and the benchmark are written. J.1's bug (crash risk counted twice) is in the live v0.3.0 too, so releasing without it makes nothing worse. | |
+| N.1 | `sim.wasm`'s GBM month: the log factor's mean and spread match the model's. | [x] | Your instruction (backend tests). No unit test runs volatility above 0 (`math.test.js:38`). Statistical and deterministic: the WASM's seed is fixed (`seed: () => 0.5`). | |
+| N.2 | `sim.wasm`'s Merton provider: today's jump frequency and size. | [x] | Your answer: test it now, since v0.4.0 ships it; H rewrites the test. Provider 1 is never run in a unit test today. | |
+| N.3 | Interest accrues at prime plus spread. | [x] | Your instruction. Every test sets the spread to 0 (`math.test.js:36`). | |
+| N.4 | Each month uses its own deposit; an unknown provider raises. | [x] | Your instruction. The tests fill one deposit for every month (`math.test.js:49`); `math.ts:100`'s error is untested. | |
+| N.5 | `stats.wasm` deflates by inflation before judging outcomes. | [x] | Your instruction. Every stats test uses month 0 and 0% inflation (`stats.test.js:65`, `:71`). | |
+| N.6 | `stats.wasm`'s median and survival rate. | [x] | Your instruction. The page shows both (`calculatorHandler.js:347-348`). p90, mean, standard deviation and the mean paths stay untested: the page reads none, and long-term project 3 cuts them. | |
+| N.7 | A test that every level runs on plain DCA's own market paths. | [x] | Your answer. Every comparison the page makes rests on it, and no test shows it ([gap audit](gap-audit.md), 3). | |
+| P.1 | The benchmark runs fixed configs instead of random ones. | [x] | Your answer: speed, comparable between releases. | |
+| P.2 | Each config runs several times; the report gives mean and range per config. | [x] | Follows from P.1. | |
+| P.3 | The report goes to `temp/test-results/`. | [x] | Follows from development-shared.md, Generated files (long-term project 1's benchmark row, pulled forward since P touches the file). | |
+| P.4 | No time budget fails CI. | [x] | Your answer: report only. | |
+| P.5 | The benchmark is written as Vitest bench files (P-B), replacing the hand-written script. | [x] | Your answer. Vitest's own docs are read in full before the code: what P in full says of them comes from search excerpts. | |
 | J.4 | Wu's fitted jumps as the Standard mode's Merton defaults (J4-A): λ 0.2029, μ −0.0560, σ 0.0886. | [x] | Your answer. H moves before J. | |
 | J.1 | The growth and volatility inputs are the whole model's: with jumps on, the diffusion's drift and variance are reduced by the jumps' own. | [x] | Bug fix: the defaults are Wu's whole-model figures and the engine adds jumps on top uncompensated, counting crash risk twice (J in full). Wu's own eq. (1) compensates the drift this way. | |
 | D.1 | The reserve input, % of the monthly budget, default 0%. | [x] | Your instruction. | |
@@ -114,6 +122,103 @@ After the release:
 | I.2 | DataFlow.md marks each section Implemented, Planned (commit) or Long-term; the other oscillators and the stochastic prime are parked as one long-term project; the deposit-model part of the function names is cut. | [x] | Your answer: "other oscillators are parked". | |
 
 ## The items in full
+
+### N. Backend tests (N.1 to N.7)
+
+What exists, checked at `70e8db8`: `tests/unit/assembly/math.test.js`
+(18 cases: the monthly step at zero volatility, provider 0 only, one
+scenario, spread 0, one deposit for all months),
+`tests/unit/assembly/stats.test.js` (6 cases: the histogram and the
+outcomes at month 0, 0% inflation), and
+`tests/integration/orchestrator-worker-wasm.test.js` (6 cases through
+the worker). Every assertion's expected value is worked out by hand from
+the model (development-shared.md, Assertions). A statistical assertion
+takes its expected value from the model's formula and its tolerance
+from the sample's standard error (4 SE): the seed is fixed, so the test
+is deterministic, and the tolerance is the sampling error the formula
+predicts, not a fudge.
+
+- N.1 `tests/unit/assembly/math.test.js`: 10,000 scenarios of 1 month,
+  ltv 0, no deposit, growth 10%, volatility 20%: the mean of
+  ln(S₁/S₀) is (0.10 − 0.02)/12 and its standard deviation
+  0.20/√12, each within 4 standard errors.
+- N.2 same file: provider 1 at volatility 0, growth 0, no deposit, ltv
+  0, 10,000 scenarios of 12 months: the share of months whose factor
+  isn't 1 is 1/96 within 4 SE; every such factor is in [0.70, 0.85].
+  H rewrites this test with H.2's model.
+- N.3 same file: debt 1,000, prime 5%, spread 1%: after one month,
+  1,000 × (1 + 0.06/12) before the deposit.
+- N.4 same file: a deposits schedule of 100, 200, 300 shows each month's
+  own deposit; provider 2 throws.
+- N.5 `tests/unit/assembly/stats.test.js`: 12 months, inflation 10%:
+  nominal 110 against real deposits 100 is real 100, Ruin (equality is
+  not survival); nominal 111 is Profit or Sucker by its twin, deflated
+  the same way.
+- N.6 same file: on the existing ten runs, median index
+  i32(10 × 50 / 100) = 5, the sixth sorted run, 150; survival 7 of 10,
+  70% (three Ruin).
+- N.7 `tests/unit/assembly/math.test.js`: volatility 20%, provider 1,
+  one seed, two fresh `sim.wasm` instances, at 0% and at 40%: each
+  run's final DCA twin at 40% equals the 0% run's final securities.
+
+Docs: with N.7, gap 3 leaves `docs/gap-audit.md`; else none. `build/` is unchanged: N adds no code.
+
+### P. The benchmark, comparable between releases (P.1 to P.5)
+
+What exists: `tests/perf/performanceBenchmark.js` (`npm run perf`),
+run by `test.yml`'s `performance` job on a pull request into `main`
+only. It runs 10 random configs (`:35-51`) through the real orchestrator,
+worker and WASM, once each, and writes `performance-report.log` at the
+root (ignored). Its per-worker sim and stats times already split the two
+modules, so no separate module benchmark is needed.
+
+**What Vitest 5 offers, checked 2026-12-14** (the repo installs Vitest
+5.1.0, `package-lock.json:1761`, and tinybench 6.2.3, Vitest's bench
+engine, `package-lock.json:1600`; docs: https://vitest.dev/guide/benchmarking,
+https://vitest.dev/config/benchmark, https://vitest.dev/guide/migration.md,
+known only from web search excerpts: fetching the pages failed again on
+2026-12-15, so they are read in full before P's code is written):
+
+- A benchmark is a `bench` fixture inside a regular `test()`; v5
+  removed the top-level `bench` import.
+- Benchmark files are picked by `benchmark.include` and run in their own
+  project. `benchmark.enabled` defaults to false, so plain `vitest run`
+  (`npm test`) skips them; `vitest bench` runs only them.
+- Results to a file: `--reporter=json --outputFile=<path>` (v5 removed
+  `--outputJson` and `--compare`). A baseline: `writeResult` saves a
+  result, `bench.from()` reads it back, `bench.compare()` compares, with
+  interleaved iterations to reduce noise.
+- Not settled by those sources: whether v5's benchmarking is still
+  marked experimental (the note found is on the v4 API page).
+
+**Diagram P1, how the benchmark is built (P.5):**
+
+```mermaid
+flowchart LR
+    A["P-A: fix the hand-written script<br/>fixed configs, own repeat loop, own mean and range"] --> AX["a second timing harness beside Vitest's;<br/>no baseline: releases compared by eye"]
+    B["P-B (taken): Vitest bench files<br/>tests/perf/*.bench.js, the same fixed configs"] --> BX["tinybench's statistics (mean, margin, samples);<br/>a stored baseline compared by bench.compare;<br/>npm test unchanged; the script is deleted"]
+```
+
+Why P-B: Vitest is already the test runner and its bench gives
+the statistics and the baseline P-A would hand-write (development-shared.md,
+rule 3, one way to do each thing). The exact CLI flags and config keys
+are taken from the Benchmarking guide at `/go P`.
+
+- P.1 the configs: the Standard mode's defaults
+  (`config.js`, `DEFAULT_INPUTS`) with each provider, and the longest
+  period (`MAX_LOAN_PERIOD`) at the defaults; one seed. They pass the
+  page's retained percentile, 95 (`config.js`), since the harness's own
+  default is 90 (`tests/helpers/orchestratorHarness.js`). Written in
+  `tests/perf/pipeline.bench.js`, through `tests/helpers/orchestratorHarness.js`;
+  `vitest.config.js` sets `benchmark.include`; `package.json`'s `perf`
+  becomes `vitest bench` with the JSON reporter; `tests/perf/performanceBenchmark.js`
+  is deleted.
+- P.2 tinybench's samples; a baseline per config, written by
+  `writeResult` and compared by `bench.compare()`.
+- P.3 the results to `temp/test-results/`; `.github/workflows/test.yml`'s
+  upload path follows. Docs: DEVELOPMENT.md's Generated files row moves
+  out of pending; the README's perf lines.
+- P.4 No budget; the report is read by you at each release.
 
 ### H. Merton inputs reach the engine (H.1 to H.3, H.5)
 
@@ -214,10 +319,10 @@ https://research.library.fordham.edu/crif_working_papers/28/):
 So **12.64% and 13.75% are the whole model's mean and volatility**: a
 GBM matched to the same two moments as the jump-diffusion, crash risk
 inside both. Adding the page's crash overlay on top, uncompensated,
-counts crash risk twice, as the survival report found. `index.html:494`
+counts crash risk twice, as the survival report found. `index.html:498`
 paraphrases Wu §V.A but cites Hanson & Westman (2002), which holds
 neither number (the survival report, section 0, read that PDF).
-`index.html:254`, `:262`, `:404`, `:445`, `:446` and `:494`'s last
+`index.html:253`, `:261`, `:408`, `:449`, `:450` and `:498`'s last
 sentences say 12.6% is a jump-free drift that the jumps pull down to
 about 10%: by Wu's eq. (1), false. In Wu's fit the diffusion drift is
 μ − λg = 12.64% + 1.03% = 13.67%, and the total stays 12.64% (my
@@ -265,8 +370,8 @@ flowchart LR
 - J.2 `config.js`: growth 12.64 and volatility 13.75 stay (Wu, Table II
   A and §V.A); the comments say "whole model, jumps included" and cite
   Wu. `MERTON_PARAMS_DEFAULTS` become λ 0.2029, μ −0.0560, σ 0.0886.
-- J.3 Copy: `index.html:254`, `:262`, `:395`, `:404`, `:445`, `:446`,
-  `:494` (line numbers at `6c4a2d1`; recheck at `/go`) say what the
+- J.3 Copy: `index.html:253`, `:261`, `:404`, `:408`, `:449`, `:450`,
+  `:498` (line numbers at `70e8db8`; recheck at `/go`) say what the
   defaults are, cite Wu instead of Hanson & Westman, and drop the
   "jump-free drift" claim; wording for your sign-off before the `/go`
   that writes it. Docs: DataFlow.md's GBM and Merton sections.
@@ -323,6 +428,6 @@ flowchart LR
   clustering is what drives clustered margin calls, then stochastic
   prime), and the rest (Heston, MS-GARCH, the deposit-model dimension)
   is cut. The page's mentions of Heston and Markov regime-switching
-  (`index.html:406`, `:499-501`) follow in the same commit.
+  (`index.html:412`, `:505-507`) follow in the same commit.
   Recommended: the simulator's question is about account mechanics, and
   every new oscillator multiplies the composites.

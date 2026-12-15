@@ -279,7 +279,8 @@ deployed product, committed on purpose.
 
 What each tool writes today, and where it should go. Rows marked
 **pending** are moved under `temp/` by
-[docs/long_term_plan.md](long_term_plan.md), project 1.
+[docs/long_term_plan.md](long_term_plan.md), project 1, but the benchmark
+report's, by [docs/plan.md](plan.md), commit P.
 
 | Kind | Tool | Location today | Target | Configured in |
 | --- | --- | --- | --- | --- |

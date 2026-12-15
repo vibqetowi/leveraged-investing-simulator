@@ -54,7 +54,7 @@ npm run test:watch
 
 The tests include unit, integration, and browser-DOM smoke coverage. They load the committed artifacts in `build/`, so rebuild WebAssembly with `npm run asbuild` before testing changes to files under `assembly/`, and commit the rebuilt `build/` files with them.
 
-Run the performance benchmark, which runs the full worker and WASM pipeline at production simulation counts and writes a mean/range report to `performance-report.log`:
+Run the performance benchmark, which times the full worker and WASM pipeline on fixed configurations at the production simulation count. It takes minutes, prints each configuration's times beside the last release's when `tests/perf/baseline/` holds them, and writes them to `temp/test-results/benchmark/`:
 
 ```bash
 npm run perf
@@ -92,7 +92,7 @@ Do not deploy only the source files under `assembly/`; the browser loads the com
 - `build/`: generated WASM binaries and JavaScript bindings, committed because GitHub Pages and the tests load them ([build/README.md](build/README.md))
 - `tests/`: Vitest unit (`tests/unit/`) and integration (`tests/integration/`) tests, their helpers (`tests/helpers/`), and the performance benchmark (`tests/perf/`)
 - `asconfig.json`: AssemblyScript compiler targets
-- `vitest.config.js`: which test files Vitest runs
+- `vitest.config.js`: which test files Vitest runs, and their time limits
 - `_config.yml`, `.github/workflows/`: GitHub Pages build and CI ([docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#ci))
 - `docs/`: the architecture, data flow and module contracts (`docs/DataFlow.md`), and the development rules, plan and audits for contributors and the coding agent
 - `tools/`: stand-ins that run Claude-Code-Setup's repo tools on this repo

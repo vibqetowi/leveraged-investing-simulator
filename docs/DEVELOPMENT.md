@@ -66,6 +66,9 @@ rules, rule 10 (Efficient by default); here it means:
   chart-ready; JS reads inputs, marshals, orchestrates and renders, and
   doesn't compute, bin or classify results again. The module contracts
   that apply it are in [DataFlow.md](DataFlow.md#module-contracts).
+- **The raw paths are kept.** The simulation records every run's every
+  month, for maths still to come; it is never cut down to the totals the
+  page shows today.
 - **A chart already drawn is updated in place** (`Plotly.react`), not
   rebuilt.
 
@@ -279,8 +282,7 @@ deployed product, committed on purpose.
 
 What each tool writes today, and where it should go. Rows marked
 **pending** are moved under `temp/` by
-[docs/long_term_plan.md](long_term_plan.md), project 1, but the benchmark
-report's, by [docs/plan.md](plan.md), commit P.
+[docs/long_term_plan.md](long_term_plan.md), project 1.
 
 | Kind | Tool | Location today | Target | Configured in |
 | --- | --- | --- | --- | --- |
@@ -288,7 +290,7 @@ report's, by [docs/plan.md](plan.md), commit P.
 | Test runner's cache | Vitest | `node_modules/.vite/vitest/` (Vitest default) | `temp/cache/vitest/` | **pending**: `vitest.config.js` `cacheDir` |
 | Dev server's dependency cache | Vite | `node_modules/.vite/` (Vite default) | `temp/cache/vite/` | **pending**: no `vite.config.js` yet |
 | Test results | Vitest JSON reporter | `vitest-report.json`, `vitest-summary.json` at the root, committed; nothing in the repo's config writes them | `temp/test-results/` | **pending**: `vitest.config.js` `outputFile` |
-| Benchmark report | `tests/perf/performanceBenchmark.js` | `performance-report.log` at the root (ignored by `*.log`) | `temp/test-results/` | **pending**: `REPORT_PATH` in the script, and the upload path in `.github/workflows/test.yml` |
+| Benchmark times | Vitest `bench` (`npm run perf`) | `temp/test-results/benchmark/<configuration>.json` | the same | `RESULTS_DIR` in `tests/perf/pipeline.bench.js` (Vitest takes the path per benchmark); the upload path in `.github/workflows/test.yml` |
 
 No coverage is configured, and the code writes no logs to disk.
 
@@ -299,9 +301,13 @@ Both workflows are in `.github/workflows/`:
 - **Tests** (`test.yml`), on every push to any branch and every pull
   request, as Branches and releases asks: `npm ci` and `npm test` on
   Node 26. On a pull request into `main` (a release) only, the
-  `performance` job then runs `npm run perf` and uploads
-  `performance-report.log` as an artifact. It does not rebuild the WASM,
-  so it tests the committed `build/` files.
+  `performance` job then runs `npm run perf` and uploads its times as the
+  `performance-report` artifact. After each release the user copies that
+  artifact's JSON files into `tests/perf/baseline/`, and the next
+  release's times are printed beside them; a baseline never comes from
+  another machine. No time fails the job: the user reads the report.
+  Neither job rebuilds the WASM, so they test the committed `build/`
+  files.
 - **Deploy to GitHub Pages** (`jekyll-gh-pages.yml`), when Tests
   completes on `main` (a release merge) and succeeded, and by hand, on
   Node 26: it checks out the commit Tests ran on, then `npm ci`,

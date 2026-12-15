@@ -31,4 +31,4 @@ jobs:
         if: always()
         with:
           name: performance-report
-          path: performance-report.log
+          path: temp/test-results/benchmark/

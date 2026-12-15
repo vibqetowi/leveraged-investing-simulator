@@ -1,8 +1,8 @@
 /**
- * The histogram stats.wasm returns (assembly/stats.ts, docs/DataFlow.md "Histogram"), run
- * through the committed build/stats.wasm on hand-made tensors of one month (month 0, no
- * inflation), so each run's final real wealth is its securities and every share below is
- * worked out by hand.
+ * The histogram, outcomes, median and survival stats.wasm returns (assembly/stats.ts,
+ * docs/DataFlow.md "stats.wasm"), run through the committed build/stats.wasm on hand-made
+ * tensors. All but the inflation test hold one month (month 0, no inflation), so each run's
+ * final real wealth is its securities and every share below is worked out by hand.
  *
  * Ten runs, deposits 100, four bins, the lowest 80% retained: runs 1 to 8, so the bins span
  * 50 to 210, 40 wide: [50, 90), [90, 130), [130, 170), [170, 210].
@@ -41,6 +41,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const STATS_INPUT_HEADER_SIZE = 10;
 const OUTPUT_SURVIVAL_RATE = 3;
+const OUTPUT_MEDIAN = 4;
 const OUTPUT_RUIN_COUNT = 8; // then suckerCount, profitCount, skullCount (OUTCOME_* order)
 const OUTPUT_HISTOGRAM_START = 13; // numBins, binMin, binMax, then the shares
 const TIMEOUT_MS = 60000;
@@ -57,27 +58,29 @@ beforeAll(async () => {
     stats = instance.exports;
 }, TIMEOUT_MS);
 
-// The tensor holds every run of `wealth` (securities, with `debt` or none), and stats
-// summarises them all.
-function runStats({ wealth, debt, twins, totalRealDeposits = 100, retainedPercentile = 80, numBins = 4 }) {
+// The tensor holds every run of `wealth`, its final nominal securities (with a final `debt` or
+// none), and stats summarises them all. Months before the last hold securities of 1,000, which
+// no outcome may read.
+function runStats({ wealth, debt, twins, months = 0, inflation = 0, totalRealDeposits = 100, retainedPercentile = 80, numBins = 4 }) {
     const { memory, getInputPtr, getOutputPtr } = stats;
     const scenarios = wealth.length;
-    const months = 0;
-    const input = new Float64Array(memory.buffer, getInputPtr(), STATS_INPUT_HEADER_SIZE + 3 * scenarios);
+    const points = months + 1;
+    const input = new Float64Array(memory.buffer, getInputPtr(), STATS_INPUT_HEADER_SIZE + 2 * scenarios * points + scenarios);
     input.fill(0);
     input[0] = months;
     input[1] = scenarios;
     input[3] = totalRealDeposits;
-    input[4] = 0; // inflation
+    input[4] = inflation;
     input[5] = twins ? 1 : 0;
     input[6] = retainedPercentile;
     input[7] = 50;
     input[8] = 90;
     input[9] = numBins;
     // Securities, then debt (0 unless given), then the twins.
-    input.set(wealth, STATS_INPUT_HEADER_SIZE);
-    if (debt) input.set(debt, STATS_INPUT_HEADER_SIZE + scenarios);
-    if (twins) input.set(twins, STATS_INPUT_HEADER_SIZE + 2 * scenarios);
+    const path = (final, before) => [...new Array(months).fill(before), final];
+    input.set(wealth.flatMap((value) => path(value, 1000)), STATS_INPUT_HEADER_SIZE);
+    if (debt) input.set(debt.flatMap((value) => path(value, 0)), STATS_INPUT_HEADER_SIZE + scenarios * points);
+    if (twins) input.set(twins, STATS_INPUT_HEADER_SIZE + 2 * scenarios * points);
 
     const size = stats.runStats();
     const output = Array.from(new Float64Array(memory.buffer, getOutputPtr(), size));
@@ -87,6 +90,7 @@ function runStats({ wealth, debt, twins, totalRealDeposits = 100, retainedPercen
     );
     return {
         survivalRate: output[OUTPUT_SURVIVAL_RATE],
+        median: output[OUTPUT_MEDIAN],
         counts: {
             ruin: output[OUTPUT_RUIN_COUNT],
             sucker: output[OUTPUT_RUIN_COUNT + 1],
@@ -171,5 +175,39 @@ describe('stats.wasm histogram', { timeout: TIMEOUT_MS }, () => {
         expect(result.sucker).toEqual([1, 0, 0, 0]);
         expect(result.ruin).toEqual([0, 0, 0, 0]);
         expect(result.dca).toEqual([1, 0, 0, 0]);
+    });
+});
+
+describe('stats.wasm outcomes and summary', { timeout: TIMEOUT_MS }, () => {
+    it('deflates final wealth and the twins by inflation before judging them', () => {
+        // Prices double over 12 months (100% inflation, so every division by 2 is exact), against
+        // real deposits of 100:
+        //   nominal  twin   real  real twin  outcome
+        //       200   100    100         50  Ruin (equal to the deposits: not survival)
+        //       202   200    101        100  Profit (a twin left nominal, 200, would make it Sucker)
+        //       204   206    102        103  Sucker
+        // Judged in nominal dollars, all three would survive.
+        const result = runStats({
+            wealth: [200, 202, 204],
+            twins: [100, 200, 206],
+            months: 12,
+            inflation: 1,
+            retainedPercentile: 100
+        });
+        expect(result.counts).toEqual({ ruin: 1, sucker: 1, profit: 1, skull: 0 });
+        expect(result.survivalRate).toBeCloseTo(200 / 3, 9);
+        // The median of three, and the histogram's edges, in real dollars.
+        expect(result.median).toBe(101);
+        expect(result.binMin).toBe(100);
+        expect(result.binMax).toBe(102);
+    });
+
+    it('takes the median and the survival rate over every run, whatever their order', () => {
+        // The ten runs, highest first. Sorted, index i32(10 × 50 / 100) = 5 is the sixth, 150.
+        // 3 are Ruin: 7 of 10 survive. Over the retained 8 alone, the median would be 130
+        // (index 4) and survival 5 of 8.
+        const result = runStats({ wealth: [...WEALTH].reverse(), twins: [...TWINS].reverse() });
+        expect(result.median).toBe(150);
+        expect(result.survivalRate).toBeCloseTo(70, 9);
     });
 });

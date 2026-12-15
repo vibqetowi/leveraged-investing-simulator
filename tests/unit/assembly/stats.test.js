@@ -44,7 +44,6 @@ const OUTPUT_SURVIVAL_RATE = 3;
 const OUTPUT_MEDIAN = 4;
 const OUTPUT_RUIN_COUNT = 8; // then suckerCount, profitCount, skullCount (OUTCOME_* order)
 const OUTPUT_HISTOGRAM_START = 13; // numBins, binMin, binMax, then the shares
-const TIMEOUT_MS = 60000;
 
 const WEALTH = [50, 60, 100, 120, 130, 150, 170, 210, 500, 900];
 const TWINS = [40, 90, 210, 110, 140, 150, 100, 300, 400, 1000];
@@ -56,7 +55,7 @@ beforeAll(async () => {
         env: { abort: () => {}, seed: () => 0.5 }
     });
     stats = instance.exports;
-}, TIMEOUT_MS);
+});
 
 // The tensor holds every run of `wealth`, its final nominal securities (with a final `debt` or
 // none), and stats summarises them all. Months before the last hold securities of 1,000, which
@@ -110,7 +109,7 @@ function runStats({ wealth, debt, twins, months = 0, inflation = 0, totalRealDep
 
 const sum = (values) => values.reduce((total, value) => total + value, 0);
 
-describe('stats.wasm histogram', { timeout: TIMEOUT_MS }, () => {
+describe('stats.wasm histogram', () => {
     it('gives each outcome\'s share of all runs per bin, on the retained runs\' edges', () => {
         const result = runStats({ wealth: WEALTH, twins: TWINS });
         expect(result.counts).toEqual({ ruin: 3, sucker: 4, profit: 3, skull: 0 });
@@ -178,7 +177,7 @@ describe('stats.wasm histogram', { timeout: TIMEOUT_MS }, () => {
     });
 });
 
-describe('stats.wasm outcomes and summary', { timeout: TIMEOUT_MS }, () => {
+describe('stats.wasm outcomes and summary', () => {
     it('deflates final wealth and the twins by inflation before judging them', () => {
         // Prices double over 12 months (100% inflation, so every division by 2 is exact), against
         // real deposits of 100:

@@ -11,7 +11,7 @@
     "asbuild:stats": "asc assembly/stats.ts --target release --outFile build/stats.wasm --textFile build/stats.wat --sourceMap --bindings esm",
     "test": "vitest run",
     "test:watch": "vitest",
-    "perf": "node tests/perf/performanceBenchmark.js"
+    "perf": "vitest bench --run"
   },
   "devDependencies": {
     "assemblyscript": "^0.27.37",

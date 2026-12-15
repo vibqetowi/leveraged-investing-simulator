@@ -1,25 +1,18 @@
 /**
  * The longest Simulation Period config.js derives from the run count and the WASM buffers
- * (requiredBufferValues, deriveMaxSimulationYears). config.js is a classic browser script,
- * so it runs here in a vm context, where its function declarations become globals.
+ * (requiredBufferValues, deriveMaxSimulationYears).
  *
  * Every expected value is worked by hand from the layout: the larger header (stats', 10
  * values) plus a leveraged level's 2 recorded states × scenarios × (years × 12 + 1) and one
  * final DCA twin per scenario; the buffers hold 24,000,000 values.
  */
-import fs from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+import { loadConfig } from '../helpers/loadConfig.js';
 
 let config = null;
 
 beforeAll(() => {
-    config = {};
-    vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8'), config);
+    config = loadConfig();
 });
 
 describe('config.js longest Simulation Period', () => {

@@ -22,15 +22,13 @@ const GBM_WITH_MERTON_JUMPS = 1;
 
 // Each instance allocates sim.wasm's 24M-value output buffer (192 MB), so the monthly-step tests
 // share one: runSimulation resets the state at month 0, and runScenarios writes every input it reads.
-// The integration tests' timeout (TIMEOUT_MS): under the full suite their workers compete for the machine.
-const TIMEOUT_MS = 60000;
 let simModule = null;
 let sim = null;
 
 beforeAll(async () => {
     simModule = await WebAssembly.compile(fs.readFileSync(path.join(ROOT, 'build/sim.wasm')));
     sim = await instantiateSim();
-}, TIMEOUT_MS);
+});
 
 // A fresh sim.wasm, its Math.random seeded with 0.5. An AssemblyScript error calls abort with a
 // pointer to its message: UTF-16, its length in bytes just before it.
@@ -101,7 +99,7 @@ const mean = (values) => values.reduce((total, value) => total + value, 0) / val
 // nothing else moves securities.
 const monthlyFactors = (runs) => runs.flatMap(({ securities }) => securities.slice(1).map((value, index) => value / securities[index]));
 
-describe('leveraged DCA monthly step', { timeout: TIMEOUT_MS }, () => {
+describe('leveraged DCA monthly step', () => {
     it('buys B / (1 − L) on margin each month; at 0% interest in a flat market the LTV stays at L', async () => {
         // Month 0: 1,000 at 50% buys 2,000 with 1,000 borrowed. Each month B = 100 repays debt,
         // then C = 100 / 0.5 = 200 is bought on margin: S + 200, D + 100.
@@ -356,7 +354,7 @@ describe('leveraged DCA monthly step', { timeout: TIMEOUT_MS }, () => {
     });
 });
 
-describe('market paths', { timeout: TIMEOUT_MS }, () => {
+describe('market paths', () => {
     const UNLEVERAGED = { equity: 1000, budget: 0, ltv: 0, scenarios: 10000 };
 
     it('draws GBM months with the model\'s mean and spread', async () => {

@@ -47,7 +47,7 @@ describe('orchestrator to worker to WASM integration', () => {
         expect(result.benchmark.numSurvived).toBe(suckerCount + profitCount);
 
         await Promise.all(workerInstances.map((worker) => worker.terminate()));
-    }, 60000);
+    });
 
     it('judges each leveraged scenario against plain DCA on its own market path', async () => {
         // No volatility, no jumps: every month grows by exp(10% / 12), above the 7% loan rate.
@@ -79,7 +79,7 @@ describe('orchestrator to worker to WASM integration', () => {
         });
 
         await Promise.all(workerInstances.map((worker) => worker.terminate()));
-    }, 60000);
+    });
 
     it('calls a wipe-out 💀, never at 0%', async () => {
         // No volatility, no jumps, growth −1,200% a year: every month the market falls to
@@ -118,7 +118,7 @@ describe('orchestrator to worker to WASM integration', () => {
         });
 
         await Promise.all(workerInstances.map((worker) => worker.terminate()));
-    }, 60000);
+    });
 
     it('runs every strategy of one seed on the same market paths, and a new seed on new ones', async () => {
         const workerInstances = [];
@@ -166,7 +166,7 @@ describe('orchestrator to worker to WASM integration', () => {
         });
 
         await Promise.all(workerInstances.map((worker) => worker.terminate()));
-    }, 60000);
+    });
 
     it('refuses a request with no minimum equity to borrow', async () => {
         // The worker raises rather than run the engine on a missing value; the orchestrator
@@ -181,7 +181,7 @@ describe('orchestrator to worker to WASM integration', () => {
         expect(result).toBeNull();
 
         await Promise.all(workerInstances.map((worker) => worker.terminate()));
-    }, 60000);
+    });
 
     it.each([
         [0, 'GBM without jumps'],
@@ -215,5 +215,5 @@ describe('orchestrator to worker to WASM integration', () => {
         expect(result.strategies[result.strategies.length - 1].targetLTV).toBeCloseTo(0.50);
 
         await Promise.all(workerInstances.map((worker) => worker.terminate()));
-    }, 60000);
+    });
 });

@@ -1,6 +1,6 @@
 /**
  * Test-only harness that runs the real orchestrator -> worker -> WASM pipeline in Node.
- * Used by tests/integration/orchestrator-worker-wasm.test.js and tests/perf/performanceBenchmark.js,
+ * Used by tests/integration/orchestrator-worker-wasm.test.js and tests/perf/pipeline.bench.js,
  * so both send the orchestrator the same inputs the page does.
  *
  *   const run = loadOrchestrator();                       // runSimulationWithAdapter
@@ -10,9 +10,8 @@
  *   });
  *   await Promise.all(workers.map((worker) => worker.terminate()));
  *
- * - loadOrchestrator({ perfTracing }) evaluates scripts/simulationOrchestrator.js in a sandbox with
- *   the page's globals; perfTracing sets location.hostname to localhost, which turns on the
- *   orchestrator's dev-only perf trace (onPerfTrace).
+ * - loadOrchestrator() evaluates scripts/simulationOrchestrator.js in a sandbox with the page's
+ *   globals. Its navigator is Node's, so as many workers run at once as on the page: one per core.
  * - createNodeWorkerConstructor(instances) stands in for the browser Worker with a
  *   node:worker_threads Worker running tests/helpers/simulationWorkerNode.js, and records each
  *   worker in instances so the caller can terminate them.
@@ -35,7 +34,7 @@ const UI_CONSTANTS = {
     HISTOGRAM_BINS: 100
 };
 
-export function loadOrchestrator({ perfTracing = false } = {}) {
+export function loadOrchestrator() {
     const context = {
         WebAssembly,
         Worker,
@@ -44,6 +43,7 @@ export function loadOrchestrator({ perfTracing = false } = {}) {
         Number,
         Promise,
         performance,
+        navigator,
         console,
         setTimeout,
         clearTimeout,
@@ -51,9 +51,6 @@ export function loadOrchestrator({ perfTracing = false } = {}) {
         CopywritingHelpers: { getSimulationErrorMessage: (message) => message },
         alert: () => {}
     };
-    if (perfTracing) {
-        context.location = { hostname: 'localhost' };
-    }
     context.globalThis = context;
     vm.runInNewContext(fs.readFileSync(ORCHESTRATOR_PATH, 'utf8'), context, {
         filename: ORCHESTRATOR_PATH

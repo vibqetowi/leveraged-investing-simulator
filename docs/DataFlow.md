@@ -41,7 +41,7 @@ The request lifecycle is:
 
 1. **Prepare:** validate the request, resolve each `(oscillator, tailModel)` pair to a `providerId`, and pre-compute the deterministic deposit and LTV schedules once.
 2. **Dispatch:** create a job record for every strategy. Each record contains the request ID, strategy ID, provider ID, schedules, and simulation configuration.
-3. **Run:** start the worker participants in parallel. A worker executes all scenarios and months for exactly one strategy, then passes its raw paths directly to `stats.wasm`.
+3. **Run:** start the worker participants in parallel, at most one per core (`navigator.hardwareConcurrency`); the next starts when one finishes, and none after a failure. A worker executes all scenarios and months for exactly one strategy, then passes its raw paths directly to `stats.wasm`.
 4. **Join:** accept one terminal success or failure event per job. Store successful statistics by strategy ID; do not forward raw tensors to the orchestrator.
 5. **Finalize or compensate:** publish the complete joined result only when all jobs succeed. On error or timeout, terminate outstanding workers, release their resources, ignore late messages, and fail the request as a unit.
 
@@ -248,7 +248,7 @@ Raw tensors remain inside the worker. The orchestrator never sees raw paths.
 - Resolve the UI's (oscillator, tailModel) selection to a `providerId` via `PROVIDER_ID_MAP`.
 - Create strategy jobs (one per strategy).
 - Draw one seed per Calculate and give it to every job.
-- Spawn workers with the resolved providerId, schedules, seed, and config.
+- Spawn workers with the resolved providerId, schedules, seed, and config, at most one per core at once: each holds its buffers from start to end.
 - Give every strategy result plain DCA's figures (the benchmark's stats: one seed and one run count, `SIMULATION_COUNT`, so the levels' paths): its survival, Ruin share, median final real wealth and average securities path. Every comparison of a level with plain DCA reads these.
 - Handle worker completion, errors, and timeouts.
 - Collect stats results from all workers.

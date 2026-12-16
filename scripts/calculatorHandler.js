@@ -120,7 +120,7 @@ function setMode(mode) {
     const standardDefaults = getStandardDefaults();
 
     if (isStandard) {
-        // Standard Mode: locked Max Test LTV (defaults to 40%)
+        // Standard Mode: locked max purchasing LTV (40%)
         if (ltvSlider) {
             ltvSlider.max = standardDefaults.MAX_LTV;
             ltvSlider.value = standardDefaults.MAX_LTV;
@@ -147,20 +147,16 @@ function setMode(mode) {
         
         // Calculate loan amount from LTV and collateral
         updateLoanFromSlider();
-
-}}
-
-
-/**
- * Validate and color LTV indicator (Yellow at 35%+, Red at 100%+)
- * Only used in Custom Mode
- */
-function validateAndColorLTV() {
-    if (currentMode !== 'custom') return;
-    
-    const ltv = parseFloat(document.getElementById('ltvSlider').value);
-    const ltvSlider = document.getElementById('ltvSlider');
-
+    } else {
+        // Custom Mode: unlocked max purchasing LTV, 0 to 99% by 0.1
+        if (ltvSlider) {
+            ltvSlider.max = DEFAULT_INPUTS.CUSTOM_MAX_LTV;
+            setInputLocked(ltvSlider, false);
+        }
+        if (loanAmountInput) {
+            setInputLocked(loanAmountInput, false);
+        }
+    }
 }
 
 /**
@@ -172,16 +168,18 @@ function updateLoanFromSlider() {
     const ltv = parseFloat(ltvEl.value) || 0;
     const collateral = parseFloat(document.getElementById('assetValue').value) || 0;
     const loanAmount = (collateral * ltv / 100).toFixed(0);
-    
-    const display = document.getElementById('ltvDisplay');
-    if (display) display.innerText = ltv;
+
+    updateLtvDisplay(ltv);
     const loanAmountInput = document.getElementById('loanAmount');
     if (loanAmountInput) loanAmountInput.value = loanAmount;
-    
-    // Validate and color LTV if in custom mode
-    if (currentMode === 'custom') {
-        validateAndColorLTV();
-    }
+}
+
+/**
+ * Show the max purchasing LTV with its leverage ratio beside the input
+ */
+function updateLtvDisplay(ltvPercent) {
+    const display = document.getElementById('ltvDisplay');
+    if (display) display.textContent = CopywritingHelpers.getPurchasingLtvLabel(ltvPercent);
 }
 
 /**
@@ -195,13 +193,7 @@ function updateLoanFromDirectInput() {
     // Update input and display
     const ltvEl = document.getElementById('ltvSlider');
     if (ltvEl) ltvEl.value = Math.round(ltv);
-    const display = document.getElementById('ltvDisplay');
-    if (display) display.innerText = Math.round(ltv);
-    
-    // Validate and color LTV if in custom mode
-    if (currentMode === 'custom') {
-        validateAndColorLTV();
-    }
+    updateLtvDisplay(Math.round(ltv));
 }
 
 /**
@@ -216,11 +208,6 @@ function updateLoanFromCollateral() {
     
     const loanAmountInput = document.getElementById('loanAmount');
     if (loanAmountInput) loanAmountInput.value = loanAmount;
-    
-    // Validate and color LTV if in custom mode
-    if (currentMode === 'custom') {
-        validateAndColorLTV();
-    }
 }
 
 /**
@@ -306,6 +293,7 @@ function getSimulationInputs() {
     const volatility = parseFloat(document.getElementById('vol').value) / 100;
     const inflation = parseFloat(document.getElementById('inflationRate').value) / 100;
     const marginCallLTV = parseFloat(document.getElementById('marginCall').value) / 100;
+    const minEquityToBorrow = parseFloat(document.getElementById('minEquityToBorrow').value);
     const maxLTV = parseFloat(document.getElementById('ltvSlider').value) / 100;
     const months = years * 12;
     return {
@@ -320,9 +308,9 @@ function getSimulationInputs() {
         volatility,
         inflation,
         marginCallLTV,
+        minEquityToBorrow,
         maxLTV,
         simulationCount: UI_CONSTANTS.SIMULATION_COUNT,
-        baselineSimulationCount: UI_CONSTANTS.BASE_CASE_SIMULATIONS,
         numStrategies: UI_CONSTANTS.NUM_STRATEGIES - 1,
         statsConfig: {
             retainedPercentile: UI_CONSTANTS.WEALTH_PERCENTILES.retained,
@@ -336,36 +324,10 @@ function getSimulationInputs() {
 }
 
 
-/**
- * Find Target Strategy Index based on Risk Target
- * Chooses the closest survival rate at or above the target,
- * or the maximum target-LTV strategy if none are safe.
- * Only considers leveraged strategies (indices 0-9).
- */
-function findTargetStrategyIndex(targetSurvival) {
-    if (!simulationResults) return DEFAULT_STRATEGY_INDEX;
-    
-    if (targetSurvival <= 0) {
-        return DEFAULT_STRATEGY_INDEX;
-    }
-
-    const strategies = simulationResults.strategies;
-    const leveragedStrategies = strategies.slice(0, 10);
-    const safeStrategies = leveragedStrategies
-        .map((strategy, index) => ({ strategy, index }))
-        .filter(({ strategy }) => strategy.survivalRate >= targetSurvival);
-
-    if (safeStrategies.length === 0) {
-        return 9;
-    }
-
-    const closest = safeStrategies.reduce((best, current) => {
-        const bestDiff = best.strategy.survivalRate - targetSurvival;
-        const currentDiff = current.strategy.survivalRate - targetSurvival;
-        return currentDiff < bestDiff ? current : best;
-    });
-
-    return closest.index;
+// 💀 is shown, as a card and a bar, only for a level that has 💀 outcomes
+// (docs/DEVELOPMENT.md, Copy).
+function hasSkullOutcomes(strategy) {
+    return (strategy?.trinaryStats?.skullPercent ?? 0) > 0;
 }
 
 function updateSummary(strategyIndex, isPartial = false) {
@@ -382,56 +344,56 @@ function updateSummary(strategyIndex, isPartial = false) {
     }
     
     const summaryBox = document.getElementById('dynamicSummary');
-    const criteriaBox = document.getElementById('strategyCriteria');
     const medianRealWealth = strategy.medianWealth ?? 0;
     const survivalRate = strategy.survivalRate ?? 0;
 
-    // Base Case (0% LTV) Summary: No self-comparison, omit 3-zone grid and criteria table
+    // Plain DCA on the levels' paths (simulationOrchestrator.js plainDcaFigures):
+    // every level's figures are shown beside these.
+    const plainDca = strategy.plainDca ?? simulationResults.plainDca;
+
+    // Base Case (0% LTV) Summary: no self-comparison, no outcome grid
     if (isBaseCase) {
-        summaryBox.innerHTML = `<div class="box box--info" style="margin-bottom: 1rem;">
+        const plainDcaLine = plainDca
+            ? `<p class="plain-dca-summary">${CopywritingHelpers.getPlainDcaSummary(plainDca.ruinPercent, plainDca.survivalRate)}</p>`
+            : '';
+        summaryBox.innerHTML = `${plainDcaLine}<div class="box box--info" style="margin-bottom: 1rem;">
             <strong>${isPartial ? '⏳ Background Processing:' : 'Results Ready:'}</strong> ${isPartial ? CopywritingHelpers.getBaselineProgressMessage() : CopywritingHelpers.getResultsReadyMessage()}
            </div>`;
-        if (criteriaBox) criteriaBox.innerHTML = '';
         return;
     }
 
     // Leveraged Strategy (>0% LTV) Summary
     // Use pre-calculated trinary statistics from orchestrator results
     const trinaryStats = strategy.trinaryStats;
-    const verdict = CopywritingHelpers.generateVerdict(trinaryStats);
-    const benchmarkMean = strategy.benchmarkExpected ?? simulationResults.benchmark?.expectedWealth ?? medianRealWealth;
-    const delta = medianRealWealth - benchmarkMean;
+    // The impact line compares medians: the strategy's against plain DCA's on the same paths.
+    const benchmarkMedian = plainDca?.medianWealth ?? medianRealWealth;
+    const delta = medianRealWealth - benchmarkMedian;
     const totalDeposits = strategy.totalDeposits ?? 0;
 
     // Get narrative text from copywriting helpers
-    const narrative = CopywritingHelpers.getStrategySummaryNarrative(strategy.targetLTV ?? 0, survivalRate, medianRealWealth, benchmarkMean, delta, totalDeposits);
+    const narrative = CopywritingHelpers.getStrategySummaryNarrative(strategy.targetLTV ?? 0, survivalRate, medianRealWealth, benchmarkMedian, delta, totalDeposits);
+
+    // One card per outcome, worst first; 💀's only for a level that has 💀 outcomes.
+    const outcomeCard = (type, comparisonHtml = '') => `
+            <div class="outcome-card outcome-card-${type}">
+                <div class="outcome-percent outcome-percent-${type}">${trinaryStats[`${type}Percent`].toFixed(1)}%</div>
+                ${comparisonHtml}
+                <div class="outcome-label">${CopywritingHelpers.getOutcomeLabel(type)}</div>
+                <div class="outcome-description">${CopywritingHelpers.getOutcomeDescription(type)}</div>
+            </div>`;
+    const showSkull = hasSkullOutcomes(strategy);
+    const ruinComparison = plainDca
+        ? `<div class="outcome-comparison">${CopywritingHelpers.getPlainDcaComparison(trinaryStats.ruinPercent, plainDca.ruinPercent)}</div>`
+        : '';
 
     // Build the summary HTML
     let summaryHTML = `
-
-        <!-- VERDICT CONTAINER (Traffic Light) -->
-        <div class="result-verdict">
-            <h3>${verdict.icon} ${verdict.title}</h3>
-            <p>${verdict.message}</p>
-        </div>
-        
         <!-- OUTCOME ZONES GRID -->
-        <div class="outcome-grid">
-            <div class="outcome-card outcome-card-ruin">
-                <div class="outcome-percent outcome-percent-ruin">${trinaryStats.ruinPercent.toFixed(1)}%</div>
-                <div class="outcome-label">${CopywritingHelpers.getSuccessCriteriaLabel('ruin')}</div>
-                <div class="outcome-description">${CopywritingHelpers.getOutcomeDescription('ruin')}</div>
-            </div>
-            <div class="outcome-card outcome-card-sucker">
-                <div class="outcome-percent outcome-percent-sucker">${trinaryStats.suckerPercent.toFixed(1)}%</div>
-                <div class="outcome-label">${CopywritingHelpers.getSuccessCriteriaLabel('sucker')}</div>
-                <div class="outcome-description">${CopywritingHelpers.getOutcomeDescription('sucker')}</div>
-            </div>
-            <div class="outcome-card outcome-card-profit">
-                <div class="outcome-percent outcome-percent-profit">${trinaryStats.profitPercent.toFixed(1)}%</div>
-                <div class="outcome-label">${CopywritingHelpers.getSuccessCriteriaLabel('profit')}</div>
-                <div class="outcome-description">${CopywritingHelpers.getOutcomeDescription('profit')}</div>
-            </div>
+        <div class="outcome-grid${showSkull ? ' outcome-grid--four' : ''}">
+            ${showSkull ? outcomeCard('skull') : ''}
+            ${outcomeCard('ruin', ruinComparison)}
+            ${outcomeCard('sucker')}
+            ${outcomeCard('profit')}
         </div>
 
         <p>${narrative.strategy}</p>
@@ -449,9 +411,10 @@ function renderSecuritiesDebtChart(strategyIndex) {
     if (!simulationResults || typeof Plotly === 'undefined') return;
 
     const strategy = simulationResults.strategies[strategyIndex];
-    const benchmark = simulationResults.benchmark;
+    // Plain DCA's average on the levels' paths (simulationOrchestrator.js plainDcaFigures).
+    const plainDca = strategy?.plainDca ?? simulationResults.plainDca;
     const loanDetails = simulationResults.loanDetails;
-    if (!strategy || !benchmark || !strategy.meanSecuritiesPath || !strategy.meanDebtPath || !benchmark.meanSecuritiesPath) return;
+    if (!strategy || !plainDca || !strategy.meanSecuritiesPath || !strategy.meanDebtPath || !plainDca.meanSecuritiesPath) return;
 
     const months = loanDetails.months ?? Math.round((loanDetails.years ?? 0) * 12);
     const timePoints = Array.from({ length: months + 1 }, (_, month) => month / 12);
@@ -471,7 +434,7 @@ function renderSecuritiesDebtChart(strategyIndex) {
         },
         {
             x: timePoints,
-            y: benchmark.meanSecuritiesPath,
+            y: plainDca.meanSecuritiesPath,
             type: 'scatter',
             mode: 'lines',
             name: 'Average Securities (Unleveraged DCA)',
@@ -495,12 +458,13 @@ function renderSecuritiesDebtChart(strategyIndex) {
         }
     ];
 
-    return Plotly.newPlot('securitiesDebtChart', traces, {
+    return Plotly.react('securitiesDebtChart', traces, {
         title: 'Average Wealth Values',
         xaxis: { title: 'Years' },
         yaxis: { title: 'Real value ($)' },
         hovermode: 'x unified',
-        margin: { t: 48, r: 24, b: 48, l: 64 }
+        margin: { t: 48, r: 24, b: 48, l: 64 },
+        autosize: true
     }, { responsive: true });
 }
 
@@ -595,17 +559,26 @@ function updateSliderPills(activeIndex) {
     const survivalRateSpan = document.getElementById('survivalRate');
     const outperformanceRateSpan = document.getElementById('outperformanceRate');
     const dcaMeanComparison = document.getElementById('dcaMeanComparison');
-    
+    const dcaSurvivalComparison = document.getElementById('dcaSurvivalComparison');
+    const dcaSurvivalRateSpan = document.getElementById('dcaSurvivalRate');
+
     if (selectedLtvSpan && survivalRateSpan && outperformanceRateSpan) {
         selectedLtvSpan.textContent = (selectedStrategy.targetLTV * 100).toFixed(1) + "%";
-        
-        const survivalRate = selectedStrategy.survivalRate;
-        const outperformanceRate = selectedStrategy.trinaryStats?.profitPercent || 0;
+
+        const plainDca = selectedStrategy.plainDca ?? simulationResults.plainDca;
         const isBaseline = activeIndex === 0 || Number(selectedStrategy.targetLTV ?? 0) === 0;
-        
+        // At 0% the level is plain DCA: its survival is plain DCA's on the levels' paths,
+        // the one number every other level is shown beside.
+        const survivalRate = isBaseline && plainDca ? plainDca.survivalRate : selectedStrategy.survivalRate;
+        const outperformanceRate = selectedStrategy.trinaryStats?.profitPercent || 0;
+
         survivalRateSpan.textContent = Math.round(survivalRate);
         outperformanceRateSpan.textContent = Math.round(outperformanceRate);
         dcaMeanComparison.hidden = isBaseline;
+        if (dcaSurvivalComparison && dcaSurvivalRateSpan) {
+            dcaSurvivalComparison.hidden = isBaseline || !plainDca;
+            dcaSurvivalRateSpan.textContent = plainDca ? Math.round(plainDca.survivalRate) : '--';
+        }
     }
 }
 
@@ -613,7 +586,7 @@ function updateSliderPills(activeIndex) {
  * Input Validation
  */
 function validateInputs() {
-    const inputs = ['loanPeriod', 'assetValue', 'monthlyBudget', 'primeRate', 'spreadRate', 'growth', 'vol', 'marginCall', 'inflationRate'];
+    const inputs = ['loanPeriod', 'assetValue', 'monthlyBudget', 'primeRate', 'spreadRate', 'growth', 'vol', 'marginCall', 'minEquityToBorrow', 'inflationRate'];
     
     for (const id of inputs) {
         const element = document.getElementById(id);
@@ -627,7 +600,13 @@ function validateInputs() {
             }
         }
     }
-    
+
+    const years = parseFloat(document.getElementById('loanPeriod')?.value);
+    if (years > DEFAULT_INPUTS.MAX_LOAN_PERIOD) {
+        alert(`The Simulation Period can be at most ${DEFAULT_INPUTS.MAX_LOAN_PERIOD} years.`);
+        return false;
+    }
+
     return true;
 }
 
@@ -648,6 +627,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'spread-rate-tooltip': CopywritingHelpers.getSpreadRateText(),
         'interest-rate-tooltip': CopywritingHelpers.getInterestRateText(),
         'margin-call-tooltip': CopywritingHelpers.getMarginCallText(),
+        'min-equity-to-borrow-tooltip': CopywritingHelpers.getMinEquityToBorrowText(),
         'max-ltv-tooltip': CopywritingHelpers.getMaxLTVText(),
         'interest-reference-1': CopywritingHelpers.getInterestRateText(),
         'growth-reference-1': CopywritingHelpers.getGrowthRateText(),
@@ -660,10 +640,16 @@ document.addEventListener('DOMContentLoaded', () => {
         'inflation-assumptions': CopywritingHelpers.getInflationText(),
         'sim-count-method': CopywritingHelpers.getSimulationCountText(),
         'sim-count-step3-2': CopywritingHelpers.getSimulationCountText(),
-        'baseline-sims-step3-2': CopywritingHelpers.getBaseCaseSimulationsText(),
         'loan-period-assumptions': DEFAULT_INPUTS.LOAN_PERIOD
     };
     Object.entries(copy).forEach(([id, text]) => setText(id, text));
+
+    // Outputs defines each outcome with the same words as the result cards. 💀 isn't
+    // announced there: it first appears in the results (docs/DEVELOPMENT.md, Copy).
+    ['ruin', 'sucker', 'profit'].forEach((type) => {
+        setText(`outcome-label-${type}`, `${CopywritingHelpers.getOutcomeLabel(type)}:`);
+        setText(`outcome-${type}`, CopywritingHelpers.getOutcomeDescription(type));
+    });
 
     const constantPreamble = document.getElementById('constant-leverage-dca-copy');
     const lifecyclePreamble = document.getElementById('lifecycle-investing-copy');
@@ -730,18 +716,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Initialize input values from config
     document.getElementById('loanPeriod').value = DEFAULT_INPUTS.LOAN_PERIOD;
+    document.getElementById('loanPeriod').max = DEFAULT_INPUTS.MAX_LOAN_PERIOD;
     document.getElementById('monthlyBudget').value = DEFAULT_INPUTS.MONTHLY_BUDGET;
     document.getElementById('assetValue').value = DEFAULT_INPUTS.STARTING_DEPOSIT;
-    
+    // Editable in both modes, so setMode never resets it.
+    document.getElementById('minEquityToBorrow').value = DEFAULT_INPUTS.MIN_EQUITY_TO_BORROW;
+
     // Initialize LTV input with correct starting value
     const ltvEl = document.getElementById('ltvSlider');
     if (ltvEl) {
         ltvEl.value = DEFAULT_INPUTS.STARTING_LTV;
     }
-    const ltvDisplay = document.getElementById('ltvDisplay');
-    if (ltvDisplay) {
-        ltvDisplay.innerText = DEFAULT_INPUTS.STARTING_LTV;
-    }
+    updateLtvDisplay(DEFAULT_INPUTS.STARTING_LTV);
     
     // Calculate and set initial loan amount
     const initialLoanAmount = (DEFAULT_INPUTS.STARTING_DEPOSIT * DEFAULT_INPUTS.STARTING_LTV / 100).toFixed(0);
@@ -769,12 +755,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-// Plotly owns histogram binning; stats owns the scenario population and values.
+// stats.wasm bins and classifies (strategy.histogram: each outcome's share of all runs per
+// bin, and plain DCA's on the same bins); the chart draws its arrays as they are.
 function renderHistogram(strategyIndex) {
     if (!simulationResults || typeof Plotly === 'undefined') return;
     const strategy = simulationResults.strategies[strategyIndex];
-    const benchmark = simulationResults.benchmark;
-    if (!strategy || !benchmark) return;
+    if (!strategy?.histogram) return;
 
     const isBaseline = strategyIndex === 0 || Number(strategy.targetLTV ?? 0) === 0;
     const styles = getComputedStyle(document.documentElement);
@@ -782,54 +768,44 @@ function renderHistogram(strategyIndex) {
         ruin: styles.getPropertyValue('--md-error').trim(),
         sucker: styles.getPropertyValue('--md-warning-border').trim(),
         profit: styles.getPropertyValue('--md-success').trim(),
+        skull: styles.getPropertyValue('--md-chart-skull').trim(),
         dcaSurvival: styles.getPropertyValue('--md-chart-dca-survival').trim(),
         dcaOverlay: styles.getPropertyValue('--md-chart-dca-overlay').trim()
     };
     const ruinOpacity = Number(styles.getPropertyValue('--md-chart-ruin-opacity').trim());
     const outcomeOpacity = Number(styles.getPropertyValue('--md-chart-outcome-opacity').trim());
-    const dcaOverlayOpacity = Number(styles.getPropertyValue('--md-chart-dca-overlay-opacity').trim());
-    const totalDeposits = Number(strategy.totalDeposits ?? 0);
-    const benchmarkMean = Number(strategy.benchmarkExpected ?? benchmark.expectedWealth ?? 0);
 
-    const traces = [];
+    const { numBins, binMin, binMax, shares, dcaShares } = strategy.histogram;
+    const binWidth = (binMax - binMin) / numBins;
+    const binCentres = Array.from({ length: numBins }, (_, bin) => binMin + (bin + 0.5) * binWidth);
+    // With no spread every run is in the first bin; Plotly then picks the bar's width.
+    const bar = (y, name, opacity, color) => ({
+        x: binCentres, y, type: 'bar', name, opacity, marker: { color },
+        ...(binWidth > 0 ? { width: binWidth } : {})
+    });
 
-    if (isBaseline) {
-        const outcomes = { ruin: [], survived: [] };
-        strategy.finalWealthArray.forEach((wealth) => {
-            outcomes[wealth <= totalDeposits ? 'ruin' : 'survived'].push(wealth);
-        });
-        traces.push(
-            { x: outcomes.ruin, type: 'histogram', histnorm: 'probability', name: 'DCA Ruin', opacity: ruinOpacity, marker: { color: chartColors.ruin } },
-            { x: outcomes.survived, type: 'histogram', histnorm: 'probability', name: 'DCA Survived', opacity: outcomeOpacity, marker: { color: chartColors.dcaSurvival } }
-        );
-    } else {
-        traces.push({
-            x: benchmark.finalWealthArray,
-            type: 'histogram',
-            histnorm: 'probability',
-            name: 'DCA Benchmark',
-            opacity: dcaOverlayOpacity,
-            marker: { color: chartColors.dcaOverlay }
-        });
-    }
+    const traces = isBaseline
+        // Plain DCA can't beat itself: stats calls its survivors Sucker, shown as above deposits.
+        ? [
+            bar(shares.ruin, 'DCA below deposits', ruinOpacity, chartColors.ruin),
+            bar(shares.sucker, 'DCA above deposits', outcomeOpacity, chartColors.dcaSurvival)
+        ]
+        : [
+            // 💀, in black, only for a level that has 💀 outcomes.
+            ...(hasSkullOutcomes(strategy)
+                ? [bar(shares.skull, CopywritingHelpers.getOutcomeLabel('skull'), 1, chartColors.skull)]
+                : []),
+            bar(shares.ruin, CopywritingHelpers.getOutcomeLabel('ruin'), ruinOpacity, chartColors.ruin),
+            bar(shares.sucker, CopywritingHelpers.getOutcomeLabel('sucker'), outcomeOpacity, chartColors.sucker),
+            bar(shares.profit, CopywritingHelpers.getOutcomeLabel('profit'), outcomeOpacity, chartColors.profit),
+            // Plain DCA on the same paths, an outline over the stacked bars.
+            { x: binCentres, y: dcaShares, type: 'scatter', mode: 'lines', name: 'DCA Benchmark', line: { shape: 'hvh', color: chartColors.dcaOverlay, width: 2 } }
+        ];
 
-    if (!isBaseline) {
-        const outcomes = { ruin: [], sucker: [], profit: [] };
-        strategy.finalWealthArray.forEach((wealth) => {
-            if (wealth <= totalDeposits) outcomes.ruin.push(wealth);
-            else if (wealth > benchmarkMean) outcomes.profit.push(wealth);
-            else outcomes.sucker.push(wealth);
-        });
-        traces.push(
-            { x: outcomes.ruin, type: 'histogram', histnorm: 'probability', name: 'Ruin', opacity: ruinOpacity, marker: { color: chartColors.ruin } },
-            { x: outcomes.sucker, type: 'histogram', histnorm: 'probability', name: 'Sucker', opacity: outcomeOpacity, marker: { color: chartColors.sucker } },
-            { x: outcomes.profit, type: 'histogram', histnorm: 'probability', name: 'Profit', opacity: outcomeOpacity, marker: { color: chartColors.profit } }
-        );
-    }
-
-    return Plotly.newPlot('histogramChart', traces, {
+    return Plotly.react('histogramChart', traces, {
         title: `Final Real Wealth (Strategy ${strategyIndex + 1})`,
-        barmode: 'overlay',
+        barmode: 'stack',
+        bargap: 0,
         xaxis: { title: 'Final Real Wealth (Today\'s Purchasing Power)', tickformat: '$,.0f' },
         yaxis: { title: 'Probability', tickformat: '.0%' },
         margin: { t: 64, b: 72, l: 72, r: 24 },

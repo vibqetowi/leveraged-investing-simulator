@@ -1,6 +1,9 @@
 export const RAW_HEADER_SIZE: i32 = 9;
 export const STATS_INPUT_HEADER_SIZE: i32 = 10;
 
+// Stats input header slot: how many scenarios the copied tensor holds.
+export const STATS_SCENARIOS: i32 = 1;
+
 // Stats configuration values are supplied by the UI through the worker boundary.
 export const STATS_RETAINED_PERCENTILE: i32 = 6;
 export const STATS_MEDIAN_PERCENTILE: i32 = 7;
@@ -21,11 +24,30 @@ export const CONFIG_YEARS: i32 = 6;
 export const CONFIG_INFLATION: i32 = 7;
 export const CONFIG_SCENARIO_COUNT: i32 = 8;
 export const CONFIG_STATE_COUNT: i32 = 9;
+// 1 when the output carries each scenario's final DCA twin value (leveraged strategies), 0 for the benchmark.
+export const CONFIG_DCA_TWIN: i32 = 10;
+// Nominal net worth (securities − debt) below which nothing new is borrowed, the initial loan included.
+export const CONFIG_MIN_EQUITY_TO_BORROW: i32 = 11;
 
-// Flat per-step state buffer indices (recorded into the output tensor each month).
+// Flat per-step state buffer indices. The first CONFIG_STATE_COUNT are recorded into the
+// output tensor each month; the DCA twin is not, only its final value (CONFIG_DCA_TWIN).
 export const STATE_SECURITIES: i32 = 0;
 export const STATE_DEBT: i32 = 1;
-export const STATE_LIQUIDATION: i32 = 2;
+// Plain DCA on the same market path: the same factors and deposits, no debt.
+export const STATE_DCA_TWIN: i32 = 2;
+export const STATE_BUFFER_SIZE: i32 = 3;
+
+// Stats input header slot: 1 when each scenario's final DCA twin follows the two state tensors.
+export const STATS_HAS_DCA_TWIN: i32 = 5;
+
+// Outcome categories, in the order the stats output gives their counts and histogram shares.
+// 💀 (OUTCOME_SKULL) is final net worth at or below zero; Ruin is the rest of "at or below
+// total real deposits".
+export const OUTCOME_RUIN: i32 = 0;
+export const OUTCOME_SUCKER: i32 = 1;
+export const OUTCOME_PROFIT: i32 = 2;
+export const OUTCOME_SKULL: i32 = 3;
+export const OUTCOME_COUNT: i32 = 4;
 
 // Oscillators and jumps return multiplicative factors. Stateful mechanisms may
 // update internal model state before returning their factor. Account mechanics

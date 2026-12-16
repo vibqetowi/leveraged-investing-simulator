@@ -7,19 +7,23 @@ import {
     CONFIG_INFLATION,
     CONFIG_MARGIN_CALL_LTV,
     CONFIG_SCENARIO_COUNT,
-    CONFIG_STATE_COUNT
+    CONFIG_STATE_COUNT,
+    CONFIG_DCA_TWIN,
+    STATE_DCA_TWIN,
+    STATE_BUFFER_SIZE
 } from './contracts';
 
 // Raw simulation contract.
 // Input: provider configuration followed by scenario and state dimensions.
-// Output: header followed by state[variable][scenario][month] tensors.
+// Output: header followed by state[variable][scenario][month] tensors, then, when
+// CONFIG_DCA_TWIN is 1, each scenario's final DCA twin value (scenarioCount values).
 // Deposits and target LTV vary per month; the schedules are precomputed once
-// by the JS orchestrator and read here (see documentation/DataFlow.md "Schedule Optimization").
+// by the JS orchestrator and read here (see docs/DataFlow.md "Schedule Optimization").
 const MAX_MONTHS: i32 = 1200; // 100 years, generous cap for the schedule buffers
 
 let inputBuffer: StaticArray<f64> = new StaticArray<f64>(20);
 let outputBuffer: StaticArray<f64> = new StaticArray<f64>(24000000);
-let stateBuffer: StaticArray<f64> = new StaticArray<f64>(3);
+let stateBuffer: StaticArray<f64> = new StaticArray<f64>(STATE_BUFFER_SIZE);
 let depositsBuffer: StaticArray<f64> = new StaticArray<f64>(MAX_MONTHS);
 let ltvScheduleBuffer: StaticArray<f64> = new StaticArray<f64>(MAX_MONTHS);
 
@@ -35,6 +39,8 @@ export function runSimulation(providerId: i32): i32 {
     const stateCount = i32(inputBuffer[CONFIG_STATE_COUNT]);
     const months = i32(years * 12.0);
     const points = scenarioCount * (months + 1);
+    const withDcaTwin = inputBuffer[CONFIG_DCA_TWIN] > 0.0;
+    const twinOffset = RAW_HEADER_SIZE + stateCount * points;
     const provider = getSimulationMethod(providerId);
 
     // Header fields beyond equity/inflation/stateCount are informational only (already known to JS).
@@ -62,9 +68,9 @@ export function runSimulation(providerId: i32): i32 {
                 outputBuffer[stateOffset(state, scenarioCount, months) + base + month] = stateBuffer[state];
             }
         }
+        if (withDcaTwin) outputBuffer[twinOffset + scenario] = stateBuffer[STATE_DCA_TWIN];
     }
 
-    outputIdx = RAW_HEADER_SIZE + stateCount * points;
-    return outputIdx;
+    return withDcaTwin ? twinOffset + scenarioCount : twinOffset;
 }
 

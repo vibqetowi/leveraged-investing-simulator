@@ -45,12 +45,27 @@ const STANDARD_MODE_DEFAULTS = {
     GROWTH_RATE: 12.64,         // Historical S&P 500 return (%)
     VOLATILITY: 13.75,         // Standard deviation of annual returns (%)
     MARGIN_CALL_LTV: 60.0,    // Conservative liquidation threshold (%)
-    MAX_LTV: 40             // Maximum LTV allowed in Standard Mode (%)
+    MAX_LTV: 40             // Max purchasing LTV, locked in Standard Mode (%)
 };
 
 function getEffectiveBorrowingRate(primeRate = STANDARD_MODE_DEFAULTS.PRIME_RATE, spreadRate = STANDARD_MODE_DEFAULTS.SPREAD_RATE) {
     return primeRate + spreadRate;
 }
+
+// Aspirational Config struct fields (see docs/DataFlow.md "Memory Layout").
+// Not yet wired to wasm; math.ts still uses a fixed Merton jump distribution and no GARCH/Heston.
+const GARCH_PARAMS_DEFAULTS = {
+    OMEGA: 0.00001,   // long-run variance constant
+    ALPHA: 0.08,      // weight on the most recent squared shock
+    BETA: 0.90        // weight on prior conditional variance (persistence)
+};
+
+const HESTON_PARAMS_DEFAULTS = {
+    KAPPA: 2.0,       // speed of mean reversion of variance
+    THETA: 0.04,      // long-run variance level
+    SIGMA_V: 0.3,     // volatility of variance ("vol of vol")
+    RHO: -0.7         // correlation between asset and variance shocks
+};
 
 const MERTON_PARAMS_DEFAULTS = {
     JUMP_LAMBDA: 0.125, // expected jumps per year (~once per 8 years, matches current hardcoded p=1/96 monthly)
@@ -58,69 +73,77 @@ const MERTON_PARAMS_DEFAULTS = {
     JUMP_SIGMA: 0.075   // jump size volatility
 };
 
-// Default Input Values
-const DEFAULT_INPUTS = {
-    LOAN_PERIOD: STANDARD_MODE_DEFAULTS.PERIOD_YEARS,
-    MONTHLY_BUDGET: 500,       // Default monthly budget ($)
-    STARTING_DEPOSIT: 10000,   // Default collateral value ($)
-    STARTING_LTV: 40.0,        // Default max test LTV (%)
-    MAX_LTV: 50.0              // Default max test LTV (%)
-};
-
-// UI Constants
+// UI Constants. The run count can be changed at any time: the longest Simulation Period
+// follows it (deriveMaxSimulationYears), and every level, plain DCA's included, runs the
+// same SIMULATION_COUNT paths (docs/DataFlow.md, math's Configuration).
 const UI_CONSTANTS = {
-    BASE_CASE_SIMULATIONS: 20000,        // Non leverage case simulation count
-    SIMULATION_COUNT: 10000,              // Number of Monte Carlo simulations per bin
+    SIMULATION_COUNT: 10000,              // Monte Carlo scenarios per level, the 0% DCA baseline included
     NUM_STRATEGIES: 21,                   // Number of payment strategies to test
     WEALTH_PERCENTILES: {
-        retained: 95,                     // Retain outcomes through the 95th percentile
-        median: 50,                       // 50th percentile of retained outcomes
-        high: 90                          // 90th percentile of retained outcomes
+        retained: 95,                     // Histogram plots outcomes through the 95th percentile
+        median: 50,                       // 50th percentile of all outcomes
+        high: 90                          // 90th percentile of all outcomes
     },
     HISTOGRAM_BINS: 100                    // Number of bins for histogram visualization
 };
 
+// The WASM buffers one strategy's run fills, in f64 values: sim's output
+// (assembly/index.ts outputBuffer) and stats' input (assembly/stats.ts inputBuffer).
+// Each holds a header, then the recorded states (securities, debt) per scenario and month,
+// then, for a leveraged strategy, one final DCA twin per scenario (assembly/contracts.ts).
+const WASM_BUFFER_VALUES = 24000000;
+const RAW_HEADER_SIZE = 9;            // assembly/contracts.ts RAW_HEADER_SIZE
+const STATS_INPUT_HEADER_SIZE = 10;   // assembly/contracts.ts STATS_INPUT_HEADER_SIZE
+const RECORDED_STATE_COUNT = 2;       // assembly/contracts.ts STATE_SECURITIES, STATE_DEBT
+
 /**
- * Calculate required WASM tensor buffer size for one worker.
- * Formula: raw header + state variables * scenarios * (months + 1)
- * 
- * WARNING: If you change simulation counts, the buffer must be large enough!
+ * The largest buffer one worker fills for a Simulation Period of `years` at a run count:
+ * the larger header (stats') plus a leveraged level's tensor, its states and its DCA twins
+ * (the benchmark's has no twins, so it is never the larger).
  */
-function calculateRequiredBufferSize() {
-    const rawHeaderSize = 9;
-    const stateCount = 3;
-    const months = DEFAULT_INPUTS.LOAN_PERIOD * 12;
-    const maxScenarios = Math.max(
-        UI_CONSTANTS.BASE_CASE_SIMULATIONS,
-        UI_CONSTANTS.SIMULATION_COUNT
-    );
-    const totalRequired = rawHeaderSize + stateCount * maxScenarios * (months + 1);
-    const allocated = 24000000;
-    
-    return {
-        required: totalRequired,
-        allocated,
-        isValid: totalRequired <= allocated,
-        utilizationPercent: (totalRequired / allocated * 100).toFixed(1)
-    };
+function requiredBufferValues(years, simulationCount = UI_CONSTANTS.SIMULATION_COUNT) {
+    const points = years * 12 + 1;
+    return Math.max(RAW_HEADER_SIZE, STATS_INPUT_HEADER_SIZE)
+        + RECORDED_STATE_COUNT * simulationCount * points + simulationCount;
 }
 
-// Validate buffer size on load
-if (typeof window !== 'undefined') {
-    const bufferInfo = calculateRequiredBufferSize();
-    if (!bufferInfo.isValid) {
-        console.error(
-            `⚠️ BUFFER OVERFLOW WARNING!\n` +
-            `Required: ${bufferInfo.required.toLocaleString()} f64 values\n` +
-            `Allocated: ${bufferInfo.allocated.toLocaleString()} f64 values\n` +
-            `Reduce simulation counts or increase the matching AssemblyScript buffers and rebuild.`
-        );
-    } else {
-        console.log(
-            `✓ Buffer size OK: ${bufferInfo.utilizationPercent}% utilized ` +
-            `(${bufferInfo.required.toLocaleString()} / ${bufferInfo.allocated.toLocaleString()})`
-        );
+// The longest Simulation Period offered, in years: the author's arbitrary choice.
+const SIMULATION_YEARS_LIMIT = 50;
+
+/**
+ * The longest whole Simulation Period, in years, at a run count: SIMULATION_YEARS_LIMIT, or
+ * fewer when the run wouldn't fit the buffers. At 10,000 runs, 50 years need
+ * 10 + 2 × 10,000 × (50 × 12 + 1) + 10,000 = 12,030,010 of the 24,000,000 values.
+ */
+function deriveMaxSimulationYears(simulationCount = UI_CONSTANTS.SIMULATION_COUNT) {
+    if (!Number.isInteger(simulationCount) || simulationCount < 1) {
+        throw new Error(`The simulation count must be a positive whole number, not ${simulationCount}`);
     }
+    let years = 0;
+    while (years < SIMULATION_YEARS_LIMIT
+        && requiredBufferValues(years + 1, simulationCount) <= WASM_BUFFER_VALUES) years++;
+    return years;
+}
+
+// Default Input Values
+const DEFAULT_INPUTS = {
+    LOAN_PERIOD: STANDARD_MODE_DEFAULTS.PERIOD_YEARS,
+    MAX_LOAN_PERIOD: deriveMaxSimulationYears(), // Longest Simulation Period (years) at the run count
+    MONTHLY_BUDGET: 500,       // Default monthly budget ($)
+    STARTING_DEPOSIT: 10000,   // Default collateral value ($)
+    STARTING_LTV: 40.0,        // Default max purchasing LTV (%)
+    MIN_EQUITY_TO_BORROW: 5000, // Nominal net worth ($) below which nothing new is borrowed; the author's arbitrary choice, editable in both modes
+    CUSTOM_MAX_LTV: 99.0       // Highest max purchasing LTV in Custom Mode (%): 100x leverage; the engine clamps at 0.99
+};
+
+// The page opens on the default period: it must be one the page allows.
+if (DEFAULT_INPUTS.LOAN_PERIOD > DEFAULT_INPUTS.MAX_LOAN_PERIOD) {
+    throw new Error(
+        `The default Simulation Period (${DEFAULT_INPUTS.LOAN_PERIOD} years) is longer than the longest allowed ` +
+        `at ${UI_CONSTANTS.SIMULATION_COUNT} runs, ${DEFAULT_INPUTS.MAX_LOAN_PERIOD} years: the lower of ` +
+        `SIMULATION_YEARS_LIMIT (${SIMULATION_YEARS_LIMIT}) and what the WASM buffers hold. Shorten the default, ` +
+        `raise the limit, reduce the run count, or enlarge the AssemblyScript buffers and rebuild.`
+    );
 }
 
 // Export for use in other modules
@@ -181,6 +204,7 @@ if (typeof module !== 'undefined' && module.exports) {
         GARCH_PARAMS_DEFAULTS,
         HESTON_PARAMS_DEFAULTS,
         MERTON_PARAMS_DEFAULTS,
-        calculateRequiredBufferSize 
+        requiredBufferValues,
+        deriveMaxSimulationYears
     };
 }

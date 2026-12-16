@@ -96,41 +96,68 @@ function runStrategyWorker(strategyIndex, inputs, WorkerConstructor = Worker) {
 }
 
 /**
- * Generates a spectrum of LTV strategies starting explicitly at 0% (base case) and ending at maxLTVPercent.
- * Conceptual specification:
- * 1. Compute rawStep = maxLTV / 20
- * 2. Floor rawStep (Math.floor(maxLTV / 20)), with a minimum step of 0.5%
- * 3. Add steps consecutively until hitting max or within 0.5% of max
- * 4. Append max if not already the final step
+ * Run the jobs (functions that return a promise) in order, at most `limit` at once: the next
+ * starts when one finishes. Resolves to their results in job order. The first failure rejects,
+ * and no waiting job starts after it.
+ */
+async function runLimited(jobs, limit) {
+    const results = new Array(jobs.length);
+    let nextIndex = 0;
+    const runUntilEmpty = async () => {
+        while (nextIndex < jobs.length) {
+            const index = nextIndex++;
+            try {
+                results[index] = await jobs[index]();
+            } catch (error) {
+                nextIndex = jobs.length;
+                throw error;
+            }
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(limit, jobs.length) }, runUntilEmpty));
+    return results;
+}
+
+const LTV_STEP_INTERVALS = 20;
+const MAX_PURCHASING_LTV_PERCENT = 99;
+
+/**
+ * The purchasing LTVs (%) of the strategies, from 0% (the DCA base case) to maxLTVPercent,
+ * spaced evenly in leverage 1 / (1 − LTV) on a log scale: each step multiplies the leverage
+ * by the same ratio, so 0% to 98% runs 1x to 50x in 20 steps. Even LTV steps would crowd the
+ * strategies at low leverage and leave one or two between 10x and 50x.
  */
 function generateLTVSteps(maxLTVPercent) {
-    const safeMax = Number.isFinite(maxLTVPercent) ? Math.max(0, maxLTVPercent) : 0;
+    const safeMax = Number.isFinite(maxLTVPercent)
+        ? Math.min(Math.max(0, maxLTVPercent), MAX_PURCHASING_LTV_PERCENT)
+        : 0;
     if (safeMax === 0) return [0];
 
-    const flooredStep = Math.floor(safeMax / 20);
-    const stepPercent = Math.max(0.5, flooredStep);
+    const maxLeverage = 100 / (100 - safeMax);
     const steps = [0];
-
-    for (let value = stepPercent; value <= safeMax - 0.5; value += stepPercent) {
-        steps.push(Number(value.toFixed(6)));
+    for (let i = 1; i < LTV_STEP_INTERVALS; i++) {
+        const leverage = Math.pow(maxLeverage, i / LTV_STEP_INTERVALS);
+        steps.push(Number((100 * (1 - 1 / leverage)).toFixed(6)));
     }
-
-    if (steps[steps.length - 1] !== safeMax) {
-        steps.push(Number(safeMax.toFixed(6)));
-    }
-
+    steps.push(safeMax);
     return steps;
 }
 
 /**
  * Run simulation using one worker per generated strategy step.
- * Each worker processes one strategy independently.
+ * Each worker processes one strategy independently, from the run's one seed and with the
+ * same simulationCount: every strategy, the benchmark included, draws the same market
+ * paths. Plain DCA's figures on them (aggregated.plainDca) are what each level is shown
+ * beside. options.seed fixes the seed (tests); otherwise each Calculate draws one.
+ * Each worker holds hundreds of MB from start to end, so at most one per core runs at once;
+ * options.maxWorkers sets another limit (tests).
  */
 async function runSimulationWithAdapter(uiInputs, options = {}) {
     const strategyCount = options.strategyCount ?? UI_CONSTANTS.NUM_STRATEGIES;
     const WorkerConstructor = options.WorkerConstructor ?? Worker;
     const simulationCount = options.simulationCountOverride ?? uiInputs.simulationCount;
-    const baselineSimulationCount = options.baselineSimulationCountOverride ?? uiInputs.baselineSimulationCount;
+    const seed = options.seed ?? Math.random();
+    const maxWorkers = options.maxWorkers ?? navigator.hardwareConcurrency;
     const strategyLTVs = generateLTVSteps((uiInputs.maxLTV ?? 0) * 100);
     const actualStrategyCount = Math.max(strategyCount, strategyLTVs.length);
     console.log(`[Integration] Starting simulation with ${actualStrategyCount} workers...`);
@@ -140,7 +167,7 @@ async function runSimulationWithAdapter(uiInputs, options = {}) {
     try {
         if (!isWasmAvailable()) throw new Error("WebAssembly is required");
         
-        // Pre-compute deterministic schedules once (documentation/DataFlow.md "Schedule Optimization").
+        // Pre-compute deterministic schedules once (docs/DataFlow.md "Schedule Optimization").
         // Deposits grow nominally with inflation so the real monthly contribution stays constant.
         const months = Math.round(uiInputs.years * 12);
         const deposits = new Float64Array(months + 1);
@@ -165,9 +192,13 @@ async function runSimulationWithAdapter(uiInputs, options = {}) {
                 growth: uiInputs.growth,
                 inflation: uiInputs.inflation,
                 marginCallLTV: uiInputs.marginCallLTV,
-                simulationCount: isBenchmark ? baselineSimulationCount : simulationCount,
+                minEquityToBorrow: uiInputs.minEquityToBorrow,
+                simulationCount,
+                seed,
                 providerId: uiInputs.providerId,
-                stateCount: 3,
+                stateCount: 2,
+                // A leveraged strategy is judged against plain DCA on each of its own market paths.
+                withDcaTwin: !isBenchmark,
                 statsConfig: uiInputs.statsConfig,
                 targetLTV: targetLTV / 100
             });
@@ -185,15 +216,16 @@ async function runSimulationWithAdapter(uiInputs, options = {}) {
             perfMeasure('baseline-wait', 'baseline-wait-start', 'baseline-wait-end');
             perfMergeRemote('strategy-0', benchmarkResult.timings);
             const benchmarkStats = benchmarkResult.statsResults;
-            const benchmarkMean = benchmarkStats[6];
 
             // If a progress callback was supplied, unmarshal Tier 1 results and notify caller immediately
             if (typeof options.onBaselineComplete === 'function') {
                 const baselineData = unmarshalStrategyResults(benchmarkStats, benchmarkResult.months, benchmarkResult.scenarios);
                 baselineData.targetLTV = 0;
-                baselineData.initialLoan = 0;
+                const plainDca = plainDcaFigures(baselineData);
+                baselineData.plainDca = plainDca;
                 const partialAggregated = {
                     benchmark: baselineData,
+                    plainDca,
                     strategies: [baselineData],
                     loanDetails: {
                         loanAmount: uiInputs.loanAmount,
@@ -214,13 +246,11 @@ async function runSimulationWithAdapter(uiInputs, options = {}) {
                 }
             }
 
-            // Tier 2: Pass the benchmark mean to remaining strategies and execute in parallel
-            for (let i = 1; i < strategyInputs.length; i++) {
-                strategyInputs[i].benchmarkMean = benchmarkMean;
-            }
+            // Tier 2: the leveraged strategies, maxWorkers at a time. Each carries its own DCA twin.
             perfMark('tier2-wait-start');
-            const strategyResults = await Promise.all(
-                strategyInputs.slice(1).map((inputs, offset) => runStrategyWorker(offset + 1, inputs, WorkerConstructor))
+            const strategyResults = await runLimited(
+                strategyInputs.slice(1).map((inputs, offset) => () => runStrategyWorker(offset + 1, inputs, WorkerConstructor)),
+                maxWorkers
             );
             perfMark('tier2-wait-end');
             perfMeasure('tier2-wait', 'tier2-wait-start', 'tier2-wait-end');
@@ -247,7 +277,7 @@ async function runSimulationWithAdapter(uiInputs, options = {}) {
             }
             return aggregated;
         } catch (promiseError) {
-            console.error('[Integration] Promise.all() failed:', promiseError);
+            console.error('[Integration] A strategy worker failed:', promiseError);
             throw promiseError;
         }
         
@@ -264,6 +294,7 @@ async function runSimulationWithAdapter(uiInputs, options = {}) {
 function aggregateWorkerResults(workerResults, uiInputs, totalTime) {
     const aggregated = {
         benchmark: null,
+        plainDca: null,
         strategies: [],
         loanDetails: {
             loanAmount: uiInputs.loanAmount,
@@ -289,56 +320,75 @@ function aggregateWorkerResults(workerResults, uiInputs, totalTime) {
         const strategyData = unmarshalStrategyResults(statsBuffer, result.months, result.scenarios);
         const targetLTV = Number(result.targetLTV ?? 0);
         strategyData.targetLTV = targetLTV;
-        strategyData.initialLoan = uiInputs.initialEquity * targetLTV / (1 - targetLTV);
         
         if (isBenchmark) {
             aggregated.benchmark = strategyData;
+            aggregated.plainDca = plainDcaFigures(strategyData);
         }
         aggregated.strategies.push(strategyData);
-        
+
     }
-    
-    // Post-process
-    if (aggregated.benchmark && aggregated.benchmark.expectedWealth > 0) {
-        for (let i = 0; i < aggregated.strategies.length; i++) {
-            const strategy = aggregated.strategies[i];
-            strategy.benchmarkWealthArray = aggregated.benchmark.finalWealthArray;
-            strategy.benchmarkMean = aggregated.benchmark.expectedWealth;
-            strategy.benchmarkExpected = aggregated.benchmark.expectedWealth;
-            strategy.benchmarkSigma = aggregated.benchmark.standardDeviation;
-            
-        }
-    }
-    
+
+    // Every level is shown beside plain DCA on its own paths: one number for the whole run.
+    aggregated.strategies.forEach((strategy) => {
+        strategy.plainDca = aggregated.plainDca;
+    });
+
     return aggregated;
 }
 
 /**
- * Unmarshal WASM output for a single strategy
+ * Plain DCA's figures every level is compared with, from the benchmark's own stats (on the
+ * levels' paths: one seed, one count): survival and Ruin share (%), the median final real
+ * wealth, and the average real securities path.
+ */
+function plainDcaFigures(benchmarkData) {
+    return {
+        survivalRate: benchmarkData.survivalRate,
+        ruinPercent: benchmarkData.trinaryStats.ruinPercent,
+        medianWealth: benchmarkData.medianWealth,
+        meanSecuritiesPath: benchmarkData.meanSecuritiesPath,
+        scenarios: benchmarkData.scenarios
+    };
+}
+
+// stats.wasm's outcomes in the order of their counts and histogram shares
+// (assembly/contracts.ts OUTCOME_*).
+const OUTCOME_NAMES = ['ruin', 'sucker', 'profit', 'skull'];
+
+/**
+ * Unmarshal WASM output for a single strategy (assembly/stats.ts gives the layout)
  */
 function unmarshalStrategyResults(statsBuffer, months, scenarios) {
 
-    const statsStatus = statsBuffer[0];
     const statsMonths = Math.floor(statsBuffer[1]);
     const survivalRate = statsBuffer[3];
     const medianWealth = statsBuffer[4];
     const p90Wealth = statsBuffer[5];
     const expectedWealth = statsBuffer[6];
     const survivorCount = Math.floor(statsBuffer[7]);
-    const marginCallCount = Math.floor(statsBuffer[8]);
-    const ruinCount = Math.floor(statsBuffer[9]);
-    const suckerCount = Math.floor(statsBuffer[10]);
-    const profitCount = Math.floor(statsBuffer[11]);
+    const ruinCount = Math.floor(statsBuffer[8]);
+    const suckerCount = Math.floor(statsBuffer[9]);
+    const profitCount = Math.floor(statsBuffer[10]);
+    const skullCount = Math.floor(statsBuffer[11]);
     const standardDeviation = statsBuffer[12];
 
+    // The histogram: each outcome's share of all runs per bin, then plain DCA's on the
+    // same bins (all zeros for the benchmark, which has no twin).
     const numBins = Math.floor(statsBuffer[13]);
     const binMin = statsBuffer[14];
     const binMax = statsBuffer[15];
-    const binCounts = [];
     let pos = 16;
-    for (let b = 0; b < numBins; b++) {
-        binCounts.push(statsBuffer[pos++]);
-    }
+    const readBins = () => {
+        const bins = Array.from(statsBuffer.subarray(pos, pos + numBins));
+        pos += numBins;
+        return bins;
+    };
+    const shares = {};
+    OUTCOME_NAMES.forEach((name) => {
+        shares[name] = readBins();
+    });
+    const dcaShares = readBins();
 
     const meanSeries = [];
     const debtMeanSeries = [];
@@ -348,29 +398,27 @@ function unmarshalStrategyResults(statsBuffer, months, scenarios) {
         debtMeanSeries.push(statsBuffer[pos++]);
         netWorthSeries.push(statsBuffer[pos++]);
     }
-    const finalWealthArray = Array.from(statsBuffer.subarray(pos));
-    const effectiveScenarios = finalWealthArray.length > 0 ? finalWealthArray.length : scenarios;
+    const countedRuns = ruinCount + suckerCount + profitCount + skullCount;
+    const effectiveScenarios = countedRuns > 0 ? countedRuns : scenarios;
+    const percentOf = (count) => (effectiveScenarios > 0 ? count / effectiveScenarios * 100 : 0);
 
     return {
-        survivalRate, medianWealth, p90Wealth, expectedWealth, standardDeviation, finalWealthArray,
-        histogramBins: {
-            numBins,
-            binMin,
-            binMax,
-            binCounts
-        },
+        survivalRate, medianWealth, p90Wealth, expectedWealth, standardDeviation,
+        histogram: { numBins, binMin, binMax, shares, dcaShares },
         securitiesPath: meanSeries, debtPath: debtMeanSeries, meanSecuritiesPath: meanSeries,
         meanDebtPath: debtMeanSeries, meanNetWorthPath: netWorthSeries,
-        totalDeposits: statsBuffer[2], numSurvived: survivorCount, marginCalls: marginCallCount,
+        totalDeposits: statsBuffer[2], numSurvived: survivorCount,
         trinaryStats: {
             ruinCount,
             suckerCount,
             profitCount,
+            skullCount,
             totalSims: effectiveScenarios,
-            ruinPercent: effectiveScenarios > 0 ? ruinCount / effectiveScenarios * 100 : 0,
-            suckerPercent: effectiveScenarios > 0 ? suckerCount / effectiveScenarios * 100 : 0,
-            profitPercent: effectiveScenarios > 0 ? profitCount / effectiveScenarios * 100 : 0,
-            calculationTotal: effectiveScenarios > 0 ? (ruinCount + suckerCount + profitCount) / effectiveScenarios * 100 : 0
+            ruinPercent: percentOf(ruinCount),
+            suckerPercent: percentOf(suckerCount),
+            profitPercent: percentOf(profitCount),
+            skullPercent: percentOf(skullCount),
+            calculationTotal: percentOf(countedRuns)
         },
         months, scenarios: effectiveScenarios, benchmarkPercentDiff: 0
     };

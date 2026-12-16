@@ -66,9 +66,10 @@ rules, rule 10 (Efficient by default); here it means:
   chart-ready; JS reads inputs, marshals, orchestrates and renders, and
   doesn't compute, bin or classify results again. The module contracts
   that apply it are in [DataFlow.md](DataFlow.md#module-contracts).
-- **The raw paths are kept.** The simulation records every run's every
-  month, for maths still to come; it is never cut down to the totals the
-  page shows today.
+- **Every market can be rebuilt.** One seed gives every market exactly,
+  and each worker goes through every month of every market at every level,
+  so maths still to come is computed there. The months aren't stored once
+  read.
 - **A chart already drawn is updated in place** (`Plotly.react`), not
   rebuilt.
 

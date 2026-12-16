@@ -5,7 +5,10 @@ section by section: what the doc says, what the code does, which is better,
 and what to do. Checked on 2026-12-16 against the code and the design on
 `dev`, #26 (the 50-year maximum) included. Until a point here is acted on,
 [DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)
-still holds for it.
+still holds for it. DataFlow.md has since taken the verdicts of sections 1
+and 7 (batches of markets, no stored months), so "Doc" there, and in
+section 6's rows for `sim.wasm`, math, `stats.wasm`, the worker and the
+orchestrator, quotes the text it replaced.
 
 ## Bottom line
 
@@ -51,8 +54,8 @@ disabled until it ends). Cancelling on failure is right and cheap.
 **Recommendation:** keep promises, no IDs. Don't hold the strategies back
 for the DCA run, and terminate the rest on the first failure. The
 [plan](plan.md)'s AE does both, with one queue of market batches instead
-of one job per level (its diagrams AE1 and AE2), and AD writes it into
-the doc.
+of one job per level (its diagrams AE1 and AE2), as
+[DataFlow.md](DataFlow.md#data-flow-batches-of-markets) describes.
 
 ## 2. Composite providers
 
@@ -130,8 +133,9 @@ LTV (#9); how it's built is the doc's.
 same market paths again, and holds its account's paths three times.
 
 **Recommendation:** draw each market once and vary only the leverage over
-it. The design is in the [plan](plan.md), AE (diagrams AE1 and AE2), and
-what becomes of the invariant is its AD.2.
+it. The design is [DataFlow.md](DataFlow.md)'s, the code is the
+[plan](plan.md)'s AE, and the rule that replaces the invariant is in
+[DEVELOPMENT.md, Efficiency](DEVELOPMENT.md#efficiency).
 
 **R1, where the paths are held today:**
 

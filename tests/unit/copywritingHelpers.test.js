@@ -287,6 +287,8 @@ describe('CopywritingHelpers', () => {
         const histogramCalls = () => react.mock.calls.filter(([target]) => target === 'histogramChart');
         const [, baselineTraces, baselineLayout] = histogramCalls()[0];
         expect(baselineLayout.barmode).toBe('stack');
+        // Plotly measures the div again on a redraw only when the layout asks for it.
+        expect(baselineLayout.autosize).toBe(true);
         expect(baselineTraces.map((trace) => trace.name)).toEqual(['DCA below deposits', 'DCA above deposits']);
         baselineTraces.forEach((trace) => expect(trace).toMatchObject({ type: 'bar', x: binCentres, width: 20 }));
         expect(baselineTraces[0].y).toBe(benchmark.histogram.shares.ruin);
@@ -424,7 +426,9 @@ describe('CopywritingHelpers', () => {
         slider.dispatchEvent(new appWindow.Event('input', { bubbles: true }));
 
         expect(appDocument.getElementById('dcaMeanComparison').hidden).toBe(false);
-        const wealthTraces = react.mock.calls.filter(([target]) => target === 'securitiesDebtChart').at(-1)[1];
+        const [, wealthTraces, wealthLayout] = react.mock.calls.filter(([target]) => target === 'securitiesDebtChart').at(-1);
+        // Plotly measures the div again on a redraw only when the layout asks for it.
+        expect(wealthLayout.autosize).toBe(true);
         expect(wealthTraces.map((trace) => trace.name)).toEqual([
             'Average Securities (Leveraged)',
             'Average Securities (Unleveraged DCA)',

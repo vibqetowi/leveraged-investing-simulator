@@ -12,10 +12,11 @@ compares each level with plain DCA and judges none (Rule 2,
 the docs and copy lead the code
 ([DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)).
 
-State, checked 2026-12-15: `dev` at `f8d9695` (the 50-year maximum, #26),
-pushed, 28 commits ahead of `origin/main` and 0 behind; Tests passed on
-that push (run 49648071539). Uncommitted: this plan and
-`docs/long_term_plan.md` (`temp/commit-message-docs.txt`). The issues on
+State, checked 2026-12-16: `dev` at `0637404`, pushed, 29 commits ahead of
+`origin/main` and 0 behind; the release's pull request, #27, is open, and
+its tests and benchmark passed on that commit. It waits for Claude's
+credit to be removed (below).
+Uncommitted: the chart width fix (K) and this plan. The issues on
 `dev` close when the release reaches `main` (`temp/gh/pr-release.md`
 lists them). The open work's issues: H #18, J #13, D #12;
 #20 is in [long-term project 3](long_term_plan.md).
@@ -25,11 +26,21 @@ evidence.
 
 ## Commits
 
-- **Release `v0.4.0`**: next. You open the pull request `dev` into
-  `main`: the agent's `gh` account, `minh-granitemfo`, only has READ on
-  this repo, and GitHub refused its attempt ("must be a collaborator",
-  2026-12-15). It merges once its checks pass and your page checks are
-  done (Your steps).
+- **K. The charts are as wide as the rest of the page** (K.1, K.2):
+  written, uncommitted; its tests haven't run. It has no issue, and its
+  message doesn't credit Claude.
+- **Remove Claude's credit from the history** (no commit of its own):
+  next, blocked by Claude-Code-Setup's credit-removal tool (BN in its
+  `docs/plan.md`). Every commit's author is already `vibqetowi`; the 30
+  from `81ef2ff` on lose their `Co-Authored-By: Claude` line. Never with
+  `git filter-branch`. `v0.1.0` to `v0.3.0` don't have the line, so they
+  and their tags keep their hashes; `81ef2ff` is `main`'s tip, so `main`
+  and `dev` are force-pushed together, and the site redeploys. Run in a
+  fresh clone under `temp/`, checked before the push. Before the release,
+  so that the release isn't rewritten too.
+- **Release `v0.4.0`**: after that. Its pull request, `dev` into
+  `main`, is #27. It merges once its checks pass on the rewritten commits
+  and your page checks are done (Your steps).
 
 After the release:
 
@@ -46,25 +57,21 @@ After the release:
 
 ## Awaiting sign-off
 
-| # | Item | Sign off | Recommendation & explanation | Comments |
-| --- | --- | --- | --- | --- |
+Nothing.
 
 ## Your steps
 
 ### Now
 
-- Commit and push this plan and `docs/long_term_plan.md`
-  (`temp/commit-message-docs.txt`).
-- Then open the release's pull request, `dev` into `main`, signed in to
-  GitHub as `vibqetowi`, with `temp/gh/pr-release.md` as its text. It runs
-  the tests and the benchmark.
-- Report your machine's logical processor count
-  (`[Environment]::ProcessorCount`). It says whether your benchmark runs
-  of 2026-12-15 tested the worker limit: at 20 or more, the limit changes
-  nothing there. The 30-year configuration without jumps, 10 runs each:
-  before the limit, mean 33.0 s (17.3 to 58.5 s); after, mean 34.8 s
-  (29.8 to 49.1 s), ± 3.9 s at 95%. The means don't differ measurably.
-  This doesn't hold up the release.
+- Commit and push the chart width fix (`temp/commit-message-K.txt`) to
+  `dev`: CI then runs its tests for the first time. Report a failed job.
+- Check it on the page: reload, Calculate, and both charts are as wide as
+  the boxes above them, before touching the slider or the window.
+- Don't merge #27 before Claude's credit is removed.
+- Commit and push Claude-Code-Setup's credit-removal tool, written and
+  uncommitted there, then deploy it (its `docs/plan.md`, Your steps).
+  Then type `/rm-claude-credit` in a session here, with nothing
+  uncommitted, and run the force push of `main` and `dev` it gives.
 
 Checks of what has landed, on the page (`npm run dev`), before the
 release; tell me which fail:
@@ -86,12 +93,11 @@ release; tell me which fail:
 
 ### Release `v0.4.0`, after the page checks
 
-- Merge the pull request with a merge commit, once both its jobs pass. Report a failed `performance` job: it is the first run of
-  the jump and 50-year configurations, and the 50-year one needs about 8%
-  more memory than the 30-year one
-  ([review, section 7](architecture-review.md#7-required-invariants)), so
-  whether they fit CI's runner is unknown. After the
-  merge, check in Actions that "Deploy Jekyll …" ran after Tests on
+- Replace #27's text with `temp/gh/pr-release.md`, which now lists the
+  chart width fix and no longer credits Claude. The agent's `gh` account
+  only has READ on this repo.
+- Merge the pull request with a merge commit, once both its jobs pass on
+  the rewritten commits. After the merge, check in Actions that "Deploy Jekyll …" ran after Tests on
   `main`, then tag `v0.4.0`.
 
 ### After the release
@@ -108,6 +114,8 @@ release; tell me which fail:
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
 | Scope | The release holds what is on `dev`; H, J, D and I come after it, and so does the shared-paths question (long-term project 3). | [x] | Your instructions (2026-12-14): only the critical path goes in a release. J.1's bug (crash risk counted twice) is in the live v0.3.0 too, so releasing without it makes nothing worse. | |
+| K.1 | An empty chart div is no longer hidden and has a fixed height, and both charts re-measure on every draw. | [x] | Bug fix, your instruction (2026-12-16): the charts match the width of the other elements. | |
+| K.2 | The chart width fix goes into `v0.4.0`. | [x] | Accepted by your `/go K`. The defect is in the results every visitor opens, and waiting leaves it live until the next release. | |
 | J.4 | Wu's fitted jumps as the Standard mode's Merton defaults (J4-A): λ 0.2029, μ −0.0560, σ 0.0886. | [x] | Your answer. H moves before J. | |
 | J.1 | The growth and volatility inputs are the whole model's: with jumps on, the diffusion's drift and variance are reduced by the jumps' own. | [x] | Bug fix: the defaults are Wu's whole-model figures and the engine adds jumps on top uncompensated, counting crash risk twice (J in full). Wu's own eq. (1) compensates the drift this way. | |
 | D.1 | The reserve input, % of the monthly budget, default 0%. | [x] | Your instruction. | |
@@ -124,6 +132,41 @@ release; tell me which fail:
 | I.2 | DataFlow.md marks each section Implemented, Planned (commit) or Long-term; the other oscillators and the stochastic prime are parked as one long-term project; the deposit-model part of the function names is cut. | [x] | Your answer: "other oscillators are parked". | |
 
 ## The items in full
+
+### K. The charts are as wide as the rest of the page (K.1, K.2)
+
+Written, uncommitted. The defect, as it is at `0637404`: `styles.css:575-579`
+hides an empty `.chart-container` (`display: none`), since `27f0d12`
+(v0.2.0). Both chart divs are empty until Plotly's first draw
+(`index.html:311`, `:313`), so when `displayResults` shows `#results` and
+draws (`scripts/calculatorHandler.js:499-506`), each div is still hidden
+and has no laid-out width. What Plotly then does, read 2026-12-16 in the
+file the page loads (`https://cdn.plot.ly/plotly-2.27.0.min.js`):
+
+- the first draw calls `supplyDefaults`, which measures, before it adds
+  anything to the div;
+- `plotAutoSize` takes the computed width only when it ends in "px"; a
+  hidden div's is "100%", so it uses the default, 700 (height 450). The
+  page's content is up to 852px wide (`.container`: 900px less 2 × 24px
+  of padding), and narrower than 700px on a phone;
+- a later `react` measures again only when the layout passed to it has
+  `autosize`. The histogram's has it (`calculatorHandler.js:811`); the
+  securities and debt chart's doesn't (`:461-467`), so moving the slider
+  re-measures the first chart and leaves the second at 700px. A window
+  resize calls Plotly's `resize` on both. Hence "sometimes".
+
+- K.1 `styles.css`: `.chart-container:empty` leaves the hiding rule
+  (`#results` already hides both divs before a run), and
+  `.chart-container` gets `height: 450px` instead of
+  `min-height: 300px`: a visible empty div would otherwise be measured
+  at 300px, and 450px is Plotly's default height.
+  `scripts/calculatorHandler.js:461`: the securities and debt chart's
+  layout gets `autosize: true`, like the histogram's. Tests:
+  `tests/unit/chartContainer.test.js`, an empty chart div inside a
+  visible `#results` is displayed, with the stylesheet loaded;
+  `tests/unit/copywritingHelpers.test.js`, both layouts ask for
+  autosize.
+- K.2 It lands on `dev` before the release.
 
 ### H. Merton inputs reach the engine (H.1 to H.3, H.5)
 
@@ -278,7 +321,7 @@ flowchart LR
   A and §V.A); the comments say "whole model, jumps included" and cite
   Wu. `MERTON_PARAMS_DEFAULTS` become λ 0.2029, μ −0.0560, σ 0.0886.
 - J.3 Copy: `index.html:253`, `:261`, `:404`, `:408`, `:449`, `:450`,
-  `:498` (line numbers at `70e8db8`; recheck at `/go`) say what the
+  `:498` (line numbers of 2026-12-14; recheck at `/go`) say what the
   defaults are, cite Wu instead of Hanson & Westman, and drop the
   "jump-free drift" claim; wording for your sign-off before the `/go`
   that writes it. Docs: DataFlow.md's GBM and Merton sections.

@@ -18,17 +18,16 @@ each level with plain DCA and judges none (Rule 2,
 the docs and copy lead the code
 ([DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)).
 
-State, checked 2026-12-16: `dev` at `c0c87a4`, pushed, 30 commits ahead of
+State, checked 2026-12-16: `dev` at `ff24d9d`, pushed, 31 commits ahead of
 `origin/main` and 0 behind. The release's pull request, #27, was opened
 before the shared markets joined the release: it still says `v0.4.0`, and
 nothing stops it from being merged early until it is a draft (Your steps).
-Its tests and benchmark passed on `c0c87a4`.
-Uncommitted: this plan, `docs/long_term_plan.md` and
-`docs/architecture-review.md`. The issues on
+Its tests and benchmark passed on `ff24d9d`.
+Uncommitted: AD (`docs/DataFlow.md`, `docs/DEVELOPMENT.md`,
+`docs/architecture-review.md`, this plan). The issues on
 `dev` close when the release reaches `main` (`temp/gh/pr-release.md`
-lists them). The open work's issues: H #18, J #13, D #12; AE does #20
-too, and has no issue of its own yet, nor has AC (drafts:
-`temp/gh/new-AE.md`, `temp/gh/new-AC.md`).
+lists them). The open work's issues: AE #28 and #20 (its commit closes
+both), AC #29, H #18, J #13, D #12.
 `temp/histogram-looks-like-nonsense/` (your two screenshots) is AE.6's
 evidence; `temp/survival-rate-report.md` (another session's study of the market
 model) and `temp/wu-2003.pdf`, `temp/hanson-westman-2002.pdf` are J's
@@ -36,13 +35,13 @@ evidence.
 
 ## Commits
 
-- **AD. The design describes one set of markets for every level** (AD.1,
-  AD.2): next, waiting for `/go AD`. Docs only, first, as
+- **AD. The design describes one set of markets for every level**: written,
+  uncommitted. Docs only, before the code, as
   [DEVELOPMENT.md](DEVELOPMENT.md#design-docs-lead-the-code) asks of a
   feature.
-- **AE. Every level runs on one set of 200,000 markets** (AE.0 to AE.7):
-  after AD. Each market is drawn once and all 21 levels run through it;
-  the histogram stops moving with leverage.
+- **AE. Every level runs on one set of 200,000 markets** (AE.0 to AE.7),
+  #28: next, waiting for `/go AE`. Each market is drawn once and all 21
+  levels run through it; the histogram stops moving with leverage.
 - **Remove Claude's credit from the history** (no commit of its own):
   after AE, since it needs nothing uncommitted. Claude-Code-Setup's tool
   for it is committed and pushed. Every commit's author is already
@@ -61,8 +60,8 @@ evidence.
 
 After the release:
 
-- **AC. Leveraged minus plain DCA, market by market** (AC.1, AC.2): first
-  after the release; signed off. AC.2's chart title and Outputs line come
+- **AC. Leveraged minus plain DCA, market by market** (AC.1, AC.2), #29:
+  first after the release; signed off. AC.2's chart title and Outputs line come
   for your sign-off before its `/go`.
 - **H. Merton inputs reach the engine** (H.1 to H.3, H.5), #18: signed
   off, H.3's copy included. Before J (J4-A: J's defaults are Merton
@@ -77,18 +76,15 @@ After the release:
 
 ## Awaiting sign-off
 
-Nothing: AD and AE are signed off.
+Nothing: AE is signed off.
 
 ## Your steps
 
 ### Now
 
-- Commit and push this plan, `docs/long_term_plan.md` and
-  `docs/architecture-review.md` (`temp/commit-message-docs.txt`).
-- Type `/go AD`. Diagrams AE1 and AE2 (AE in full) show the design it
-  writes down.
-- Type `/gh` to open the issues of AE and AC and correct #20
-  (`temp/gh/`). AE's commit needs its issue's number; it closes #20 too.
+- Commit and push AD, the shared-markets design
+  (`temp/commit-message-AD.txt`), then type `/go AE` for its code.
+  Committing first keeps the design in a commit of its own.
 - Make #27 a draft, signed in as `vibqetowi`: on its page, right sidebar,
   under "Reviewers", "Convert to draft"
   ([GitHub docs](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/changing-the-stage-of-a-pull-request),
@@ -139,8 +135,7 @@ release; tell me which fail:
 - Replace #27's title with "Release `v1.0.0`: leveraged DCA, every level
   on the same simulated markets", and its text with
   `temp/gh/pr-release.md`, which lists the chart width fix and the shared
-  markets, and doesn't credit Claude. The agent adds AE's issue number to
-  that file once the issue exists. The agent's `gh` account only has READ
+  markets, and doesn't credit Claude. The agent's `gh` account only has READ
   on this repo, and you opened #27.
 - Click "Ready for review" in #27's merge box, then merge it with a merge
   commit, once both its jobs pass on the rewritten commits. After the
@@ -162,8 +157,6 @@ release; tell me which fail:
 | --- | --- | --- | --- | --- |
 | Scope | The release holds what is on `dev`, plus AD and AE; AC, H, J, D and I come after it. | [x] | Your instructions: only the critical path goes in a release (2026-12-14), and the shared markets go in now (2026-12-16). J.1's bug (crash risk counted twice) is in the live v0.3.0 too, so releasing without it makes nothing worse. | |
 | Version | The release is `v1.0.0`, not `v0.4.0`. | [x] | Your suggestion (2026-12-16), and I agree: the simulator now tests a different strategy (borrowing a share of each purchase, instead of holding the portfolio at a set LTV), so its results can't be compared with 0.x's. One cost: J, after the release, moves every number on the page again, so the release text keeps its Known limitation. | |
-| AD.1 | DataFlow.md describes the design of AE. | [x] | Follows from your instruction and DEVELOPMENT.md, Design docs lead the code. | |
-| AD.2 | DEVELOPMENT.md's rule that every run's every month is kept becomes: every market can be rebuilt from the seed, and statistics read every month as it is computed. | [x] | Your answer: rebuild from the seed. Keeping the markets and computing the accounts back from them would work too, but takes 576 MB at 200,000 markets and 30 years; the seed is one number and gives the same markets. Storing every level's months would take about 24 GB (my arithmetic). | |
 | AE.0 | The markets are split among workers, one per core, in batches of 1,000; a worker draws a market once and runs all 21 levels through it (diagrams AE1 and AE2). | [x] | Your answer: the workers are there to divide the markets among the cores. Batches instead of one equal share each, because cores run at different speeds: a fast one takes more batches, and the results are the same whatever the number of cores. | |
 | AE.1 | The engine draws each market once and runs every level through it. | [x] | Your instruction. Plain DCA is then the 0% level in the same market, so the copy of it each level carries today goes. | |
 | AE.2 | One statistics step for all levels, with one set of histogram bins sized from plain DCA; the figures nothing reads go. | [x] | The bins: bug fix, the cause of the moving outline. The unread figures are #20's, which was to land with this. | |
@@ -191,24 +184,9 @@ release; tell me which fail:
 
 ## The items in full
 
-### AD. The design describes one set of markets for every level (AD.1, AD.2)
-
-- AD.1 `docs/DataFlow.md`: the data flow (batches of markets, not one job
-  per level), the state vector (no `dca_twin`), the monthly step (the
-  market's move is drawn once, the account steps run per level), the
-  contracts of sim, stats, worker and orchestrator, the histogram, the
-  longest run (50 years, no buffer arithmetic) and the invariants. A
-  margin-call statistic, when the page shows one, is a counter per run,
-  never a flag per month.
-- AD.2 `docs/DEVELOPMENT.md`, Efficiency. Before: "**The raw paths are
-  kept.** The simulation records every run's every month, for maths still
-  to come; it is never cut down to the totals the page shows today."
-  After: "**Every market can be rebuilt.** One seed gives every market
-  exactly, and each worker goes through every month of every market at
-  every level, so maths still to come is computed there. The months aren't
-  stored once read."
-
 ### AE. Every level runs on one set of 200,000 markets (AE.0 to AE.7)
+
+The design is `docs/DataFlow.md`: the code is made true to it.
 
 **Today**, checked at `c0c87a4`: 21 workers, one per level, each draw the
 same 10,000 markets again from one seed
@@ -283,7 +261,8 @@ unmeasured. The benchmark settles it before the release (Your steps).
   percentile) over `histogramBins`, with an edge at total real deposits,
   continued as far as any level's 95th percentile; with no spread, the
   width is total real deposits over `histogramBins`. The p90, mean,
-  standard deviation, survivor count and mean net worth go (#20). Buffers
+  standard deviation, survivor count and mean net worth go (#20), and
+  with the p90 `config.js`'s `WEALTH_PERCENTILES.high`. Buffers
   are sized to the run. Tests: `tests/unit/assembly/stats.test.js`, its
   hand-worked cases on the new layout; the same plain DCA outline at
   every level.
@@ -608,12 +587,11 @@ flowchart LR
     subgraph Keep["Fits the question (keep, planned)"]
         K1["leveraged DCA step order: implemented"]
         K2["reserve: D"]
-        K3["same-path DCA twin: implemented"]
+        K3["plain DCA in the same market: implemented, AE reshapes it"]
         K4["Merton parameters: H"]
         K5["schedules, providers by integer: implemented"]
     end
     subgraph Wish["Wishes with no commit (I.2: mark or move)"]
-        W1["saga request IDs, state machine: the review says not needed"]
         W2["Heston, MS-GARCH regime state and config"]
         W3["stochastic prime, variable inflation"]
         W4["4-part names sim_osc_tail_deposit_ltv: one function per combination of four"]
@@ -621,8 +599,8 @@ flowchart LR
     end
 ```
 
-- I.1 `docs/DataFlow.md`: the review's verdicts of sections 1 to 4, 6
-  and 7.
+- I.1 `docs/DataFlow.md`: the review's verdicts of sections 2 to 4 and 6.
+  Those of sections 1 and 7 are in AD.
 - I.2 `docs/DataFlow.md`: each section and table row says Implemented,
   Planned (with its commit) or Long-term; `docs/long_term_plan.md` gets
   one project for the market models (GARCH first, since volatility

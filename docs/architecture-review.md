@@ -2,8 +2,8 @@
 
 [DataFlow.md](DataFlow.md) (the design aimed at) weighed against the code,
 section by section: what the doc says, what the code does, which is better,
-and what to do. Checked on 2026-12-15 against the code and the design of
-`70e8db8`. Until a point here is acted on,
+and what to do. Checked on 2026-12-16 against the code and the design on
+`dev`, #26 (the 50-year maximum) included. Until a point here is acted on,
 [DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)
 still holds for it.
 
@@ -16,11 +16,11 @@ matter:
 
 | # | Finding                                                                                                                                                                                            | Cost of leaving it                                                                                                                                                                                                                  | Recommendation                                                                                                                                            | Plan                                                                                                                                                                                 |
 | - | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1 | Every worker holds the full raw tensor (every scenario × every month × 2 states, securities and debt) three times: in `sim.wasm`'s 192 MB output buffer, in a JS copy, and in `stats.wasm`'s 192 MB input buffer. | About 450 MB written per strategy worker at 30 years, times one worker per core (3.6 GB on 8 cores, 9 GB on 20 or more; arithmetic: each module fills its whole buffers with zeros as it starts, however short the run; section 7); likely a large part of the 2–4 s `wasm-init` per worker in your log (unmeasured); and a hard cap on the simulation period once the run count grows. | Keep the paths ([DEVELOPMENT.md, Efficiency](DEVELOPMENT.md#efficiency)), but hold them once: compute the market paths once and share them across the levels (section 7). | [Long-term project 3](long_term_plan.md), benchmark first; the period is capped meanwhile at 50 years, or at what the buffers hold when a higher run count makes that shorter (`deriveMaxSimulationYears`, `config.js`)                                                                                                                                                   |
-| 2 | Each worker fetches and compiles both WASM modules itself.                                                                         | Compile time paid 21 times.                                                                                                                                                                                   | Compile once in the orchestrator and hand the workers the modules.                                              | Long-term project 3                                                                                                                                                                                  |
-| 3 | The 20 leveraged strategies wait for the whole DCA run before they start (~3 s of a ~13.6 s run in your log), though none of them needs it: each splits Sucker from Profit against its own same-path DCA twin (#10), and only the summary's median line and plain DCA's figures read the DCA run. | ~20% of the run spent waiting.                                                                                                                                                                                                      | Start all simulations together; the DCA run is joined with the rest when the results are aggregated.                                                                  | Long-term project 3                                                                                                                                                                                  |
-| 4 | When a worker fails, the ones already running run on (up to their 10-minute timeout); no waiting one starts.                                                                  | Wasted CPU after a failure.                                                                                                                                                                                                         | Terminate the others on the first failure. The doc's request IDs and job state machine aren't needed while the Calculate button is disabled during a run. | Long-term project 3                                                                                                                                                                                  |
-| 5 | Custom mode's Merton inputs (jump intensity, mean, volatility) are never read; the engine hard-codes its jumps (`math.ts:43-49`). Their groups also carry `is-hidden` and nothing shows them, so no reader sees them today.                                                   | Custom mode can't change the crash model.                                                                                                                                                                            | Pass them to the engine, as Merton's model defines them. A bug fix.                                                                                       | [Plan](plan.md), H (H.5 shows each model's inputs only when it is selected)   |
+| 1 | Every worker holds the full raw tensor (every scenario × every month × 2 states, securities and debt) three times: in `sim.wasm`'s 192 MB output buffer, in a JS copy, and in `stats.wasm`'s 192 MB input buffer. | About 450 MB written per strategy worker at 30 years, times one worker per core (3.6 GB on 8 cores, 9 GB on 20 or more; arithmetic: each module fills its whole buffers with zeros as it starts, however short the run; section 7); likely a large part of the 2–4 s `wasm-init` per worker in your log (unmeasured); and a hard cap on the simulation period once the run count grows. | Draw each market once, in one worker, and run every level on it there (section 7). | [Plan](plan.md), AE; the period is capped meanwhile at 50 years, or at what the buffers hold when a higher run count makes that shorter (`deriveMaxSimulationYears`, `config.js`)                                                                                                                                                   |
+| 2 | Each worker fetches and compiles both WASM modules itself.                                                                         | Compile time paid 21 times.                                                                                                                                                                                   | Compile once in the orchestrator and hand the workers the modules.                                              | [Plan](plan.md), AE                                                                                                                                                                                  |
+| 3 | The 20 leveraged strategies wait for the whole DCA run before they start (~3 s of a ~13.6 s run in your log), though none of them needs it: each splits Sucker from Profit against its own same-path DCA twin (#10), and only the summary's median line and plain DCA's figures read the DCA run. | ~20% of the run spent waiting.                                                                                                                                                                                                      | Start all simulations together; the DCA run is joined with the rest when the results are aggregated.                                                                  | [Plan](plan.md), AE                                                                                                                                                                                  |
+| 4 | When a worker fails, the ones already running run on (up to their 10-minute timeout); no waiting one starts.                                                                  | Wasted CPU after a failure.                                                                                                                                                                                                         | Terminate the others on the first failure. The doc's request IDs and job state machine aren't needed while the Calculate button is disabled during a run. | [Plan](plan.md), AE                                                                                                                                                                                  |
+| 5 | Custom mode's Merton inputs (jump intensity, mean, volatility) are never read; the engine hard-codes its jumps (`math.ts:44-50`). Their groups also carry `is-hidden` and nothing shows them, so no reader sees them today.                                                   | Custom mode can't change the crash model.                                                                                                                                                                            | Pass them to the engine, as Merton's model defines them. A bug fix.                                                                                       | [Plan](plan.md), H (H.5 shows each model's inputs only when it is selected)   |
 
 The rest are doc corrections (the code is better, or the doc contradicts
 itself): [plan](plan.md), I.
@@ -49,19 +49,10 @@ problem the page doesn't have (a run can't overlap another: Calculate is
 disabled until it ends). Cancelling on failure is right and cheap.
 
 **Recommendation:** keep promises, no IDs. Don't hold the strategies back
-for the DCA run, and terminate the rest on the first failure (both
-long-term project 3).
-The doc describes that (I).
-
-```mermaid
-flowchart TB
-    subgraph Today["Today"]
-        T1["DCA: sim + stats (~3 s)"] --> T2["20 strategies: sim + stats, as many at once as cores"]
-    end
-    subgraph Rec["Recommended (project 3)"]
-        R1["all 21 sims and stats in one queue, as many at once as cores"] --> R2["results aggregated when all are in"]
-    end
-```
+for the DCA run, and terminate the rest on the first failure. The
+[plan](plan.md)'s AE does both, with one queue of market batches instead
+of one job per level (its diagrams AE1 and AE2), and AD writes it into
+the doc.
 
 ## 2. Composite providers
 
@@ -135,26 +126,19 @@ LTV (#9); how it's built is the doc's.
 
 **Doc:** "Every scenario and every month appears in the raw output."
 
-**Verdict:** keep. The paths are needed for maths still to come
-([DEVELOPMENT.md, Efficiency](DEVELOPMENT.md#efficiency)). What costs is
-how they are held: every worker draws the same market paths again, and
-holds its account's paths three times.
+**Verdict:** what costs is how the paths are held: every worker draws the
+same market paths again, and holds its account's paths three times.
 
-**Recommendation:** compute the market paths once, share them, and vary
-only the leverage over them (long-term project 3).
+**Recommendation:** draw each market once and vary only the leverage over
+it. The design is in the [plan](plan.md), AE (diagrams AE1 and AE2), and
+what becomes of the invariant is its AD.2.
 
-**R1, where the paths are held:**
+**R1, where the paths are held today:**
 
 ```mermaid
 flowchart TB
-    subgraph Today["Today: the raw tensor"]
-        A1["sim.wasm writes S × (M+1) × 2 values (58 MB at S = 10,000, M = 360)"] --> A2["JS copies them (58 MB)"] --> A3["stats.wasm input buffer (58 MB of 192 MB)"]
-        A3 --> A4["stats sort S final wealths, sum per month"]
-    end
-    subgraph Rec["Recommended (project 3): market paths shared"]
-        B1["market paths, computed once: S × M factors (29 MB at S = 10,000, M = 360)"] --> B2["each level runs its account over them"]
-        B2 --> B3["stats read the level's paths where the simulation wrote them"]
-    end
+    A1["sim.wasm writes S × (M+1) × 2 values (58 MB at S = 10,000, M = 360)"] --> A2["JS copies them (58 MB)"] --> A3["stats.wasm input buffer (58 MB of 192 MB)"]
+    A3 --> A4["stats sort S final wealths, sum per month"]
 ```
 
 The figures are computed from the code's buffer sizes, not measured, at
@@ -174,28 +158,10 @@ The page offers at most 50 years (`SIMULATION_YEARS_LIMIT`, `config.js`).
 The 24-million-value buffers shorten that when the run count grows: to 49
 years at 20,000 runs.
 
-**G1, what calls what after long-term project 3 (a large refactor, so diagrams before code):**
-
-```mermaid
-sequenceDiagram
-    participant H as calculatorHandler
-    participant O as orchestrator
-    participant P as worker pool (≤ cores)
-    participant W as worker
-    H->>O: run(request)
-    O->>O: compile sim.wasm and stats.wasm once; compute the market paths once
-    O->>P: 21 jobs + compiled modules + the shared market paths
-    P->>W: job
-    W->>W: run the level's account over the shared paths
-    W->>W: stats (outcome split against the same-path DCA twin)
-    W-->>O: strategy result
-    O-->>H: all 21 results (or the first error; the rest terminated)
-```
-
 ## What this review doesn't settle
 
 - Whether indirect calls in the hot loop cost anything measurable
-  (section 2): `npm run perf` before and after project 3 answers it.
+  (section 2): unmeasured.
 - The browser's actual memory use: the figures above are arithmetic. The
   tab's memory, watched during a run, would settle them: a step for the
   user, if wanted.

@@ -463,7 +463,8 @@ function renderSecuritiesDebtChart(strategyIndex) {
         xaxis: { title: 'Years' },
         yaxis: { title: 'Real value ($)' },
         hovermode: 'x unified',
-        margin: { t: 48, r: 24, b: 48, l: 64 }
+        margin: { t: 48, r: 24, b: 48, l: 64 },
+        autosize: true
     }, { responsive: true });
 }
 

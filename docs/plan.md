@@ -1,357 +1,399 @@
 # Plan
 
-Goal, in order (the user's critical path, 2026-11-06): **Claude Code setup in
-one commit → rewrite the history into versions → repair the test suite →
-architecture review → leverage engine change.** The engine moves from "hold
-a target LTV" to "leveraged DCA": the target LTV applies to each month's
-purchase, whatever the portfolio's LTV is. Checked on `main` at `7fa8d3f`
-("fix copy"), 22 commits, no tags, on 2026-11-09. Commit A has landed,
-uncommitted: the Claude-Code-Setup scaffold, the doc fixes, `npm test` in
-the agent profile, CI on Node 26, plus your Vite 8 / Vitest 5 upgrade and
-your `.vscode/settings.json`. The unit tests are broken on `main` itself
-(commit E): CI's Tests workflow has failed on every push since 2026-09-20,
-and Pages deployed anyway. No open GitHub issues. The repo is public
-(`vibqetowi`); GitHub Pages deploys `main`. Design docs here are
-aspirational (CLAUDE.md), so gaps between them and the code wait for the
-review. Off-path work is parked in `docs/long_term_plan.md`. A second agent
-session plans commit C; this session keeps A, E and this header. Letter D
-is yours (the variable-consumption input, C.1's comment).
+Goal: **release `v1.0.0`, the first version built on the new premise,
+leveraged DCA, whose results keep the page's promise.** What the release
+needs is on `dev`; what is left is GitHub's text, your page checks and
+the merge. The page asks one question: given a margin account, a monthly
+budget and a horizon, how do the odds of ruin and of beating DCA change
+as more of each purchase is borrowed (`index.html:61-65`)? A **simulated
+market** is one made-up history of monthly market moves over the whole
+period, 360 of them at 30 years.
+
+State, checked 2026-12-21: `dev` at `ac3b133`, pushed, 34 commits ahead
+of `origin/main` and 0 behind. The shared markets (#28, #20) landed as
+"Run every level on one set of 200,000 simulated markets", and Claude's
+credit lines are gone from the history of `dev` and `main`, force-pushed.
+The release's pull request, #27, still says `v0.4.0`; its `test` job
+passed on the rewritten commits and its `performance` job was running.
+Uncommitted: this plan, the README and `docs/DEVELOPMENT.md` (the
+benchmark's duration), with `temp/commit-message-review.txt`. The open
+work's issues: AC #29, H #18, J #13, D #12. `temp/survival-rate-report.md`
+(another session's study of the market model), `temp/wu-2003.pdf` and
+`temp/hanson-westman-2002.pdf` are J's evidence.
+
+**The wait at 200,000 markets, measured** (the benchmark on #27, run of
+2026-12-21 on the shared-markets commit, CI's machine, wall-clock time per
+Calculate, simulated workload): about 35 s at 30 years and 59 s at 50
+years. Before, 10,000 markets took 7.2 s at 30 years. A phone is likely
+slower than CI's machine; how much is unmeasured.
 
 ## Commits
 
-- **A. Claude Code setup** (A.1 to A.7): landed, uncommitted. Commit it,
-  then run the history rewrite (Your steps).
-- **E. Repair the test suite** (E.1 to E.5): next, waiting for /go E. Fixes
-  what `7fa8d3f` and `141ac62` broke, so B and C start from green tests.
-- **B. Architecture review** (B.1): after E. A doc that weighs DataFlow.md
-  against the code, point by point.
-- **C. Leverage engine: leveraged DCA** (C.1 to C.6): after B; B may reshape
-  it. Design settled (2026-11-09) but for C.6, a new finding.
-- **D. Discretionary reserve** (D.1 to D.3): after C. The investor can add
-  up to a % of the budget when the leverage gets dangerous. Waiting for
-  D.2 and D.3.
+- **Review docs** (no letter): the benchmark's duration in the README,
+  and this plan. Docs only, so it is committed and pushed on `dev` with
+  no pull request of its own (Your steps).
+- **Pull request `dev` into `main`, release `v1.0.0`**: #27, once its
+  text is replaced, its checks pass and your page checks are done.
+
+After the release:
+
+- **AC. Leveraged minus plain DCA, market by market** (AC.1, AC.2), #29:
+  first after the release; signed off. AC.2's chart title and Outputs line come
+  for your sign-off before its `/go`.
+- **H. Merton inputs reach the engine** (H.1 to H.3, H.5), #18: signed
+  off, H.3's copy included. Before J (J4-A: J's defaults are Merton
+  inputs).
+- **J. The market model's defaults and the jump overlay** (J.1 to
+  J.4), #13: after H; signed off (J4-A, Wu's fitted jumps). J.3's
+  wording for your sign-off comes first. Every number on the page
+  moves with it.
+- **D. Discretionary reserve** (D.1 to D.4), #12: signed off; after the
+  release. #11 took its promise off the page; D puts it back.
+- **I. DataFlow.md follows the review** (I.1, I.2): after the release.
 
 ## Awaiting sign-off
 
-| #       | Item                                                                                                             | Sign off | Recommendation & explanation                                                                                                                                                                                                                                                                                                                                                            | Comments                                                                             |
-| ------- | ---------------------------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| E.2     | Restore Custom mode's unlocking in `setMode` (LTV slider up to 100, slider and loan amount editable).          | [x ]     | See [E in full](#e-repair-the-test-suite-e1-to-e5), diagram E2. `7fa8d3f` cut the whole `else` branch and left `}}` (`scripts/calculatorHandler.js`, `setMode`), so Custom mode no longer unlocks the LTV; that looks accidental, next to a deliberate removal of the LTV warnings. Recommend restoring it, without the warning call. **Q:** was the removal on purpose? |                                                                                      |
-| E.3     | Delete the empty `tests/unit/ltvValidation.test.js`, and the now-empty `validateAndColorLTV` with its calls. | [x ]     | You removed the LTV warnings (their markup is gone from `index.html`); the test file has no tests left, which Vitest counts as a failure, and the function body is empty. Recommend deleting both. **Q:** delete?                                                                                                                                                               |                                                                                      |
-| E.5     | Make the Pages deploy wait for the tests to pass.                                                                | [ ]      | Proposal: the deploy doesn't depend on `test.yml`, so on 2026-09-26 it published a `config.js` that throws on load while Tests failed. A `workflow_run` trigger on Tests (success, `main`) in `jekyll-gh-pages.yml` closes that, within the Free plan; it delays each deploy by the test run (about 30 s). **Q:** add it?                                               | well no you shiould test first and dont deplouy if the tests dont even pass, duh wtf |
-| C.1-OLD |                                                                                                                  | [ ]      | XC1REC                                                                                                                                                                                                                                                                                                                                                                                  | XC1COM <br /><br />XC1TAIL<br /><br />?????????                                     |
-| C.2-OLD | Interest stays capitalized: it is added to the debt, not paid from the budget.                                   | [ ]      | XC2REC                                                                                                                                                                                                                                                                                                                                                                                  | XC2COM                                                                               |
+Nothing.
 
 ## Your steps
 
 ### Now
 
-- Check the live site: open it and press Calculate. `config.js` throws a
-  `ReferenceError` on load since `7fa8d3f` (found by the tests, not checked
-  in a browser), so the page is probably broken in production; E.1 fixes it.
-- Check the old branch, for A.6: `git diff main...origin/copilot/rewrite-dataflow-index-first --stat`
-- Tick or comment E.2, E.3, E.5, then `/go E`.
+- Commit and push the review docs on `dev` (a docs-only commit, so no
+  branch of its own).
+- Time one Calculate on your phone at the defaults, on the page served by
+  `npm run dev`; tell me if the wait is too long, and the count drops
+  before the release (Count row).
 
-### Commit A (landed, uncommitted)
+Checks of what has landed, on the page (`npm run dev`), before the
+release; tell me which fail:
 
-Commit the setup as one commit:
+- The chart width: reload, Calculate, and both charts are as wide as the
+  boxes above them, before touching the slider or the window.
+- The histogram (#19, #28), at the defaults, at 0% and at a leveraged
+  level: the red bars add up to about the Ruin card's share (all of it
+  when every Ruin run is below the 95th percentile); the grey outline
+  doesn't move or change height as the slider moves; dragging the chart
+  sideways shows what lies beyond it; the probability axis shows one
+  decimal.
+- 💀 (#16), in Custom mode at a high purchasing LTV and a low margin
+  call: a level with 💀 runs shows a fourth, black card and a black bar;
+  a level without shows three cards.
+- The run count (#21, #26): the Simulation Period goes up to 50 years
+  (51 is refused with a message), and methodology Step 3 reads "runs the
+  same 200,000 randomized market scenarios".
+- The minimum equity (#17): the Minimum Equity to Borrow input shows
+  5000 after Margin Call Threshold, editable in both modes; in Custom
+  mode an Initial Deposit below it gives every level the same results
+  as 0% until net worth reaches it.
 
-```powershell
-git add -A
-git commit -F temp/commit-message.txt
-```
+### Release `v1.0.0`, after the page checks
 
-Then rewrite the history (A.4 to A.6). This is a force push to a public
-repo: anyone with a clone must re-clone, and Pages redeploys the same files.
-The last tree is identical to today's, and the backup branch keeps the old
-history. `v0.3.0` will point at `7fa8d3f`'s tree, broken unit tests
-included; E lands on top. Run each line in order, from the repo root:
+- On #27's page, signed in as `vibqetowi`, replace the title with
+  "Release v1.0.0: leveraged DCA, every level on the same simulated
+  markets" and the text with `temp/gh/pr-release.md`
+  ([DEVELOPMENT.md, GitHub accounts](DEVELOPMENT.md#github-accounts)).
+- Merge #27 with a merge commit, once both its jobs pass. `main`'s Tests
+  fail today (`GARCH_PARAMS_DEFAULTS is not defined`, run of 2026-12-21,
+  the same failure as on 2026-11-09): #4's fix, on `dev`, reaches `main`
+  with the merge. After the merge, check in Actions that "Deploy Jekyll
+  …" ran after Tests on `main`, then tag `v1.0.0`. `package.json`
+  already says 1.0.0.
 
-```powershell
-git branch backup/pre-rewrite main
-git switch --orphan rewrite
-git read-tree -u --reset 9cb8975
-git commit -F temp/rebase/v0.1.0.txt --date "2026-02-26T12:00:00"
-git tag v0.1.0
-git read-tree -u --reset b71a141
-git commit -F temp/rebase/v0.2.0.txt --date "2026-09-03T12:00:00"
-git tag v0.2.0
-git read-tree -u --reset 7fa8d3f
-git commit -F temp/rebase/v0.3.0.txt --date "2026-09-26T12:00:00"
-git tag v0.3.0
-git read-tree -u --reset backup/pre-rewrite
-git commit -F temp/commit-message.txt
-git diff backup/pre-rewrite rewrite --stat
-git switch main
-git reset --hard rewrite
-git branch -D rewrite
-git push --force-with-lease origin main
-git push origin v0.1.0 v0.2.0 v0.3.0
-```
+### After the release
 
-The `git diff ... --stat` line must print nothing; if it prints anything,
-stop there and tell me. Then the old branches (A.6), once you've looked at
-the first one's diff:
-
-```powershell
-git push origin --delete copilot/rewrite-dataflow-index-first
-git push origin --delete copilot/vscode-mt6lyuda-5t0t
-```
-
-Once you're happy with the new history: `git branch -D backup/pre-rewrite`
-
-The push runs CI on Node 26 for the first time; Tests will still fail until
-E lands.
-
-### After commit E
-
-- `npm run dev`, switch to Custom Mode, and check the LTV slider reaches 100
-  and the GARCH and Heston fields are filled.
-
-### After commit C
-
-- `npm run asbuild`, then commit the rebuilt `build/` with the source
-  (DEVELOPMENT.md, Change workflow 2).
-- Run a calculation with `npm run dev` and check the new explainer and the
-  results by eye.
-
-### After commit D
-
-- The same two steps as after C.
+- Download the `performance-report` artifact of the release's pull
+  request and copy its JSON files into `tests/perf/baseline/`: they are
+  what the next release is compared with. They land with the next
+  commit.
+- `/go H`, then `npm run asbuild` after that round (H changes
+  `assembly/math.ts`; the tests load the committed `build/`).
 
 ## Signed off
 
-| #   | Item                                                                                                                                                  | Sign off | Recommendation & explanation                                                                                                                                                                                   | Comments |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| A.1 | Add `npm test` to the agent profile.                                                                                                                | [x]      | Done. Follows from PROCEDURE-4: the round's checks run through the profile's commands.                                                                                                                         |          |
-| A.2 | Keep `npm run asbuild` out of the agent profile.                                                                                                    | [x]      | Your `/go A` took my recommendation: it rewrites the tracked `build/` files, so it stays your step after an `assembly/` change.                                                                          |          |
-| A.3 | Keep `python tools/directory_mapper.py` out of the agent profile.                                                                                   | [x]      | Your `/go A` took my recommendation: Python's only use here is the tree in `docs/directory-structure.md`; gap-audit 2 stays open until you run it yourself.                                                |          |
-| A.4 | Rewrite the 22 commits into `v0.1.0`, `v0.2.0`, `v0.3.0`.                                                                                       | [x]      | Your step; table A4.                                                                                                                                                                                           |          |
-| A.5 | Keep the setup commit untagged on top of `v0.3.0`.                                                                                                  | [x]      | Your step.                                                                                                                                                                                                     |          |
-| A.6 | Delete the remote branches `copilot/rewrite-dataflow-index-first` and `copilot/vscode-mt6lyuda-5t0t`.                                             | [x]      | Your step, after a look at the first one's diff.                                                                                                                                                               |          |
-| A.7 | CI on Node 26.                                                                                                                                        | [x]      | Done. Vitest 5 needs Node 22.12, 24 or 26+; 26 is what you run locally.                                                                                                                                        |          |
-| E.1 | Restore `GARCH_PARAMS_DEFAULTS` and `HESTON_PARAMS_DEFAULTS` in `config.js`.                                                                    | [x]      | Bug fix: `7fa8d3f` deleted them while `config.js:134-182` and `calculatorHandler.js:751-757` still use them and `index.html` still has their inputs. Every unit test fails on it.                      |          |
-| E.4 | Fix the unit tests still failing after E.1 to E.3.                                                                                                    | [x]      | Bug fix. Tests follow your copy and UI changes; where a test catches a real bug, the code is fixed instead, as a new row.                                                                                      |          |
-| B.1 | Write `docs/architecture-review.md`.                                                                                                                | [x]      | Your critical path.                                                                                                                                                                                            |          |
-| C.1 | Each month buys `budget / (1 − LTV)` and borrows the difference; the investor never acts on the portfolio's LTV, which only the margin call reads. | [x]      | Your answer (2026-11-09): a budget of 10 at a 50% LTV buys 20. I agree, and it is a valid way to model this; the basis and two caveats are in [C in full](#c-leverage-engine-leveraged-dca-c1-to-c5), table C0. |          |
-| C.2 | Interest stays capitalized: it is added to the debt, not paid from the budget.                                                                        | [x]      | Your answer ("don't reinvent the wheel"). It is today's engine ([math.ts:169-170](../assembly/math.ts)).                                                                                                        |          |
-| C.3 | The monthly budget always buys; it never repays debt.                                                                                                 | [x]      | Follows from your instruction: today the budget repays debt first ([math.ts:197-202](../assembly/math.ts)), which stops buying after a fall, part of the drag you describe.                                     |          |
-| C.4 | No borrowing to bring the LTV back to target; the LTV drifts with the market.                                                                         | [x]      | Your instruction. Margin calls stay as they are ([math.ts:184-195](../assembly/math.ts)).                                                                                                                       |          |
-| C.5 | Rewrite the copy to teach the new strategy.                                                                                                           | [x]      | Your instruction ("lots of reengineering to teach the audience"). Detailed after B.                                                                                                                            |          |
-| D.1 | A new input, the reserve as a % of the monthly budget, defaulting to 0%.                                                                              | [x]      | Your instruction (10% on a budget of 500 is up to 50 a month). The 0% default leaves C's results unchanged.                                                                                                    |          |
+| # | Item | Sign off | Recommendation & explanation | Comments |
+| --- | --- | --- | --- | --- |
+| Count | The release keeps 200,000 markets per Calculate. | [x] | Your answer (2026-12-21): keep it, and decide again after timing one Calculate on your phone. Measured: 35 s at 30 years on CI's machine (above). Lowering it is one line of `config.js` (`SIMULATION_COUNT`); the wait scales with it. | |
+| Scope | The release holds what is on `dev`; AC, H, J, D and I come after it. | [x] | Your instructions: only the critical path goes in a release. J.1's bug (crash risk counted twice) is in the live v0.3.0 too, so releasing without it makes nothing worse. | |
+| Version | The release is `v1.0.0`, not `v0.4.0`. | [x] | The simulator now tests a different strategy (borrowing a share of each purchase, instead of holding the portfolio at a set LTV), so its results can't be compared with 0.x's. J, after the release, moves every number on the page again, so the release text keeps its Known limitation. | |
+| AC.1 | The results' impact line gives the median of each market's difference, leveraged minus plain DCA, instead of the difference of the two medians. | [x] | Your answer: build both. It is the one leverage figure on the page that isn't worked out market by market. The line says today that it compares two medians, so it isn't false and needn't hold the release. The wording is in AC in full. | |
+| AC.2 | A chart of each market's difference, leveraged minus plain DCA, with $0 marked. | [x] | Your answer: build both. The histogram can't show which leveraged run goes with which plain DCA run; this chart shows only that. | |
+| J.4 | Wu's fitted jumps as the Standard mode's Merton defaults (J4-A): λ 0.2029, μ −0.0560, σ 0.0886. | [x] | Your answer. H moves before J. | |
+| J.1 | The growth and volatility inputs are the whole model's: with jumps on, the diffusion's drift and variance are reduced by the jumps' own. | [x] | Bug fix: the defaults are Wu's whole-model figures and the engine adds jumps on top uncompensated, counting crash risk twice (J in full). Wu's own eq. (1) compensates the drift this way. | |
+| D.1 | The reserve input, % of the monthly budget, default 0%. | [x] | Your instruction. | |
+| D.2 | The reserve is paid in at the margin call only, before anything is sold. | [x] | Your answer. | |
+| D.3 | The reserve repays debt; unused, it isn't carried over. | [x] | Your answer. | |
+| H.1 | Merton's jump intensity, mean and volatility reach the engine as config values. | [x] | Bug fix ([review](architecture-review.md), finding 5). | |
+| H.2 | The engine draws jumps as Merton's model defines them. | [x] | The correct model (DEVELOPMENT.md, Finance and modelling questions). | |
+| H.3 | Tests for H, and the page's jump copy. | [x] | Follows from H.1 and H.2. | |
+| H.3.1 | `index.html:398`, the monthly jump trial, as drafted in H in full. | [x] | Your answer: approved. | |
+| H.3.2 | `index.html:399`, the jump size, as drafted; your aside "(standard models would typically use a normal or log-normal distribution … too lazy …)" is cut. | [x] | Your answer: approved, the cut included. H makes the aside's premise false. | |
+| H.3.3 | `index.html:453`, Black Swan Frequency, as drafted. | [x] | Your answer: approved. | |
+| H.5 | Custom mode shows each model's inputs only when that model is selected. | [x] | Your comment on the review's finding 5. | |
+| I.1 | `docs/DataFlow.md` follows the review's verdicts where the code is better. | [x] | Follows from DEVELOPMENT.md, Design docs lead the code. | |
+| I.2 | DataFlow.md marks each section Implemented, Planned (commit) or Long-term; the other oscillators and the stochastic prime are parked as one long-term project; the deposit-model part of the function names is cut. | [x] | Your answer: "other oscillators are parked". | |
 
 ## The items in full
 
-### A. Claude Code setup (A.1 to A.7)
+### AC. Leveraged minus plain DCA, market by market (AC.1, AC.2)
 
-Landed, uncommitted (2026-11-09): `.claude/agent-profile.json` lists
-`npm test` (form `^npm test$`); `.github/workflows/test.yml` (both jobs) and
-`jekyll-gh-pages.yml` pin Node 26; DEVELOPMENT.md (Checks, Environments, CI)
-says so. Commit A also carries the scaffold (`.claude/`, `CLAUDE.md`,
-`docs/`, `tools/`, `.gitignore`), the doc fixes, and your Vite 8 / Vitest 5
-upgrade and `.vscode/settings.json`. A.4 to A.6 are your git steps: the
-rewrite takes each version's exact file tree, so nothing is lost or
-re-resolved; merges disappear.
+What is compared market by market today: Sucker and Profit
+(`assembly/stats.ts`, `outcomeOf`), each run against plain DCA in its own
+market. One market gives one final figure per account, so there is nothing
+to average within a market. What isn't: the impact line, which subtracts
+plain DCA's median from the level's (`scripts/calculatorHandler.js`; line
+numbers moved with the shared markets, recheck at `/go`).
+The two medians can come from different markets, and the median of the
+differences is another number. For the mean the two ways agree exactly.
 
-`npm test` on 2026-11-09, Node v26.13.0, Vitest 5.1.0: **10 files failed,
-2 passed; 58 tests failed, 7 passed.** The 2 passing files are the
-integration tests (orchestrator, worker, WASM), so the upgrade itself runs.
-Every unit failure comes from `main`'s code, not the upgrade: commit E.
-
-**A4, the version cuts:**
-
-| Version    | Range                                                                   | Dates               | What it is                                                                                                  |
-| ---------- | ----------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------- |
-| v0.1.0     | `0ba7155..9cb8975` (7 commits)                                        | 2026-02-19 to 02-26 | Portfolio line-of-credit analyzer: WASM simulator in workers, Pages deploy, scripts split by responsibility |
-| v0.2.0     | `a0b65f7..b71a141` (10 commits, two parallel lines and PR #3, merged) | 2026-08-17 to 09-03 | Pivot to constant-LTV DCA; WASM split into sim, math (composite providers), stats                           |
-| v0.3.0     | `72e923d..7fa8d3f` (5 commits)                                        | 2026-09-09 to 09-26 | Architecture change: stats per worker, two-tier fan-out, Vitest suite and CI, benchmark                     |
-| (untagged) | setup commit                                                            | 2026-11             | Claude Code setup                                                                                           |
-| v0.4.0     | commit C                                                                | to come             | Leveraged DCA engine                                                                                        |
+**Diagram AC1, what the results could show:**
 
 ```mermaid
 flowchart LR
-    subgraph Today["main today: 22 commits, 2 merges"]
-        T1["0ba7155 … 9cb8975"] --> T2["a0b65f7 … b71a141 (two lines, merged)"] --> T3["72e923d … 7fa8d3f"] --> T4["setup (A)"]
-    end
-    subgraph After["main after the rewrite"]
-        V1["v0.1.0"] --> V2["v0.2.0"] --> V3["v0.3.0"] --> S["setup (untagged)"]
-    end
-    T1 -. same tree .-> V1
-    T2 -. same tree .-> V2
-    T3 -. same tree .-> V3
-    T4 -. same tree .-> S
+    R["every market, two final figures each:<br/>leveraged and plain DCA"] --> H["histogram (today): the two figures<br/>counted separately, the pairs lost"]
+    R --> D["AC (recommended): leveraged − plain DCA<br/>in each market, then counted"]
+    D --> L["AC.1: its median, in the impact line"]
+    D --> C["AC.2: its chart, $0 marked"]
 ```
 
-### E. Repair the test suite (E.1 to E.5)
+- AC.1 `assembly/stats.ts`: the median of each run's real final wealth
+  minus plain DCA's in the same market. `scripts/simulationOrchestrator.js` reads it;
+  `scripts/calculatorHandler.js` passes it on; `getStrategySummaryNarrative`
+  (`scripts/copywritingHelper.js`) says it. Rebuild `build/` (your
+  step). Tests: `tests/unit/assembly/stats.test.js`, on runs where the two
+  ways differ; `tests/unit/copywritingHelpers.test.js`. The line, with
+  example figures:
+  - Before: "**The median wealth impact of leverage is +$23,000** compared
+    to the non leveraged scenario of median of $52,000"
+  - After: "**The median wealth impact of leverage is +$20,000** compared
+    to plain DCA in the same simulated market: leverage adds more than that
+    in half of the simulated markets, and less, or a loss, in the other
+    half."
+  - Your sentence's opening stays. Plain DCA's own median goes, because
+    the level's median minus it no longer gives the figure in the line.
+    WBS: the Sangha's step (§1.3.1) is from "the averages differ" to "this
+    is what leverage did to the same investor in the same market"; product
+    page (§1.3.2); the claim is the definition of a median (§6.2, 1-D),
+    labelled simulated; a figure's definition takes no deniable side
+    (§5.3.3). No "you", no instruction (§5.3.4). The page is read through
+    from the top before the line is written.
+- AC.2 `assembly/stats.ts`: the differences binned, with an edge at $0, as
+  each outcome's share of all runs. `scripts/calculatorHandler.js`,
+  `index.html`: the chart under the histogram, absent at 0%. Its title and
+  the Outputs line that announces it come for sign-off before the `/go`.
+  Tests: `tests/unit/assembly/stats.test.js` (no Profit at or below $0, no
+  Sucker above it); `tests/unit/copywritingHelpers.test.js` (drawn at a
+  leveraged level, absent at 0%). Docs: `docs/DataFlow.md`, stats.wasm.
 
-CI's Tests workflow (`gh run list`) last passed on `2ba7e58` (2026-09-19).
-On `141ac62` "sync" (2026-09-20), 3 files and 5 tests failed: the nav-tab
-tests click elements that no longer exist (`Cannot read properties of null (reading 'click')`), one copy test expects "DCA Mean of $60,000: +$4,000",
-and one expects the baseline's outcome grid. Then `7fa8d3f` "fix copy"
-(2026-09-26):
+### H. Merton inputs reach the engine (H.1 to H.3, H.5)
 
-- deleted `GARCH_PARAMS_DEFAULTS` and `HESTON_PARAMS_DEFAULTS` from
-  `config.js`, still exported at `config.js:134-182` and read at
-  `scripts/calculatorHandler.js:751-757` (the inputs `garchOmega`,
-  `hestonKappa` … are still in `index.html`). `config.js` throws a
-  `ReferenceError` when loaded, so all 58 unit tests fail, hiding the 5
-  above;
-- cut Custom mode's branch out of `setMode` (LTV max 100, slider and loan
-  amount unlocked, the warning check), leaving `}}`;
-- emptied `validateAndColorLTV` and removed the LTV warnings, their markup
-  and their tests, leaving `tests/unit/ltvValidation.test.js` with a helper
-  and no tests.
+Line numbers below predate the shared markets; recheck at `/go`.
 
-**E2, what Custom mode does:**
+- H.1 `assembly/contracts.ts`: `CONFIG_JUMP_LAMBDA`, `CONFIG_JUMP_MU`,
+  `CONFIG_JUMP_SIGMA` (11 to 13, the next free indices: 10 is
+  `CONFIG_MIN_EQUITY_TO_BORROW`);
+  `scripts/simulationWorker.js` (`runBatch`) writes them;
+  `scripts/calculatorHandler.js` reads the three inputs (Standard mode:
+  `MERTON_PARAMS_DEFAULTS`, `config.js`);
+  `scripts/simulationOrchestrator.js` (`buildRequest`) passes them through.
+- H.2 `assembly/math.ts`: `simulateMertonJumpFactor` (today a 1/96
+  chance of a uniform −15% to −30% drop) takes λ (per year), μ and σ:
+  each month a jump arrives with probability `1 − e^(−λ/12)`, its factor
+  `exp(μ + σ·Z)`. Rebuild `build/` (your step).
+- H.3 tests: `tests/unit/` (the request carries the three inputs);
+  `tests/unit/assembly/math.test.js` (its test of the 1/96 jump is
+  rewritten for H.2's model);
+  `tests/integration/orchestrator-worker-wasm.test.js` (λ = 0 matches no
+  jumps). Docs: DataFlow.md, math's Configuration. Code comments made
+  false by H.1 go: `index.html:179-180` ("Aspirational … still
+  hardcoded") and `config.js:55-56`. The page's jump copy, signed off.
+  Every figure is a `<span>` filled from `MERTON_PARAMS_DEFAULTS` by a
+  `CopywritingHelpers` function, so J.2's new defaults reach the page
+  without a copy edit; the figures shown are today's defaults (λ 0.125,
+  μ −0.225, σ 0.075): 1/λ = 8 years; e^μ − 1 = −20.1%, "about 20%" (my
+  arithmetic).
+  - H.3.1 `index.html:398`. Before: "Each month, a Poisson trial fires
+    with probability 1/96 (roughly once every 8 years)." After: "Each
+    month, a jump arrives with probability 1 − e^(−λ/12), where λ is the
+    expected number of jumps per year (0.125 in Standard Mode, about one
+    every 8 years)."
+  - H.3.2 `index.html:399`. Before: "If it fires, a jump magnitude is
+    drawn uniformly from −15% to −30%. (standard models would typically
+    use a normal or log-normal distribution for jumps but I'm too lazy
+    to look into this right now)" After: "When one arrives, securities
+    are multiplied by e^(μ + σZ), with Z a standard normal draw: the
+    jump's log-return is normal with mean μ and standard deviation σ, as
+    in Merton's model (−0.225 and 0.075 in Standard Mode, a typical drop
+    of about 20%)."
+  - H.3.3 `index.html:453`. Before: "**Black Swan Frequency:** 1/96 per
+    month — Approximates the expectation of a 15-30% drop every 8
+    years." After: "**Black Swan Frequency:** 0.125 per year —
+    Approximates the expectation of a drop of about 20% every 8 years."
+
+  Read-through, as a visitor reading the Tail Models list in order:
+  :398 says when a jump comes, :399 what it does, :400 (unchanged) the
+  month without one. Terms: λ is defined in :398, μ, σ and Z in :399,
+  each where first used (brandbook §5.3.5). Category: securities are
+  multiplied, not "the portfolio" (debt isn't). Claims: the log-normal
+  jump is Merton's (1976) construction, settled (§6.2, level 4);
+  "about one every 8 years" is 1/λ, an expected rate. Rule 2: no "you",
+  no instruction (§5.3.4). Once: :453 restates the defaults in the
+  Standard Mode list, which is that list's job; the mechanism stays in
+  :398-:399. The line :404 ("once per decade") and the drift lines :408,
+  :449-:450 are J.3's. WBS (brandbook §1.3): the step is a mechanism
+  stated exactly (§1.3.1); product page, micro-manual (§1.3.2); no
+  deniable side is added to a formula line (§5.3.3's ceiling).
+- H.5 `scripts/calculatorHandler.js`: in Custom mode, the Merton groups
+  (`index.html:181-201`) lose `is-hidden` when the tail model is Merton
+  and get it back otherwise; the GARCH and Heston groups stay hidden.
+  Tests: `tests/unit/providerSelection.test.js`.
+
+H's Merton default mean jump is set by J.2 (Wu's fit), not here.
+
+### J. The market model's defaults and the jump overlay (J.1 to J.4)
+
+What holds today: the engine uses the growth and volatility inputs as
+the GBM's own drift and volatility (`assembly/math.ts`) and applies
+the jump factor on top (`sim_gbm_merton_const_const`). With the defaults 12.64% and
+13.75% (`config.js`) the whole model's expected return is about
+10.3% and its volatility about 16.6%, annual, nominal (modelled: the
+other session's arithmetic, `temp/survival-rate-report.md`, section 2).
+Plain DCA's 94% survival comes from these numbers (a modelled figure,
+the page's own run).
+
+**Where 12.64% and 13.75% come from, read 2026-12-11**
+(`temp/wu-2003.pdf`: Liuren Wu, "Jumps and Dynamic Asset Allocation",
+Fordham CRIF working paper 28, version of 2000-04-12, published in Rev.
+Quant. Finance & Accounting 20 (2003) 207–243;
+https://research.library.fordham.edu/crif_working_papers/28/):
+
+- Data: CRSP S&P 500 index, daily, 1962-07-03 to 1997-12-31, 8,938
+  observations (§I).
+- Model, eq. (1): dP/P = (μ − λg)dt + σdZ + (e^q − 1)dQ(λ), q ~
+  N(μq, σq²), g = E[e^q − 1]. "We adjust the diffusion drift by λg such
+  that the conditional drift of the asset price is kept at μ" (p. 7):
+  **μ is the whole process's expected return, jumps included.**
+- Table II, Panel A (daily, annualised, GMM matching the first five
+  moments): μ 0.1264, σ 0.1292, λ 0.2029, μq −0.0560, σq 0.0886.
+  Panel B (monthly): μ 0.1285, σ 0.1289, λ 0.4478, μq −0.0432, σq
+  0.0879.
+- §V.A, p. 35: "when the jump risk is ignored. The mean drift remains at
+  μ = 12.64%, but the volatility is adjusted to σ̂ = √(σ² + λ(μq² +
+  σq²)) = 13.75%." Checked: 0.1292² + 0.2029 × (0.0560² + 0.0886²) =
+  0.01669 + 0.00223 = 0.01892, √ = 13.76% (my arithmetic). The jumps
+  are 11.8% of the variance, as the paper says.
+
+So **12.64% and 13.75% are the whole model's mean and volatility**: a
+GBM matched to the same two moments as the jump-diffusion, crash risk
+inside both. Adding the page's crash overlay on top, uncompensated,
+counts crash risk twice, as the survival report found. `index.html:498`
+paraphrases Wu §V.A but cites Hanson & Westman (2002), which holds
+neither number (the survival report, section 0, read that PDF).
+`index.html:253`, `:261`, `:408`, `:449`, `:450` and `:498`'s last
+sentences say 12.6% is a jump-free drift that the jumps pull down to
+about 10%: by Wu's eq. (1), false. In Wu's fit the diffusion drift is
+μ − λg = 12.64% + 1.03% = 13.67%, and the total stays 12.64% (my
+arithmetic: g = e^(−0.056 + 0.0886²/2) − 1 = −5.07%).
+
+Breaks, not settled by the paper: Table IV's returns include
+distributions (dividends); Tables I and II don't say. Table I's
+annualised sample mean of daily returns is 12.64, the same digits as μ,
+and the table doesn't say whether it is of log or simple returns; if
+log, the arithmetic mean is about 1 point higher. The sample (1962–1997)
+is one 35-year window.
+
+**J.1 holds whatever J.4 picks:** the growth and volatility inputs are
+the whole model's; with jumps on, the diffusion's drift and variance are
+reduced by the jumps' own, so the jumps change the paths' shape, not
+their mean or spread. This is Wu's own construction.
+
+**Diagram J2, which jumps (J.4, answered J4-A):**
 
 ```mermaid
 flowchart LR
-    subgraph Now["Today, after 7fa8d3f"]
-        N1["Custom Mode clicked"] --> N2["LTV slider stays capped and locked"]
-    end
-    subgraph Restore["Restore the branch (recommended)"]
-        R1["Custom Mode clicked"] --> R2["LTV max 100, slider and loan amount editable, no warnings"]
-    end
+    A["J4-A (taken): Wu's fitted jumps<br/>λ 0.2029/yr (1.7%/month), log jump N(−5.6%, 8.86%)"] --> AX["diffusion 13.67% drift, 12.92% vol = Wu's own fit;<br/>one source for every default"]
+    B["J4-B: the page's crash<br/>1/96 a month, uniform −15% to −30%"] --> BX["diffusion 15.45% drift, 10.19% vol;<br/>bigger, rarer crashes than any fit"]
 ```
 
-- E.1 `config.js`: restore both objects as they were in `7fa8d3f^`
-  (`OMEGA`, `ALPHA`, `BETA`; `KAPPA`, `THETA`, `SIGMA_V`, `RHO`), with their
-  comment.
-- E.2 `scripts/calculatorHandler.js`, `setMode`: the `else` branch back,
-  without `validateAndColorLTV()`, if ticked. Tests: `modeToggle.test.js`
-  ("unlocks all fields", "caps the LTV slider max at 50 … and 100").
-- E.3 if ticked:
-  - E.3.1 `tests/unit/ltvValidation.test.js`: delete.
-  - E.3.2 `scripts/calculatorHandler.js`: delete `validateAndColorLTV` and
-    its calls.
-- E.4 `tests/unit/*.test.js`: run `npm test` after E.1 to E.3 and update
-  each test still failing to the code's current behaviour (the nav tabs, the
-  DCA-mean copy, the baseline grid, and whatever E.1 uncovers). A failure
-  that is a real bug in the code becomes a new row, not a test change.
-- E.5 `.github/workflows/jekyll-gh-pages.yml`: if ticked, trigger on
-  `workflow_run` of Tests (completed, `main`) and deploy only when it
-  succeeded, keeping `workflow_dispatch`. Docs: DEVELOPMENT.md, CI.
+Both keep the whole model at 12.64% and 13.75% (J.1). In J4-A a jump
+two spreads below the mean is a 21% drop, three spreads 28% (my
+arithmetic); J4-B's crashes are always 15–30%. Diffusion figures above
+are my arithmetic, from J.1's formulas.
 
-### B. Architecture review (B.1)
-
-- B.1 `docs/architecture-review.md` (new): for each section of
-  `documentation/DataFlow.md` (saga and fan-out, composite providers, state
-  vector, schedules, monthly step order, module contracts, memory layout),
-  what the doc says, what the code does (file:line), which is better and
-  why, and a recommendation. Known starting points: the code runs the
-  benchmark first, then the rest in parallel, with no request IDs and no
-  cancel on failure (`scripts/simulationOrchestrator.js:60-96, 180-224`);
-  `PROVIDER_ID_MAP` is in `config.js` and resolved by `calculatorHandler.js`;
-  `math.wasm` is built but never loaded. Also how the engine change (C)
-  fits: where the purchase rule lives, what the LTV schedule means once LTV
-  is per purchase. Its recommendations become rows of C, or new commits.
-  Docs only.
-
-### C. Leverage engine: leveraged DCA (C.1 to C.6)
-
-**C0, your proposal (C.1's comment, 2026-11-09) against mine, point by
-point:**
-
-| # | Your point                                                                                                                  | Me                                                                                        | Basis                                                                                                                                                                                                                                                                                                                                                                                                              |
-| - | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1 | A budget of 10 at a 50% LTV buys 20.                                                                                        | **Agree**                                                                           | That is what an LTV of 50% means (debt / value = 10 / 20), and the margin-call threshold is an LTV too, so one unit throughout.                                                                                                                                                                                                                                                                                    |
-| 2 | Leverage is constant only in the buy phase: each purchase is made at the target LTV, and the portfolio's LTV is left alone. | **Agree; it is valid, and it is the strategy itself rather than a simplification.** | It is how a passive investor with a margin or credit line behaves. It also partly corrects itself: a purchase at LTV L moves the portfolio's LTV toward L (after a fall, the portfolio sits above L and each purchase lowers it; after a rally, below L and each purchase raises it). So C needs no rebalancing rule.                                                                                              |
-| 3 | "We don't monitor the real LTV unless we're margin called."                                                                 | **Agree on the behaviour, not the wording**                                         | The engine still has to compute the LTV every month, because that is how it knows a margin call has happened (`math.ts:187`, a division that costs nothing). What your rule really says is that the investor never acts on the LTV, and C.1's row is worded that way.                                                                                                                                            |
-| 4 | Interest is added to the debt (C.2).                                                                                        | **Agree, with a consequence I got wrong before**                                    | Capitalized interest makes the debt grow without any purchase. When the market returns less than the loan rate, the LTV climbs toward the margin call even without a crash, and in a flat market it rises above L. My earlier test "a flat market keeps the LTV at target" holds only at 0% interest, and C.1's tests are corrected below. The explainer (C.5) should teach this too: the loan rate is the hurdle. |
-| 5 | (not in your proposal) What happens when the target LTV is at or above the margin-call LTV.                                 | **New, a question for you: C.6**                                                    | Each purchase pulls the portfolio's LTV toward L, so with L ≥ the margin-call LTV the portfolio is forced into a call and sold down every month. Today's engine had the same hole, hidden by the top-up rule.                                                                                                                                                                                                     |
-| 6 | (a limit of the model, not of your proposal) Margin calls are checked once a month.                                         | **Caveat, no change**                                                               | Brokers check daily, so a dip that recovers within the month never triggers a call here, and the results understate margin calls. The jump model (Merton) covers part of it. Today's engine has the same limit; C.5's copy says so.                                                                                                                                                                                |
-| 7 | The variable-consumption reserve is a separate commit.                                                                      | **Agree: commit D**                                                                 | It changes what happens at a margin call, which C leaves as it is (C.4). One point conflicts: "if LTV gets dangerous" means the investor watches the LTV, against point 3. D.2 asks which you mean.                                                                                                                                                                                                                |
-
-The initial equity (month 0) stays bought at the target LTV, as today
-(`initializeLeveragedDCAState`, `math.ts:104-115`): it is the first
-purchase under the same rule, so it needs no row.
-
-Today, each month ([assembly/math.ts:153-211](../assembly/math.ts)): market
-move, interest added to the debt, margin call, the budget repays debt
-first, then the engine borrows to buy only if the LTV is below target. After
-a rally the LTV falls, so it borrows and buys high; after a fall the LTV
-rises, so it buys nothing and the budget repays debt; margin calls sell at
-the bottom. That is momentum: it adds exposure after gains and cuts it
-after losses, which drags on returns.
-
-**C1, the monthly step, today and after C (signed off):**
+**Diagram J1, how GBM and Merton combine:**
 
 ```mermaid
-flowchart TB
-    subgraph Now["Today: hold the portfolio at target LTV"]
-        N0["market move, interest added"] --> N1["margin call check"] --> N2["budget repays debt first"] --> N3["borrow to restore target LTV"]
-        N3 --> N4["buys after rallies, stops after falls"]
-    end
-    subgraph New["After C: leveraged DCA"]
-        M0["market move, interest added (C.2)"] --> M1["margin call check: the only LTV read (C.1)"]
-        M1 --> M2["buy budget / (1 − L): budget + borrowed (C.1, C.3)"]
-        M2 --> M3["no top-up (C.4); LTV drifts toward L"]
-    end
+flowchart LR
+    T["today: GBM at the inputs,<br/>jumps on top"] --> TX["the inputs aren't the model's:<br/>expected return and volatility both shift"]
+    C["J: diffusion drift = growth − λκ,<br/>diffusion variance = vol² − jump variance"] --> CX["the whole model keeps the inputs;<br/>jumps change the paths' shape, not their mean or spread"]
 ```
 
-- C.1 `assembly/math.ts`: replace `deposit` and `purchaseToRestoreTargetLTV`
-  (`math.ts:197-211`) with one `leveragedPurchase(state, budget, L)`:
-  securities += budget / (1 − L), debt += budget × L / (1 − L). Tests: unit
-  tests of the monthly step: at 0% interest in a flat market the LTV stays at
-  L; with interest in a flat market it rises; after a fall, the purchase is
-  the same amount and the LTV moves back toward L. Also
-  `tests/integration/orchestrator-worker-wasm.test.js` updated. Docs:
-  DataFlow.md, Monthly Step Order. Rebuilding `build/` is your step.
-- C.2 interest: unchanged (`accrueDebtInterest`).
-- C.3 `assembly/math.ts`: the budget never repays debt (part of C.1's
-  change).
-- C.4 `assembly/math.ts`: no top-up borrowing (part of C.1's change); the
-  0% strategy stays plain DCA, so the benchmark is unchanged.
-- C.5 `index.html`, `scripts/copywritingHelper.js`, `config.js`: an
-  explainer of leveraged DCA (a worked month: budget, borrowed, bought; why
-  the LTV drifts; what a margin call does), and the strategy labels.
-  Tests: `tests/unit/modeDescriptionCopy.test.js` and
-  `copywritingHelpers.test.js` updated. Detailed after B. It also teaches
-  the loan rate as the hurdle (C0 row 4) and says that monthly checks
-  understate margin calls (C0 row 6).
-- C.6 if ticked: `assembly/math.ts` `clampTargetLTV` caps L at the
-  margin-call LTV minus the row's margin; `scripts/calculatorHandler.js`
-  caps the slider the same way. Tests: a unit test of the clamp and of the
-  slider's max.
+- J.1 `assembly/math.ts`: with jumps on, the GBM drift is
+  `growthRate − λκ` (κ = E[jump factor] − 1) and its variance
+  `volatility² − λ·E[J²]` (J the log jump); with no jumps, both are the
+  inputs. A volatility at or below the jumps' own raises an error that
+  names it, shown on the page. Rebuild `build/` (your step). Tests:
+  `tests/unit/assembly/math.test.js`.
+- J.2 `config.js`: growth 12.64 and volatility 13.75 stay (Wu, Table II
+  A and §V.A); the comments say "whole model, jumps included" and cite
+  Wu. `MERTON_PARAMS_DEFAULTS` become λ 0.2029, μ −0.0560, σ 0.0886.
+- J.3 Copy: `index.html:253`, `:261`, `:404`, `:408`, `:449`, `:450`,
+  `:498` (line numbers of 2026-12-14; recheck at `/go`) say what the
+  defaults are, cite Wu instead of Hanson & Westman, and drop the
+  "jump-free drift" claim; wording for your sign-off before the `/go`
+  that writes it. Docs: DataFlow.md's GBM and Merton sections.
+- J.4 Your answer: J4-A, Wu's fitted jumps (J.2's Merton defaults). H
+  lands before J.
 
-### D. Discretionary reserve (D.1 to D.3)
+### D. Discretionary reserve (D.1 to D.4)
 
-Your idea (C.1's comment): when markets are down, people cut discretionary
-spending, so the investor can put in up to a % of the budget on top of it
-(10% of 500 is up to 50 a month). Two choices are left: when it is paid in
-(D.2) and what it does (D.3).
+After the release. At a margin call the investor pays in up to a % of
+the budget (10% of 500 is up to 50), which repays debt before anything
+is sold. Repaying beats buying: at V = 100, D = 65, x = 5, repaying
+gives 60% LTV, buying 61.9%.
 
-**D1, when the reserve is paid in:**
+- D.1 `config.js`, `index.html`, `scripts/calculatorHandler.js`: the
+  "Discretionary Reserve (% of Monthly Budget)" input, default 0, with
+  its tooltip; the worker marshals it into a new `CONFIG_*` index
+  (`assembly/contracts.ts`; the next free index after H's 11 to 13).
+  Tests: default and range.
+- D.2 `assembly/math.ts`: before `marginCallSale` is sold, the reserve
+  repays only what the call needs, up to its cap. Tests: the sale shrinks
+  by the reserve; at 0% nothing changes.
+- D.3 `assembly/math.ts`: the reserve is used that month only.
+- D.4 `index.html` methodology step 4: its reserve clause back (#11 cut
+  it).
+- Docs: DataFlow.md step 5 already describes it.
+
+### I. DataFlow.md follows the review (I.1, I.2)
+
+**I-scope, what DataFlow.md aims at, against what the simulator is for:**
 
 ```mermaid
-flowchart TB
-    subgraph MC["At the margin call (recommended)"]
-        A1["LTV > margin-call LTV"] --> A2["reserve repays debt first"] --> A3["engine sells only what is left to cure"]
-        A3 --> A4["no new input; keeps C.1: the investor never acts on the LTV"]
+flowchart LR
+    subgraph Keep["Fits the question (keep, planned)"]
+        K1["leveraged DCA step order: implemented"]
+        K2["reserve: D"]
+        K3["plain DCA in the same market: implemented"]
+        K4["Merton parameters: H"]
+        K5["schedules, providers by integer: implemented"]
     end
-    subgraph W["At a warning LTV"]
-        B1["LTV > warning LTV (new input, < margin call)"] --> B2["reserve repays debt each month"]
-        B2 --> B3["fewer calls, but the investor now watches the LTV"]
+    subgraph Wish["Wishes with no commit (I.2: mark or move)"]
+        W2["Heston, MS-GARCH regime state and config"]
+        W3["stochastic prime, variable inflation"]
+        W4["4-part names sim_osc_tail_deposit_ltv: one function per combination of four"]
+        W5["lifecycle LTV schedule: long-term project 4"]
     end
 ```
 
-Why repaying debt (D.3) beats buying: with value V and debt D, a payment x
-toward the debt gives LTV (D − x) / V, while buying with it gives
-D / (V + x). At V = 100, D = 65 and x = 5, repaying gives 60%, buying 61.9%.
-
-- D.1 `config.js`, `index.html`, `scripts/calculatorHandler.js`: a
-  "discretionary reserve, % of budget" input, default 0, passed to the
-  engine. Tests: unit test of the input's default and its range.
-- D.2 `assembly/math.ts`: the trigger as the row decides, before
-  `applyMarginCall` sells. Tests: at a margin call the reserve cuts the
-  forced sale by the reserve amount; at 0% nothing changes against C.
-- D.3 `assembly/math.ts`: the reserve repays debt, as the row decides, with
-  no carry-over. Docs: DataFlow.md, Monthly Step Order; C.5's explainer gets
-  a paragraph on the reserve.
-
-## Done and removed
-
-- Commit A, uncommitted: see A in full. The doc fixes it carries: README
-  (Pages deploy, `npm run perf`, `math.wasm` not loaded, layout, PowerShell
-  label, Node 22.12), `build/README.md`, `docs/DEVELOPMENT.md`,
-  `CLAUDE.md`, `docs/gap-audit.md`, `docs/long_term_plan.md`.
-  `documentation/DataFlow.md` is as committed.
+- I.1 `docs/DataFlow.md`: the review's verdicts of sections 2 to 4 and 6.
+  It already has those of sections 1 and 7.
+- I.2 `docs/DataFlow.md`: each section and table row says Implemented,
+  Planned (with its commit) or Long-term; `docs/long_term_plan.md` gets
+  one project for the market models (GARCH first, since volatility
+  clustering is what drives clustered margin calls, then stochastic
+  prime), and the rest (Heston, MS-GARCH, the deposit-model dimension)
+  is cut. The page's mentions of Heston and Markov regime-switching
+  (`index.html:412`, `:505-507`) follow in the same commit.
+  Recommended: the simulator's question is about account mechanics, and
+  every new oscillator multiplies the composites.

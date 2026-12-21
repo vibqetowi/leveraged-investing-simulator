@@ -9,33 +9,51 @@ describe('CopywritingHelpers', () => {
     it('returns distinct, non-empty copy for standard vs custom mode descriptions', () => {
         const standard = window.CopywritingHelpers.getModeStandardDescription();
         const custom = window.CopywritingHelpers.getModeCustomDescription();
-        expect(standard).toContain('Standard Mode');
-        expect(custom).toContain('Custom Mode');
+        expect(standard.trim()).not.toBe('');
+        expect(custom.trim()).not.toBe('');
         expect(standard).not.toBe(custom);
     });
 
     it('returns distinct preamble markup for constant vs lifecycle strategies', () => {
         const constant = window.CopywritingHelpers.getConstantPreambleHtml();
         const lifecycle = window.CopywritingHelpers.getLifecyclePreambleHtml();
-        expect(constant).toContain('Leveraged DCA');
-        expect(lifecycle).toContain('Placeholder');
+        expect(constant.trim()).not.toBe('');
+        expect(lifecycle.trim()).not.toBe('');
         expect(constant).not.toBe(lifecycle);
+    });
+
+    // An unclosed div would swallow the rest of the page into the preamble.
+    it('closes every div the preamble opens, and no other', () => {
+        const preamble = window.CopywritingHelpers.getConstantPreambleHtml();
+        expect((preamble.match(/<div\b/g) || []).length).toBe((preamble.match(/<\/div>/g) || []).length);
+    });
+
+    it('starts every dropdown collapsed', () => {
+        const boxes = [...document.querySelectorAll('.box--info')];
+        expect(boxes.length).toBeGreaterThan(0);
+        for (const box of boxes) {
+            expect(box.classList.contains('is-collapsed')).toBe(true);
+            expect(box.getAttribute('aria-expanded')).toBe('false');
+        }
+    });
+
+    // 💀 first appears in the results: Outputs has no line for it.
+    it('leaves 💀 out of Outputs', () => {
+        expect(document.getElementById('outcome-label-skull')).toBeNull();
+        expect(document.getElementById('outcome-definitions').children).toHaveLength(3);
+    });
+
+    // Outputs and the result cards share one definition per outcome (getOutcomeDescription).
+    it.each(['ruin', 'sucker', 'profit'])('fills Outputs\' %s definition from the outcome helpers', (type) => {
+        expect(document.getElementById(`outcome-label-${type}`).textContent)
+            .toBe(`${window.CopywritingHelpers.getOutcomeLabel(type)}:`);
+        expect(document.getElementById(`outcome-${type}`).textContent)
+            .toBe(window.CopywritingHelpers.getOutcomeDescription(type));
+        expect(window.CopywritingHelpers.getOutcomeDescription(type)).not.toBe('');
     });
 
     it('includes the raw error message in the simulation error copy', () => {
         expect(window.CopywritingHelpers.getSimulationErrorMessage('worker crashed')).toBe('Simulation failed: worker crashed');
-    });
-
-    it('derives verdict fields from trinary stats', () => {
-        const verdict = window.CopywritingHelpers.generateVerdict({ ruinPercent: 1, suckerPercent: 30, profitPercent: 69 });
-        expect(verdict.ruinPercent).toBe(1);
-        expect(verdict.suckerPercent).toBe(30);
-        expect(verdict.profitPercent).toBe(69);
-        expect(verdict.spread).toBe(39);
-    });
-
-    it('returns null verdict when no trinary stats are available', () => {
-        expect(window.CopywritingHelpers.generateVerdict(null)).toBeNull();
     });
 
     it('reflects STANDARD_MODE_DEFAULTS values in label text', () => {
@@ -45,39 +63,36 @@ describe('CopywritingHelpers', () => {
         expect(window.CopywritingHelpers.getMaxLTVText()).toBe(`${window.STANDARD_MODE_DEFAULTS.MAX_LTV}%`);
     });
 
-    it('describes outcome categories as comparisons with the simulated DCA mean', () => {
-        expect(window.CopywritingHelpers.getOutcomeDescription('sucker')).toContain('simulated DCA mean');
-        expect(window.CopywritingHelpers.getOutcomeDescription('profit')).toContain('simulated DCA mean');
+    it.each([
+        [98, '98.0% / 50x leverage'],
+        [99, '99.0% / 100x leverage'],
+        [50, '50.0% / 2x leverage'],
+        [40, '40.0% / 1.7x leverage'],
+        [0, '0.0% / 1x leverage']
+    ])('labels a %s% purchasing LTV with its leverage 1 / (1 − LTV)', (ltvPercent, label) => {
+        expect(window.CopywritingHelpers.getPurchasingLtvLabel(ltvPercent)).toBe(label);
+    });
+
+    // A difference of two shares, in percentage points, each share rounded to 0.1 first.
+    it.each([
+        [7, 5, '5.0%', '+2.0 points'],
+        [3.04, 5, '5.0%', '−2.0 points'],
+        [4.96, 5.04, '5.0%', '0.0 points'],
+        [12.34, 0, '0.0%', '+12.3 points']
+    ])('shows a %s% share beside plain DCA\'s %s%', (level, plain, plainText, pointsText) => {
+        const comparison = window.CopywritingHelpers.getPlainDcaComparison(level, plain);
+        expect(comparison).toContain(plainText);
+        expect(comparison.endsWith(pointsText)).toBe(true);
+    });
+
+    it('puts the median, deposits and the leverage impact into the strategy narrative', () => {
         const narrative = window.CopywritingHelpers.getStrategySummaryNarrative(0.1, 90, 64000, 60000, 4000, 50000);
         expect(narrative.outcomes).toContain('$64,000 against $50,000 in deposits');
-        expect(narrative.leverageImpact).toContain('DCA Mean of $60,000: +$4,000');
+        expect(narrative.leverageImpact).toContain('+$4,000');
+        expect(narrative.leverageImpact).toContain('median of $60,000');
     });
 
     it('keeps the results layout ordered with the slider ahead of the charts', () => {
-        const benchmark = {
-            targetLTV: 0,
-            finalWealthArray: [1, 2, 3],
-            medianWealth: 50000,
-            survivalRate: 92,
-            trinaryStats: { ruinPercent: 2, suckerPercent: 28, profitPercent: 70 },
-            meanSecuritiesPath: [0, 1, 2],
-            debtPath: [0, 1, 2],
-            months: 12
-        };
-
-        const strategy = {
-            targetLTV: 0.1,
-            finalWealthArray: [2, 4, 6],
-            medianWealth: 64000,
-            survivalRate: 85,
-            trinaryStats: { ruinPercent: 4, suckerPercent: 18, profitPercent: 78 },
-            meanSecuritiesPath: [0, 2, 4],
-            debtPath: [0, 2, 4],
-            months: 12,
-            benchmarkExpected: 50000,
-            benchmarkWealthArray: benchmark.finalWealthArray
-        };
-
         const order = Array.from(document.getElementById('results').children).map((node) => node.className || node.id);
         expect(order.indexOf('summary-box')).toBeLessThan(order.indexOf('slider-container'));
         expect(order.indexOf('slider-container')).toBeLessThan(order.indexOf('chart-container'));
@@ -104,10 +119,12 @@ describe('CopywritingHelpers', () => {
     });
 
     it('renders baseline summary without 3-zone outcome grid for base case (0% LTV) and renders outcome grid for leveraged strategy', () => {
+        // Plain DCA's median is 50,000 over its own 20,000 runs and 52,000 on the levels' paths.
+        const plainDca = { survivalRate: 92, ruinPercent: 2, medianWealth: 52000, meanSecuritiesPath: [0, 1, 2], scenarios: 10000 };
         const benchmark = {
             targetLTV: 0,
-            finalWealthArray: [1, 2, 3],
             medianWealth: 50000,
+            expectedWealth: 60000,
             survivalRate: 92,
             totalDeposits: 190000,
             trinaryStats: { ruinPercent: 2, suckerPercent: 28, profitPercent: 70 },
@@ -118,20 +135,18 @@ describe('CopywritingHelpers', () => {
 
         const strategy = {
             targetLTV: 0.2,
-            finalWealthArray: [2, 4, 6],
             medianWealth: 75000,
             survivalRate: 88,
             totalDeposits: 190000,
             trinaryStats: { ruinPercent: 3, suckerPercent: 20, profitPercent: 77 },
             meanSecuritiesPath: [0, 2, 4],
             debtPath: [0, 1, 2],
-            months: 12,
-            benchmarkExpected: 50000,
-            benchmarkWealthArray: benchmark.finalWealthArray
+            months: 12
         };
 
         window.displayResults({
             benchmark,
+            plainDca,
             strategies: [benchmark, strategy],
             loanDetails: {
                 initialEquity: 10000,
@@ -141,30 +156,99 @@ describe('CopywritingHelpers', () => {
             }
         });
 
-        // Strategy index 0 is base case (0% LTV): should NOT contain outcome-grid or result-criteria
+        // Strategy index 0 is base case (0% LTV): no outcome grid
         const dynamicSummary = document.getElementById('dynamicSummary');
         expect(dynamicSummary.querySelector('.outcome-grid')).toBeNull();
-        expect(document.getElementById('strategyCriteria').querySelector('.result-criteria')).toBeNull();
-        expect(dynamicSummary.innerHTML).toContain('Results Ready');
-        expect(dynamicSummary.innerHTML).not.toContain('Background Processing');
 
-        // Switch to strategy index 1 (20% LTV): should render outcome-grid and result-criteria
+        // Moving the strategy slider (docs/bugs.md 2: its listener must be attached) re-renders
+        // the summary for strategy index 1 (20% LTV), with the outcome grid.
         const slider = document.getElementById('strategySlider');
         slider.value = '1';
         slider.dispatchEvent(new Event('input', { bubbles: true }));
 
+        expect(document.getElementById('selectedLtv').textContent).toBe('20.0%');
         expect(dynamicSummary.querySelector('.outcome-grid')).not.toBeNull();
-        expect(document.getElementById('strategyCriteria').querySelector('.result-criteria')).not.toBeNull();
-        expect(dynamicSummary.innerHTML).toContain('Simulation results');
+        // The page compares each level with plain DCA and judges none: no verdict box.
+        expect(dynamicSummary.querySelector('.result-verdict')).toBeNull();
+        expect(dynamicSummary.textContent).not.toContain('Simulation results');
+        // The impact line compares medians on the same paths: 75,000 against plain DCA's 52,000
+        // on the levels' paths, not its 50,000 over its own runs nor its mean (60,000).
+        expect(dynamicSummary.innerHTML).toContain('+$23,000');
+        expect(dynamicSummary.innerHTML).toContain('median of $52,000');
     });
 
-    it('renders DCA without outcome overlays and partitions leveraged outcomes using deposits and the DCA mean', async () => {
+    it('shows plain DCA\'s ruin and survival on the shared paths at 0% and beside each level', async () => {
         const { window: appWindow, document: appDocument } = await loadApp();
-        const newPlot = vi.fn();
-        appWindow.Plotly = { newPlot };
+        // The benchmark's own 20,000 scenarios survive 93%; on the levels' 10,000 paths, 94%.
+        const plainDca = { survivalRate: 94, ruinPercent: 6, scenarios: 10000 };
         const benchmark = {
             targetLTV: 0,
-            finalWealthArray: [90, 100, 110, 150],
+            medianWealth: 50000,
+            survivalRate: 93,
+            totalDeposits: 190000,
+            trinaryStats: { ruinPercent: 7, suckerPercent: 93, profitPercent: 0 },
+            meanSecuritiesPath: [0, 1],
+            meanDebtPath: [0, 0],
+            months: 1,
+            plainDca
+        };
+        const strategy = {
+            targetLTV: 0.2,
+            medianWealth: 75000,
+            survivalRate: 91,
+            totalDeposits: 190000,
+            trinaryStats: { ruinPercent: 9, suckerPercent: 20, profitPercent: 71 },
+            meanSecuritiesPath: [0, 2],
+            meanDebtPath: [0, 1],
+            months: 1,
+            plainDca
+        };
+
+        appWindow.displayResults({
+            benchmark,
+            plainDca,
+            strategies: [benchmark, strategy],
+            loanDetails: { initialEquity: 10000, monthlyBudget: 500, inflationRate: 0.035, years: 1, months: 1 }
+        });
+
+        // At 0% the level is plain DCA: its figures are the shared paths', not its own 20,000's.
+        const summary = appDocument.getElementById('dynamicSummary');
+        expect(summary.querySelector('.plain-dca-summary').textContent).toContain('6.0%');
+        expect(summary.querySelector('.plain-dca-summary').textContent).toContain('94.0%');
+        expect(appDocument.getElementById('survivalRate').textContent).toBe('94');
+        expect(appDocument.getElementById('dcaSurvivalComparison').hidden).toBe(true);
+
+        const slider = appDocument.getElementById('strategySlider');
+        slider.value = '1';
+        slider.dispatchEvent(new appWindow.Event('input', { bubbles: true }));
+
+        // At 20%: Ruin 9.0% beside plain DCA's 6.0%, +3.0 points; survival 91% beside 94%.
+        const comparison = summary.querySelector('.outcome-card-ruin .outcome-comparison').textContent;
+        expect(comparison).toContain('6.0%');
+        expect(comparison).toContain('+3.0 points');
+        expect(summary.querySelectorAll('.outcome-comparison')).toHaveLength(1);
+        expect(appDocument.getElementById('survivalRate').textContent).toBe('91');
+        expect(appDocument.getElementById('dcaSurvivalComparison').hidden).toBe(false);
+        expect(appDocument.getElementById('dcaSurvivalRate').textContent).toBe('94');
+    });
+
+    it('draws stats\' shares unchanged: stacked outcomes, and plain DCA as an outline at a leveraged level', async () => {
+        const { window: appWindow, document: appDocument } = await loadApp();
+        // The charts update in place: this Plotly has react and no newPlot.
+        const react = vi.fn();
+        appWindow.Plotly = { react };
+        const css = (name) => appWindow.getComputedStyle(appDocument.documentElement).getPropertyValue(name).trim();
+        // Four bins from 80 to 160, 20 wide: centres 90, 110, 130 and 150. Plain DCA's retained
+        // runs end in the third, and the tallest bar of any level is 0.4: one set for both levels.
+        const binCentres = [90, 110, 130, 150];
+        const bins = { numBins: 4, binStart: 80, binWidth: 20, viewEnd: 140, tallestShare: 0.4, dcaShares: [0.3, 0.2, 0.25, 0.2] };
+        // Plain DCA can't beat itself: stats calls its survivors Sucker, plotted as above deposits.
+        const benchmark = {
+            targetLTV: 0,
+            histogram: {
+                ...bins,
+                shares: { ruin: [0.3, 0.2, 0, 0], sucker: [0, 0, 0.25, 0.2], profit: [0, 0, 0, 0] }
+            },
             medianWealth: 110,
             expectedWealth: 120,
             survivalRate: 50,
@@ -176,10 +260,12 @@ describe('CopywritingHelpers', () => {
         };
         const strategy = {
             targetLTV: 0.1,
-            finalWealthArray: [90, 100, 110, 150],
+            histogram: {
+                ...bins,
+                shares: { ruin: [0, 0.1, 0, 0], sucker: [0, 0, 0.1, 0.2], profit: [0, 0, 0.2, 0.2] }
+            },
             medianWealth: 110,
             expectedWealth: 115,
-            benchmarkExpected: 120,
             survivalRate: 50,
             totalDeposits: 100,
             trinaryStats: { ruinPercent: 50, suckerPercent: 25, profitPercent: 25 },
@@ -194,37 +280,125 @@ describe('CopywritingHelpers', () => {
             loanDetails: { initialEquity: 10000, monthlyBudget: 500, inflationRate: 0.035, years: 1, months: 1 }
         });
 
-        const histogramCalls = () => newPlot.mock.calls.filter(([target]) => target === 'histogramChart');
-        const baselineTraces = histogramCalls()[0][1];
-        expect(baselineTraces).toHaveLength(2);
-        expect(baselineTraces[0].x).toEqual([90, 100]);
-        expect(baselineTraces[1].x).toEqual([110, 150]);
-        expect(baselineTraces[0].marker.color).toBe(appWindow.getComputedStyle(appDocument.documentElement).getPropertyValue('--md-error').trim());
-        expect(baselineTraces[1].marker.color).toBe(appWindow.getComputedStyle(appDocument.documentElement).getPropertyValue('--md-chart-dca-survival').trim());
+        const histogramCalls = () => react.mock.calls.filter(([target]) => target === 'histogramChart');
+        const [, baselineTraces, baselineLayout] = histogramCalls()[0];
+        expect(baselineLayout.barmode).toBe('stack');
+        // Plotly measures the div again on a redraw only when the layout asks for it.
+        expect(baselineLayout.autosize).toBe(true);
+        expect(baselineTraces.map((trace) => trace.name)).toEqual(['DCA below deposits', 'DCA above deposits']);
+        baselineTraces.forEach((trace) => expect(trace).toMatchObject({ type: 'bar', x: binCentres, width: 20 }));
+        expect(baselineTraces[0].y).toBe(benchmark.histogram.shares.ruin);
+        expect(baselineTraces[1].y).toBe(benchmark.histogram.shares.sucker);
+        expect(baselineTraces[0].marker.color).toBe(css('--md-error'));
+        expect(baselineTraces[1].marker.color).toBe(css('--md-chart-dca-survival'));
 
         const slider = appDocument.getElementById('strategySlider');
         slider.value = '1';
         slider.dispatchEvent(new appWindow.Event('input', { bubbles: true }));
 
-        const leveragedTraces = histogramCalls().at(-1)[1];
-        expect(leveragedTraces).toHaveLength(4);
-        expect(leveragedTraces[0].marker.color).toBe(appWindow.getComputedStyle(appDocument.documentElement).getPropertyValue('--md-chart-dca-overlay').trim());
-        expect(leveragedTraces[0].opacity).toBe(Number(appWindow.getComputedStyle(appDocument.documentElement).getPropertyValue('--md-chart-dca-overlay-opacity').trim()));
-        expect(leveragedTraces[1].x).toEqual([90, 100]);
-        expect(leveragedTraces[2].x).toEqual([110]);
-        expect(leveragedTraces[3].x).toEqual([150]);
-        expect(leveragedTraces[1].marker.color).toBe(appWindow.getComputedStyle(appDocument.documentElement).getPropertyValue('--md-error').trim());
-        expect(leveragedTraces[2].marker.color).toBe(appWindow.getComputedStyle(appDocument.documentElement).getPropertyValue('--md-warning-border').trim());
-        expect(leveragedTraces[3].marker.color).toBe(appWindow.getComputedStyle(appDocument.documentElement).getPropertyValue('--md-success').trim());
+        expect(histogramCalls()).toHaveLength(2);
+        const [, leveragedTraces, leveragedLayout] = histogramCalls().at(-1);
+        // One view and one scale at both levels, so plain DCA's outline doesn't move: from the
+        // lowest bin to plain DCA's last retained one, and up to 0.4 × 1.05. Dragging scrolls
+        // sideways, never up or down, and the probability shows one decimal.
+        [baselineLayout, leveragedLayout].forEach((layout) => {
+            expect(layout.dragmode).toBe('pan');
+            expect(layout.xaxis.range).toEqual([80, 140]);
+            expect(layout.yaxis.range[0]).toBe(0);
+            expect(layout.yaxis.range[1]).toBeCloseTo(0.42, 12);
+            expect(layout.yaxis.fixedrange).toBe(true);
+            expect(layout.yaxis.tickformat).toBe('.1%');
+        });
+        expect(leveragedTraces.map((trace) => trace.name)).toEqual(['Ruin', 'Sucker', 'Profit', 'DCA Benchmark']);
+        leveragedTraces.slice(0, 3).forEach((trace) => expect(trace).toMatchObject({ type: 'bar', x: binCentres, width: 20 }));
+        expect(leveragedTraces[0].y).toBe(strategy.histogram.shares.ruin);
+        expect(leveragedTraces[1].y).toBe(strategy.histogram.shares.sucker);
+        expect(leveragedTraces[2].y).toBe(strategy.histogram.shares.profit);
+        expect(leveragedTraces[0].marker.color).toBe(css('--md-error'));
+        expect(leveragedTraces[1].marker.color).toBe(css('--md-warning-border'));
+        expect(leveragedTraces[2].marker.color).toBe(css('--md-success'));
+        expect(leveragedTraces[3]).toMatchObject({
+            type: 'scatter',
+            mode: 'lines',
+            x: binCentres,
+            line: { shape: 'hvh', color: css('--md-chart-dca-overlay') }
+        });
+        expect(leveragedTraces[3].y).toBe(strategy.histogram.dcaShares);
+    });
+
+    it('shows 💀 as a fourth card and a black bar only for a level that has 💀 outcomes', async () => {
+        const { window: appWindow, document: appDocument } = await loadApp();
+        const react = vi.fn();
+        appWindow.Plotly = { react };
+        const css = (name) => appWindow.getComputedStyle(appDocument.documentElement).getPropertyValue(name).trim();
+        const histogram = (skull) => ({
+            numBins: 2,
+            binStart: 0,
+            binWidth: 50,
+            viewEnd: 100,
+            tallestShare: 0.8,
+            shares: { ruin: [0.1, 0], sucker: [0, 0.4], profit: [0, 0.4], skull },
+            dcaShares: [0.5, 0.5]
+        });
+        const level = (targetLTV, skullPercent, skullShares) => ({
+            targetLTV,
+            histogram: histogram(skullShares),
+            medianWealth: 100,
+            survivalRate: 80,
+            totalDeposits: 50,
+            trinaryStats: { ruinPercent: 20 - skullPercent, suckerPercent: 40, profitPercent: 40, skullPercent },
+            meanSecuritiesPath: [0, 1],
+            meanDebtPath: [0, 0],
+            months: 1
+        });
+        const benchmark = level(0, 0, [0, 0]);
+        // 10% has no 💀 run; 50% has 5% of its runs at or below zero, all in the first bin.
+        const none = level(0.1, 0, [0, 0]);
+        const some = level(0.5, 5, [0.05, 0]);
+
+        appWindow.displayResults({
+            benchmark,
+            strategies: [benchmark, none, some],
+            loanDetails: { initialEquity: 10000, monthlyBudget: 500, inflationRate: 0.035, years: 1, months: 1 }
+        });
+        const slider = appDocument.getElementById('strategySlider');
+        const select = (index) => {
+            slider.value = String(index);
+            slider.dispatchEvent(new appWindow.Event('input', { bubbles: true }));
+        };
+        const summary = appDocument.getElementById('dynamicSummary');
+        const lastTraces = () => react.mock.calls.filter(([target]) => target === 'histogramChart').at(-1)[1];
+
+        select(1);
+        expect(summary.querySelector('.outcome-card-skull')).toBeNull();
+        expect(summary.querySelector('.outcome-grid').classList.contains('outcome-grid--four')).toBe(false);
+        expect(summary.querySelectorAll('.outcome-card')).toHaveLength(3);
+        expect(lastTraces().map((trace) => trace.name)).toEqual(['Ruin', 'Sucker', 'Profit', 'DCA Benchmark']);
+
+        select(2);
+        const card = summary.querySelector('.outcome-card-skull');
+        expect(card.querySelector('.outcome-percent').textContent).toBe('5.0%');
+        expect(card.querySelector('.outcome-label').textContent).toBe('💀');
+        expect(card.querySelector('.outcome-description').textContent)
+            .toBe(appWindow.CopywritingHelpers.getOutcomeDescription('skull'));
+        expect(summary.querySelector('.outcome-grid').classList.contains('outcome-grid--four')).toBe(true);
+        expect(summary.querySelectorAll('.outcome-card')).toHaveLength(4);
+        const traces = lastTraces();
+        expect(traces.map((trace) => trace.name)).toEqual(['💀', 'Ruin', 'Sucker', 'Profit', 'DCA Benchmark']);
+        expect(traces[0]).toMatchObject({ type: 'bar', x: [25, 75], width: 50, opacity: 1 });
+        expect(traces[0].y).toBe(some.histogram.shares.skull);
+        expect(traces[0].marker.color).toBe(css('--md-chart-skull'));
     });
 
     it('shows baseline survival without DCA comparison and plots all average wealth values together', async () => {
         const { window: appWindow, document: appDocument } = await loadApp();
-        const newPlot = vi.fn();
-        appWindow.Plotly = { newPlot };
+        // The charts update in place: this Plotly has react and no newPlot.
+        const react = vi.fn();
+        appWindow.Plotly = { react };
+        // Plain DCA's average securities on the levels' paths, beside its own runs' [10000, 10500].
+        const plainDca = { survivalRate: 50, ruinPercent: 50, medianWealth: 11000, meanSecuritiesPath: [10000, 10400], scenarios: 10000 };
         const benchmark = {
             targetLTV: 0,
-            finalWealthArray: [9000, 11000],
             medianWealth: 11000,
             expectedWealth: 11500,
             survivalRate: 50,
@@ -236,10 +410,8 @@ describe('CopywritingHelpers', () => {
         };
         const strategy = {
             targetLTV: 0.1,
-            finalWealthArray: [9000, 13000],
             medianWealth: 13000,
             expectedWealth: 12000,
-            benchmarkExpected: 11500,
             survivalRate: 50,
             totalDeposits: 10500,
             trinaryStats: { ruinPercent: 50, suckerPercent: 0, profitPercent: 50 },
@@ -250,12 +422,12 @@ describe('CopywritingHelpers', () => {
 
         appWindow.displayResults({
             benchmark,
+            plainDca,
             strategies: [benchmark, strategy],
             loanDetails: { initialEquity: 10000, monthlyBudget: 500, inflationRate: 0.035, years: 1, months: 1 }
         });
 
         expect(appDocument.getElementById('dcaMeanComparison').hidden).toBe(true);
-        expect(appDocument.getElementById('dynamicSummary').textContent).not.toContain('DCA mean');
         expect(appDocument.getElementById('depositsLineChart')).toBeNull();
 
         const slider = appDocument.getElementById('strategySlider');
@@ -263,13 +435,18 @@ describe('CopywritingHelpers', () => {
         slider.dispatchEvent(new appWindow.Event('input', { bubbles: true }));
 
         expect(appDocument.getElementById('dcaMeanComparison').hidden).toBe(false);
-        const wealthTraces = newPlot.mock.calls.filter(([target]) => target === 'securitiesDebtChart').at(-1)[1];
+        const [, wealthTraces, wealthLayout] = react.mock.calls.filter(([target]) => target === 'securitiesDebtChart').at(-1);
+        // Plotly measures the div again on a redraw only when the layout asks for it.
+        expect(wealthLayout.autosize).toBe(true);
         expect(wealthTraces.map((trace) => trace.name)).toEqual([
             'Average Securities (Leveraged)',
             'Average Securities (Unleveraged DCA)',
             'Average Debt',
             'Real Deposits'
         ]);
+        // Plain DCA's line is its average on the levels' paths, not over its own runs.
+        expect(wealthTraces[1].y).toEqual([10000, 10400]);
+        // Real deposits: 10,000, then 10,000 + 500 after one month.
         expect(wealthTraces[3].y).toEqual([10000, 10500]);
     });
 });

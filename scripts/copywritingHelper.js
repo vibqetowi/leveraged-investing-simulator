@@ -75,6 +75,13 @@ const CopywritingHelpers = {
     },
 
     /**
+     * Get the default minimum equity to borrow, in dollars: "$5,000"
+     */
+    getMinEquityToBorrowText() {
+        return formatMoney(DEFAULT_INPUTS.MIN_EQUITY_TO_BORROW);
+    },
+
+    /**
      * Get inflation rate text
      */
     getInflationText() {
@@ -86,6 +93,16 @@ const CopywritingHelpers = {
      */
     getMaxLTVText() {
         return `${STANDARD_MODE_DEFAULTS.MAX_LTV}%`;
+    },
+
+    /**
+     * Label of a purchasing LTV with its leverage ratio, 1 / (1 − LTV):
+     * 98 → "98.0% / 50x leverage", 40 → "40.0% / 1.7x leverage"
+     */
+    getPurchasingLtvLabel(ltvPercent) {
+        const ltv = Number.isFinite(ltvPercent) ? Math.min(Math.max(ltvPercent, 0), 99) : 0;
+        const leverage = Number((100 / (100 - ltv)).toFixed(1));
+        return `${ltv.toFixed(1)}% / ${leverage}x leverage`;
     },
 
     /**
@@ -103,24 +120,17 @@ const CopywritingHelpers = {
     },
 
     /**
-     * Get base case simulations text
-     */
-    getBaseCaseSimulationsText() {
-        return UI_CONSTANTS.BASE_CASE_SIMULATIONS.toLocaleString();
-    },
-
-    /**
      * Get mode description for Standard Mode
      */
     getModeStandardDescription() {
-        return `<p><strong>Standard Mode:</strong> The simulator starts from a research-backed baseline for the monthly-deposit and max-test-LTV framework; Custom Mode allows adjustment of additional parameters.</p>`;
+        return `<p><strong>Standard Mode:</strong> The simulator starts from a research-backed baseline for the monthly-deposit and max-purchasing-LTV framework; Custom Mode allows adjustment of additional parameters.</p>`;
     },
 
     /**
      * Get mode description for Custom Mode
      */
     getModeCustomDescription() {
-        return `<p><strong>Custom Mode:</strong> All key inputs are unlocked for testing different monthly budgets, borrowing costs, expected returns, volatility assumptions, liquidation thresholds, and maximum tested LTV without changing the core logic for deposits and the 0% to max-LTV strategy spectrum.</p>`;
+        return `<p><strong>Custom Mode:</strong> All key inputs are unlocked for testing different monthly budgets, borrowing costs, expected returns, volatility assumptions, liquidation thresholds, and max purchasing LTV without changing the core logic for deposits and the 0% to max-LTV strategy spectrum.</p>`;
     },
 
     /**
@@ -128,30 +138,7 @@ const CopywritingHelpers = {
      */
     getConstantPreambleHtml() {
         return `
-                  <h3 class="section-title-center">As Close to Ideal as Possible: Leveraged DCA</h3>
-            <p>
-                <strong>Leveraged DCA introduces two additions: maintaining a target LTV and avoiding voluntary sales.</strong> The same amount is deposited every period. How much gets bought depends on where LTV sits relative to target.
-            </p>
-
-            <h4 class="section-title-left">Working Example</h4>
-            <p>
-                Monthly budget of $1,000, target LTV of 50% (2:1 leverage). At target, every $1 of equity supports $1 of debt, so the baseline purchase is $2,000 ($1,000 deposit + $1,000 borrowing):
-            </p>
-            <ul class="compact-list">
-                <li><strong>Good month (portfolio up):</strong> Growth pushed LTV below target. The $1,000 budget pays down debt, pushing LTV further below target. The simulator then borrows and buys <strong>more than $2,000</strong> in securities to restore LTV to 50%.</li>
-                <li><strong>Okay month (flat/slightly down):</strong> LTV drifted near target. $1,000 pays down debt, simulator borrows to buy <strong>~$2,000</strong>.</li>
-                <li><strong>Bad month (portfolio crashed):</strong> LTV is above target. The $1,000 budget reduces debt, modestly improving LTV. No new securities are purchased.</li>
-            </ul>
-
-            <div class="box box--info">
-                <h3 class="section-title-left">Portfolio Modeling Assumption</h3>
-                <div class="info-box-content">
-                    The simulator models the portfolio as a single asset with constant drift and volatility. This requires a <strong>fixed allocation in the underlying portfolio</strong> (e.g., 60% equities, 40% bonds). A balanced fund that rebalances internally (e.g., VBAL) satisfies this assumption.
-                </div>
-            </div>
-
-
-            <h3 class="section-title-center">How Strategies Compare</h3>
+            <h3 class="section-title-center">Common Investing Strategies Compared</h3>
             <table class="comparison-table">
                 <thead>
                     <tr class="comparison-table-header">
@@ -171,11 +158,11 @@ const CopywritingHelpers = {
                         <td class="cell-green">Yes</td>
                     </tr>
                     <tr class="comparison-table-row">
-                        <td>Conservative Mutual Fund</td>
+                        <td>Managed Portfolios</td>
                         <td class="cell-green">Yes</td>
                         <td class="cell-green">Yes (Usually)</td>
-                        <td class="cell-red">No (After fees)</td>
-                        <td class="cell-red">No</td>
+                        <td class="cell-red">No (Statistically)</td>
+                        <td class="cell-red">No (Fees)</td>
                     </tr>
                     <tr class="comparison-table-row">
                         <td>Day Trading</td>
@@ -185,18 +172,18 @@ const CopywritingHelpers = {
                         <td class="cell-red">No</td>
                     </tr>
                     <tr class="comparison-table-row">
-                        <td>Private Wealth</td>
+                        <td>Wealth Management</td>
                         <td class="cell-orange">Kinda (Barriers to entry and exit)</td>
                         <td class="cell-orange">It depends</td>
-                        <td class="cell-orange">It depends</td>
-                        <td class="cell-orange">It depends</td>
+                        <td class="cell-red">No (Usually)</td>
+                        <td class="cell-orange">Kinda (Fees, but benefits beyond returns)</td>
                     </tr>
                     <tr class="comparison-table-row">
-                        <td>Leveraged DCA</td>
+                        <td>Leveraged DCA (DCA with part of each purchase borrowed)</td>
                         <td class="cell-orange">Kinda</td>
-                        <td class="cell-orange">Kinda (LTV needs monitoring)</td>
-                        <td class="cell-green">Yes (Usually)</td>
-                        <td class="cell-orange">Kinda (Interest is tax deductible)</td>
+                        <td class="cell-orange">Kinda</td>
+                        <td class="cell-green">Yes (According to models)</td>
+                        <td class="cell-orange">Kinda (Interest can be tax deductible)</td>
                     </tr>
                     <tr class="comparison-table-row">
                         <td>US Congress</td>
@@ -208,18 +195,163 @@ const CopywritingHelpers = {
                 </tbody>
             </table>
 
-            <h3 class="section-title-center">What the Simulator Calculates</h3>
+            <div class="box box--info" id="table-rows">
+                <h3 class="section-title-left">What Each Row Covers</h3>
+                <div class="info-box-content">
+                    <ul class="compact-list">
+                        <li><strong>Market Index DCA:</strong> Some Indices are better than others. For simplicity, I'm ignoring that.</li>
+                        <li><strong>Managed Portfolios:</strong> Anything where someone else makes the investment decisions: robo-advisors, mutual funds, private equity, private credit. The line is blurry: funds like XEQT, VBAL or CAGE rebalance by fixed rules, but can be sold anytime. I don't count them.</li>
+                        <li><strong>Day Trading:</strong> Any active trading: options, bots, whatever.</li>
+                        <li><strong>Wealth Management:</strong> Financial advisors, family offices generally don't promise excess returns after fees. Clients come for personalized solutions and benefits beyond returns.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <h3 class="section-title-center">Dollar Cost Averaging, Now With Extra Danger</h3>
             <p>
-                <strong>Given a margin account, monthly budget, and a time horizon, the question becomes: what's the maximum LTV that can be responsibly maintained?</strong>
+                <strong>Dollar Cost Averaging (DCA)</strong> involves investing a fixed
+                amount at regular intervals into a security, most commonly a broad market index
+                fund (e.g. a $20 market buy of XEQT every day). The amount is fixed thus
+                when prices are low, the same $20 buys more shares; when they're high, fewer.
             </p>
             <p>
-                Too low and there are low chances of excess returns. Too high and liquidation happens in the first major crash. The simulator runs thousands of randomized market scenarios across the full 0% to a maximum test LTV to estimate outcome probabilities.
+                DCA is relatively straightforward and safe, and app-based
+                investing automations and ETFs have made it trivial: a few taps, once,
+                and it runs for decades.
+            </p>  
+                <p>
+                Leveraged DCA keeps the same automation and changes one number: the recurring
+                investment is set higher than the amount deposited each month, in a
+                <strong>margin account</strong>, which lends against the securities it holds:
+                borrowing to invest, or leverage.
+            </p>
+  
+            <h3 class="section-title-center">Isn't This Insane?</h3>
+            <div id="when-it-pays">
+                <p>Well.... kinda? </p>
+                <p>First, two base assumptions:</p>
+                <ul class="compact-list">
+                    <li>Broad market indexes trend upward over multi-decade periods.</li>
+                    <li>Their returns exceed the cost of borrowing.</li>
+                </ul>
+            </div>
+            <p id="drag">
+                In the US, both have held for nearly a century. While they do, each borrowed dollar
+                earns more than it costs on average, so according to models, the more of
+                each purchase is borrowed, the higher the expected return.
             </p>
             <p>
-                <strong>In general, over a long time horizon, more leverage means higher returns.</strong> The calculator starts at the DCA base case (0% LTV) and automatically tests the leverage spectrum up to the selected maximum LTV in smooth, readable increments.
+                Second, the catch. Leverage amplifies losses more than gains: with too much
+                borrowed, the first major crash could have the broker sell the portfolio to
+                repay its loan.
+            </p>
+            <p>
+                So, there is theoretically a
+                level that maximises growth without flying too close to the sun. Testing
+                where it potentially sits is why this simulator exists.
             </p>
 
+            <div class="box box--info" id="margin-maths">
+                <h3 class="section-title-left">Margin, Leverage, and LTV</h3>
+                <div class="info-box-content">
+                    <p>
+                        Every formula below uses the same symbols:
+                    </p>
+                    <ul class="compact-list" id="margin-symbols">
+                        <li><strong>V</strong>: portfolio value, what the securities are worth.</li>
+                        <li><strong>D</strong>: debt owed to the lender.</li>
+                        <li><strong>E</strong>: equity, what's left if everything is sold and the debt repaid: E = V − D.</li>
+                        <li><strong>L</strong>: loan-to-value (LTV), the share of the portfolio that is borrowed.</li>
+                        <li><strong>f</strong>: leverage ratio, dollars of market exposure per dollar of equity.</li>
+                        <li><strong>r</strong>: the market's annual return. <strong>i</strong>: the annual interest rate on the debt.</li>
+                        <li><strong>σ</strong>: volatility, how far a typical year's return lands from its average (the standard deviation of r).</li>
+                    </ul>
+                    <p>
+                        <strong>Loan-to-Value (LTV)</strong> is debt as a percentage of total portfolio value. $40K equity, $60K borrowed, $100K portfolio: 60% LTV.
+                    </p>
+                    <div class="formula">
+                        L = D ÷ V
+                    </div>
+                    <p>
+                        <strong>Leverage ratio</strong> expresses the same position differently: total position divided by equity. A 60% LTV equals a 2.5x leverage ratio ($100K ÷ $40K).
+                    </p>
+                    <div class="formula">
+                        f = V ÷ E = 1 ÷ (1 − L)
+                    </div>
+                    <p>
+                        <strong>Leverage amplifies losses more than gains.</strong> Each year, equity earns the market's return on all of V and pays interest on D:
+                    </p>
+                    <div class="formula">
+                        Return on equity ≈ f · r − (f − 1) · i<br>
+                        Volatility of equity = f · σ, so its variance is f² · σ²<br>
+                        Compounded growth of equity ≈ f · r − (f − 1) · i − f² · σ² / 2
+                    </div>
+                    <p>
+                        The last term is the drag: swings cost compounded growth, because a 50% loss takes a 100% gain to undo. It grows with the square of leverage: at 2x the swings double and the drag quadruples. Past some leverage, the drag eats the extra return.
+                    </p>
+                </div>
+            </div>
 
+            <h3 class="section-title-center">How the Simulator Models It</h3>
+            <p>
+                The simulator hypothetically runs leveraged DCA in simulated markets to explore
+                whether an investor could potentially run it safely.
+            </p>
+            <p>
+                Each simulated investor sets it up as a real investor could. For example, one
+                with a $1,000 monthly budget would:
+            </p>
+            <ol class="compact-numbered">
+                <li>open a margin account;</li>
+                <li>set a recurring deposit of $1,000 a month;</li>
+                <li>set a recurring investment of $2,000 a month into a broad market index fund.</li>
+            </ol>
+            <p>
+                The deposit pays for half of each purchase and the broker lends the other half:
+                a <strong>purchasing LTV</strong> (loan-to-value) of 50%, or 2x leverage.
+            </p>
+            <p>
+                Then the investor goes back to their life: no monitoring, no selling, no rebalancing.
+            </p>
+            <p id="how-it-breaks">
+                The purchasing LTV is fixed, but the portfolio's LTV isn't: a fall shrinks
+                the portfolio while the debt stays, and interest adds to the debt every month. When the portfolio's LTV passes the
+                broker's limit (the margin-call LTV), the broker makes a <strong>margin call</strong>
+                and sells securities to cut the debt, at the prices the fall left, which can leave
+                the investor with less than they deposited. And when the account can't fund the
+                recurring investment, the broker skips it
+                (<a href="https://help.wealthsimple.com/hc/en-ca/articles/9544942923547-Set-up-a-recurring-investment"
+                    target="_blank">Wealthsimple</a>).
+                Below a minimum net worth (securities − debt), nothing new is borrowed:
+                each deposit repays debt first, and only the cash left buys.
+            </p>
+
+            <div class="box box--info" id="leverage-per-purchase">
+                <h3 class="section-title-left">Why I Define Constant Leverage From the Buying Side</h3>
+                <div class="info-box-content">
+                    <p>
+                        <strong>Holding constant leverage on the whole portfolio
+                         means trading with the market's last move: buy high, sell low.</strong> After a rise the
+                        portfolio's LTV falls, so holding it constant means borrowing to buy more at
+                        the higher price; after a fall it rises, so holding it means selling at the
+                        lower price.
+                    </p>
+                    <p>
+                        In my opinion, few investors would keep that up for 30 years, so the
+                        simulator holds constant what an investor sets once: the size of each
+                        purchase against the deposit, its purchasing LTV.
+                    </p>
+                    <p>
+                        As an aside, leveraged ETFs do the same every day: they get their leverage
+                        through derivatives (contracts such as swaps, which aren't free) and reset it
+                        daily, so over longer periods their return can differ significantly from the
+                        multiple
+                        (<a href="https://www.finra.org/rules-guidance/notices/09-31"
+                            target="_blank">FINRA</a>). Leveraged DCA at a 67% purchasing
+                        LTV is not 3x SPY.
+                    </p>
+                </div>
+            </div>
         `;
     },  
     
@@ -251,118 +383,19 @@ const CopywritingHelpers = {
         const difference = numberOr(delta, median - benchmark);
         const differencePrefix = difference >= 0 ? '+' : '-';
         return {
-            strategy: `The selected strategy maintains a <strong>target LTV of ${formatPercentage(target * 100)}</strong> while the portfolio evolves through monthly market movements and deposits.`,
+            strategy: `The selected strategy buys at a <strong>purchasing LTV of ${formatPercentage(target * 100)}</strong> while the portfolio evolves through monthly market movements and deposits.`,
             outcomes: `Across these simulated outcomes, this allocation has a <strong>median real wealth of ${formatMoney(median)} against ${formatMoney(totalDeposits)} in deposits</strong>.`,
             leverageImpact: `<strong>The median wealth impact of leverage is ${differencePrefix}${formatMoney(Math.abs(difference))} </strong> compared to the non leveraged scenario of median of ${formatMoney(benchmark)}`
         };
     },
 
     /**
-     * INTERNAL: Classify strategy based on risk metrics (pure logic, no formatting)
-     * Returns: { status, category, spread, ... } without formatting
+     * An outcome category's name, as the result cards and Outputs show it
      */
-    _classifyStrategy(trinaryStats) {
-        if (!trinaryStats) return null;
-        
-        const { ruinPercent, suckerPercent, profitPercent } = trinaryStats;
-        const spreadPercent = profitPercent - suckerPercent;
-        
-        // Classification thresholds
-        const POINTLESS_CEILING = 10.0;
-        const STRONG_FLOOR = 20.0;
-        const ACCEPTABLE_RUIN_THRESHOLD = 5.0;
-        
-        // Classification logic:
-        // - DANGEROUS: Any ruin > 5% is unacceptable
-        // - POINTLESS: Spread < 10% (even if ruin is low, no edge)
-        // - MARGINAL: Ruin between 2-5% OR spread 10-20% (some edge but risky)
-        // - STRONG: Ruin < 2% AND spread >= 20% (strong edge with contained risk)
-        
-        const isDangerous = ruinPercent > ACCEPTABLE_RUIN_THRESHOLD;
-        const isPointless = spreadPercent < POINTLESS_CEILING && !isDangerous;
-        const isStrong = spreadPercent >= STRONG_FLOOR && ruinPercent < 2.0;
-        const isMarginal = !isDangerous && !isStrong && !isPointless;
-        
-        let classification = {
-            status: 'MARGINAL',
-            isDangerous,
-            isPointless,
-            isStrong,
-            isMarginal,
-            spread: spreadPercent
-        };
-        
-        if (isDangerous) {
-            classification.status = 'DANGEROUS';
-        } else if (isPointless) {
-            classification.status = 'POINTLESS';
-        } else if (isStrong) {
-            classification.status = 'STRONG';
-        } else {
-            classification.status = 'MARGINAL';
-        }
-        
-        return classification;
-    },
-
-    /**
-     * INTERNAL: Generate fix suggestions based on classification (pure logic)
-     * Returns: array of fix strings or null
-     */
-    _suggestFixes(classification, trinaryStats) {
-        const { ruinPercent, suckerPercent, profitPercent } = trinaryStats;
-        let fixes = [];
-        
-        if (classification.isDangerous) {
-            fixes.push("<strong>Reduce the Loan Amount.</strong> Borrowed capital is too large relative to the safety buffer. Borrowing less than a third of portfolio value provides a more conservative position.");
-            fixes.push("<strong>Add More Collateral.</strong> Additional cash deposits without further borrowing strengthen the cushion against margin calls.");
-            fixes.push("<strong>Increase the Monthly Deposit.</strong> Larger deposits reduce the target-LTV exposure more quickly before a crash occurs. Longer leverage increases ruin risk.");
-        } else if (classification.isPointless) {
-            fixes.push("<strong>Check the Interest Rate.</strong> Annual interest above 7-8% rarely supports leverage mathematically. A lower-cost loan or margin product may be more suitable.");
-            fixes.push("<strong>Increase the Monthly Deposit.</strong> Larger deposits make debt a shrinking percentage of portfolio value.");
-            fixes.push("<strong>Extend the Time Horizon.</strong> With a horizon under 10 years, short-term volatility can overwhelm long-term gains. Leverage needs time to compound.");
-        } else if (classification.isMarginal) {
-            fixes.push("<strong>Lower the LTV by 5%.</strong> A small reduction in borrowed capital can increase the spread by reducing interest costs and ruin risk together.");
-            fixes.push("<strong>Maintain the Monthly Deposit.</strong> Consistent deposits support the target-LTV mechanism and keep the strategy invested through market cycles.");
-            fixes.push("<strong>Test Interest Rate Risk.</strong> A 1% increase in the interest rate provides a useful fragility test. A shift to \"Pointless\" indicates insufficient cushion.");
-        }
-        
-        return fixes.length > 0 ? fixes : null;
-    },
-
-    /**
-     * Generate formatted verdict from trinary statistics
-     * Wraps internal _classifyStrategy() and _suggestFixes() for presentation
-     */
-    generateVerdict(trinaryStats) {
-        if (!trinaryStats) return null;
-        const spread = trinaryStats.profitPercent - trinaryStats.suckerPercent;
-        return {
-            status: 'RESULTS_AVAILABLE',
-            color: '#333333',
-            icon: '',
-            title: 'Simulation results',
-            message: '',
-            ruinPercent: trinaryStats.ruinPercent,
-            suckerPercent: trinaryStats.suckerPercent,
-            profitPercent: trinaryStats.profitPercent,
-            spread,
-            fixSuggestion: []
-        };
-    },
-
-    /**
-     * Get success criteria table headers
-     */
-    getSuccessCriteriaHeaders() {
-        return { outcome: 'Outcome', goal: 'Target Goal', current: 'Current Result', status: 'Status' };
-    },
-
-    /**
-     * Get success criteria labels
-     */
-    getSuccessCriteriaLabel(type) {
+    getOutcomeLabel(type) {
         const labels = {
+            // 💀 is used by the result card only: Outputs, before the calculator, doesn't announce it.
+            skull: '💀',
             ruin: 'Ruin',
             sucker: 'Sucker',
             profit: 'Profit'
@@ -375,44 +408,32 @@ const CopywritingHelpers = {
      */
     getOutcomeDescription(type) {
         const descriptions = {
-            ruin: 'Ended with real net worth at or below total real deposits (did not preserve contributions).',
-            sucker: 'Ended above total real deposits but below the simulated DCA mean.',
-            profit: 'Ended above total real deposits and above the simulated DCA mean.'
+            // The result card's only: Outputs, before the calculator, doesn't announce 💀.
+            skull: 'Ended with net worth (securities − debt) at or below zero: nothing left, or debt the securities can\'t repay.',
+            ruin: 'Ended with real net worth above zero but at or below total real deposits (lost money in real terms).',
+            sucker: 'Ended above total real deposits, but at or below plain DCA in the same simulated market.',
+            profit: 'Ended above total real deposits and above plain DCA in the same simulated market.'
         };
         return descriptions[type] || '';
     },
 
     /**
-     * Get success criteria thresholds text
+     * A level's share beside plain DCA's on the same paths, both in %: "plain DCA 5.0% · +2.0 points".
+     * The difference of two shares is in percentage points, never percent, and carries no verdict.
      */
-    getSuccessCriteriaThreshold(type) {
-        const thresholds = {
-            ruin: '≤ 2%',
-            sucker: 'Lower is Better',
-            profit: '≥ 20% Spread*'
-        };
-        return thresholds[type] || '';
+    getPlainDcaComparison(levelPercent, plainDcaPercent) {
+        const level = Number(numberOr(levelPercent).toFixed(1));
+        const plain = Number(numberOr(plainDcaPercent).toFixed(1));
+        const points = Number((level - plain).toFixed(1));
+        const sign = points > 0 ? '+' : (points < 0 ? '−' : '');
+        return `plain DCA ${plain.toFixed(1)}% · ${sign}${Math.abs(points).toFixed(1)} points`;
     },
 
     /**
-     * Get success criteria note
+     * Plain DCA's own Ruin share and survival rate, both in %, for the 0% summary.
      */
-    getSuccessCriteriaNoteText() {
-        return '*Spread = Profit % minus Sucker %. A 51/49 split is a coin flip; a 60/40 split is a strategy.';
-    },
-
-    /**
-     * Get strategy improvement header
-     */
-    getFixStrategyHeaderText() {
-        return 'Ways to Improve the Strategy';
-    },
-
-    /**
-     * Get baseline calculation progress message
-     */
-    getBaselineProgressMessage() {
-        return 'DCA baseline calculated. Simulating remaining leveraged strategies in the background...';
+    getPlainDcaSummary(ruinPercent, survivalRate) {
+        return `Plain DCA: ${numberOr(ruinPercent).toFixed(1)}% Ruin, ${numberOr(survivalRate).toFixed(1)}% survival.`;
     },
 
     getResultsReadyMessage() {

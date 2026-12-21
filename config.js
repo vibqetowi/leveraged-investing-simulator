@@ -45,12 +45,27 @@ const STANDARD_MODE_DEFAULTS = {
     GROWTH_RATE: 12.64,         // Historical S&P 500 return (%)
     VOLATILITY: 13.75,         // Standard deviation of annual returns (%)
     MARGIN_CALL_LTV: 60.0,    // Conservative liquidation threshold (%)
-    MAX_LTV: 40             // Maximum LTV allowed in Standard Mode (%)
+    MAX_LTV: 40             // Max purchasing LTV, locked in Standard Mode (%)
 };
 
 function getEffectiveBorrowingRate(primeRate = STANDARD_MODE_DEFAULTS.PRIME_RATE, spreadRate = STANDARD_MODE_DEFAULTS.SPREAD_RATE) {
     return primeRate + spreadRate;
 }
+
+// Aspirational Config struct fields (see docs/DataFlow.md "Memory Layout").
+// Not yet wired to wasm; math.ts still uses a fixed Merton jump distribution and no GARCH/Heston.
+const GARCH_PARAMS_DEFAULTS = {
+    OMEGA: 0.00001,   // long-run variance constant
+    ALPHA: 0.08,      // weight on the most recent squared shock
+    BETA: 0.90        // weight on prior conditional variance (persistence)
+};
+
+const HESTON_PARAMS_DEFAULTS = {
+    KAPPA: 2.0,       // speed of mean reversion of variance
+    THETA: 0.04,      // long-run variance level
+    SIGMA_V: 0.3,     // volatility of variance ("vol of vol")
+    RHO: -0.7         // correlation between asset and variance shocks
+};
 
 const MERTON_PARAMS_DEFAULTS = {
     JUMP_LAMBDA: 0.125, // expected jumps per year (~once per 8 years, matches current hardcoded p=1/96 monthly)
@@ -58,69 +73,41 @@ const MERTON_PARAMS_DEFAULTS = {
     JUMP_SIGMA: 0.075   // jump size volatility
 };
 
+// UI Constants. The market count can be changed at any time: the buffers are sized to the run,
+// and every level, plain DCA's included, runs on the same SIMULATION_COUNT markets
+// (docs/DataFlow.md).
+const UI_CONSTANTS = {
+    SIMULATION_COUNT: 200000,             // Simulated markets per Calculate, each run at every level
+    MARKETS_PER_BATCH: 1000,              // How many of them a worker takes at a time
+    NUM_STRATEGIES: 21,                   // Number of payment strategies to test
+    WEALTH_PERCENTILES: {
+        retained: 95,                     // Histogram plots outcomes through the 95th percentile
+        median: 50                        // 50th percentile of all outcomes
+    },
+    HISTOGRAM_BINS: 100,                  // Histogram bins across plain DCA's range
+    MAX_HISTOGRAM_BINS: 5000              // The most bins across every level's range; beyond it, all bins widen
+};
+
+// The longest Simulation Period offered, in years: the author's arbitrary choice.
+const SIMULATION_YEARS_LIMIT = 50;
+
 // Default Input Values
 const DEFAULT_INPUTS = {
     LOAN_PERIOD: STANDARD_MODE_DEFAULTS.PERIOD_YEARS,
+    MAX_LOAN_PERIOD: SIMULATION_YEARS_LIMIT, // Longest Simulation Period (years), at any market count
     MONTHLY_BUDGET: 500,       // Default monthly budget ($)
     STARTING_DEPOSIT: 10000,   // Default collateral value ($)
-    STARTING_LTV: 40.0,        // Default max test LTV (%)
-    MAX_LTV: 50.0              // Default max test LTV (%)
+    STARTING_LTV: 40.0,        // Default max purchasing LTV (%)
+    MIN_EQUITY_TO_BORROW: 5000, // Nominal net worth ($) below which nothing new is borrowed; the author's arbitrary choice, editable in both modes
+    CUSTOM_MAX_LTV: 99.0       // Highest max purchasing LTV in Custom Mode (%): 100x leverage; the engine clamps at 0.99
 };
 
-// UI Constants
-const UI_CONSTANTS = {
-    BASE_CASE_SIMULATIONS: 20000,        // Non leverage case simulation count
-    SIMULATION_COUNT: 10000,              // Number of Monte Carlo simulations per bin
-    NUM_STRATEGIES: 21,                   // Number of payment strategies to test
-    WEALTH_PERCENTILES: {
-        retained: 95,                     // Retain outcomes through the 95th percentile
-        median: 50,                       // 50th percentile of retained outcomes
-        high: 90                          // 90th percentile of retained outcomes
-    },
-    HISTOGRAM_BINS: 100                    // Number of bins for histogram visualization
-};
-
-/**
- * Calculate required WASM tensor buffer size for one worker.
- * Formula: raw header + state variables * scenarios * (months + 1)
- * 
- * WARNING: If you change simulation counts, the buffer must be large enough!
- */
-function calculateRequiredBufferSize() {
-    const rawHeaderSize = 9;
-    const stateCount = 3;
-    const months = DEFAULT_INPUTS.LOAN_PERIOD * 12;
-    const maxScenarios = Math.max(
-        UI_CONSTANTS.BASE_CASE_SIMULATIONS,
-        UI_CONSTANTS.SIMULATION_COUNT
+// The page opens on the default period: it must be one the page allows.
+if (DEFAULT_INPUTS.LOAN_PERIOD > DEFAULT_INPUTS.MAX_LOAN_PERIOD) {
+    throw new Error(
+        `The default Simulation Period (${DEFAULT_INPUTS.LOAN_PERIOD} years) is longer than the longest allowed, ` +
+        `SIMULATION_YEARS_LIMIT (${SIMULATION_YEARS_LIMIT} years). Shorten the default or raise the limit.`
     );
-    const totalRequired = rawHeaderSize + stateCount * maxScenarios * (months + 1);
-    const allocated = 24000000;
-    
-    return {
-        required: totalRequired,
-        allocated,
-        isValid: totalRequired <= allocated,
-        utilizationPercent: (totalRequired / allocated * 100).toFixed(1)
-    };
-}
-
-// Validate buffer size on load
-if (typeof window !== 'undefined') {
-    const bufferInfo = calculateRequiredBufferSize();
-    if (!bufferInfo.isValid) {
-        console.error(
-            `⚠️ BUFFER OVERFLOW WARNING!\n` +
-            `Required: ${bufferInfo.required.toLocaleString()} f64 values\n` +
-            `Allocated: ${bufferInfo.allocated.toLocaleString()} f64 values\n` +
-            `Reduce simulation counts or increase the matching AssemblyScript buffers and rebuild.`
-        );
-    } else {
-        console.log(
-            `✓ Buffer size OK: ${bufferInfo.utilizationPercent}% utilized ` +
-            `(${bufferInfo.required.toLocaleString()} / ${bufferInfo.allocated.toLocaleString()})`
-        );
-    }
 }
 
 // Export for use in other modules
@@ -180,7 +167,6 @@ if (typeof module !== 'undefined' && module.exports) {
         TAIL_MODELS,
         GARCH_PARAMS_DEFAULTS,
         HESTON_PARAMS_DEFAULTS,
-        MERTON_PARAMS_DEFAULTS,
-        calculateRequiredBufferSize 
+        MERTON_PARAMS_DEFAULTS
     };
 }

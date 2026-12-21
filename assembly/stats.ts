@@ -1,224 +1,244 @@
+// stats.wasm: every level's results, from every batch sim.wasm ran (docs/DataFlow.md, stats.wasm).
+//
+// A caller:
+//   1. writes the header (getInputPtr, STATS_* in contracts.ts), then calls prepareStats(), which
+//      sizes the buffers to it and forgets any earlier run;
+//   2. for each batch, in batch order, writes its output at getBatchPtr and calls
+//      addBatch(its market count);
+//   3. calls runStats(), which returns how many values to read at getOutputPtr.
+// prepareStats and runStats can grow the memory: make the views after them.
+//
+// Output: [numBins, binStart, binWidth, viewEnd, tallestShare,
+//          dcaShares[numBins],
+//          then for each level:
+//            survivalRate (%), median,
+//            ruinCount, suckerCount, profitCount, skullCount (OUTCOME_* order),
+//            ruinShares[numBins], suckerShares[numBins], profitShares[numBins],
+//            skullShares[numBins] (OUTCOME_* order),
+//            meanSecurities[months + 1], meanDebt[months + 1]]
+// Money is in real dollars; shares are of all the level's runs.
+//
+// Outcomes, mutually exclusive: 💀 at or below zero final net worth; Ruin above zero and at or
+// below total real deposits; otherwise Profit when the run ends above plain DCA's (level 0's) in
+// the same market, else Sucker. Level 0 can't beat itself: its survivors are Sucker. Survival is
+// neither 💀 nor Ruin.
+//
+// Histogram: one set of bins for every level, so plain DCA's outline (dcaShares) is the same at
+// each. Bin k holds (D + k·w, D + (k + 1)·w], D being total real deposits: a run equal to the
+// deposits is Ruin, so no bin mixes Ruin with survivors. The width w is plain DCA's range, from
+// its lowest run to its retained percentile, over the bin count asked for. The bins run from the
+// lowest run of any level to the highest retained percentile of any level; a run above them is
+// counted in none. The chart opens on binStart to viewEnd, the end of the bin holding plain DCA's
+// retained percentile; tallestShare is the tallest bar, all outcomes stacked, of any level.
 import {
-    tensorIndex,
-    statsStateOffset,
+    STATS_MARKET_COUNT,
+    STATS_LEVEL_COUNT,
+    STATS_MONTHS,
+    STATS_TOTAL_REAL_DEPOSITS,
+    STATS_INFLATION,
     STATS_RETAINED_PERCENTILE,
     STATS_MEDIAN_PERCENTILE,
-    STATS_HIGH_PERCENTILE,
-    STATS_HISTOGRAM_BINS
+    STATS_HISTOGRAM_BINS,
+    STATS_MAX_HISTOGRAM_BINS,
+    STATS_BATCH_SIZE,
+    STATS_HEADER_SIZE,
+    OUTCOME_RUIN,
+    OUTCOME_SUCKER,
+    OUTCOME_PROFIT,
+    OUTCOME_SKULL,
+    OUTCOME_COUNT,
+    finalNetWorthIndex,
+    monthlyTotalsIndex,
+    batchOutputSize
 } from './contracts';
 
-// Stats consumes the raw real-state tensor emitted by sim.
-// Input: [months, scenarios, equity, totalRealDeposits, inflation, benchmarkMean,
-//         retainedPercentile, medianPercentile, highPercentile, histogramBins,
-//         securities[S*(M+1)], debt[S*(M+1)], liquidation[S*(M+1)]]
-// totalRealDeposits is computed by the JS orchestrator from its own deposits schedule
-// (see documentation/DataFlow.md "Schedule Optimization") rather than reconstructed here,
-// since the nominal monthly deposit is no longer a single constant.
-// Output: [status, months, totalRealDeposits, survivalRate, median, p90,
-//          expected, survivorCount, marginCallCount,
-//          ruinCount, suckerCount, profitCount, standardDeviation,
-//          numBins, binMin, binMax, ...binCounts (numBins),
-//          meanSecurities/debt/netWorth triples, finalWealth[]]
-let inputBuffer: StaticArray<f64> = new StaticArray<f64>(24000000);
-let outputBuffer: StaticArray<f64> = new StaticArray<f64>(1000000);
+const OUTPUT_HEADER_SIZE: i32 = 5;
+const LEVEL_FIGURES: i32 = 2 + OUTCOME_COUNT; // survivalRate, median, the counts
+
+const inputBuffer: StaticArray<f64> = new StaticArray<f64>(STATS_HEADER_SIZE);
+let batchBuffer: StaticArray<f64> = new StaticArray<f64>(0);
+let outputBuffer: StaticArray<f64> = new StaticArray<f64>(0);
+// Each run's final real net worth, level by level: level * marketCount + market.
+let realWealth: StaticArray<f64> = new StaticArray<f64>(0);
+// Every batch's monthly totals added up, laid out as one batch's (monthlyTotalsIndex, 0 markets).
+let monthlyTotals: StaticArray<f64> = new StaticArray<f64>(0);
+let marketsAdded: i32 = 0;
 
 export function getInputPtr(): usize { return changetype<usize>(inputBuffer); }
+export function getBatchPtr(): usize { return changetype<usize>(batchBuffer); }
 export function getOutputPtr(): usize { return changetype<usize>(outputBuffer); }
 
-function sortScenarioIndices(indices: StaticArray<i32>, values: StaticArray<f64>, left: i32, right: i32): void {
-    if (left >= right) return;
-    const pivot = values[indices[(left + right) / 2]];
-    let i = left;
-    let j = right;
-    while (i <= j) {
-        while (values[indices[i]] < pivot) i++;
-        while (values[indices[j]] > pivot) j--;
-        if (i <= j) {
-            const temp = indices[i];
-            indices[i] = indices[j];
-            indices[j] = temp;
-            i++;
-            j--;
+// What turns a nominal amount of a month into real dollars.
+function deflator(month: i32): f64 {
+    return 1.0 / Math.pow(1.0 + inputBuffer[STATS_INFLATION], f64(month) / 12.0);
+}
+
+export function prepareStats(): void {
+    const marketCount = i32(inputBuffer[STATS_MARKET_COUNT]);
+    const levelCount = i32(inputBuffer[STATS_LEVEL_COUNT]);
+    const months = i32(inputBuffer[STATS_MONTHS]);
+    const batchSize = i32(inputBuffer[STATS_BATCH_SIZE]);
+    if (months < 0 || marketCount < 1 || levelCount < 1 || batchSize < 1) {
+        throw new Error('The statistics need at least one market and one level, and no negative period');
+    }
+    if (inputBuffer[STATS_HISTOGRAM_BINS] < 1.0 || inputBuffer[STATS_MAX_HISTOGRAM_BINS] < 1.0) {
+        throw new Error('The histogram needs at least one bin');
+    }
+    batchBuffer = new StaticArray<f64>(batchOutputSize(batchSize, levelCount, months));
+    realWealth = new StaticArray<f64>(levelCount * marketCount);
+    monthlyTotals = new StaticArray<f64>(batchOutputSize(0, levelCount, months));
+    marketsAdded = 0;
+}
+
+export function addBatch(batchMarkets: i32): void {
+    const marketCount = i32(inputBuffer[STATS_MARKET_COUNT]);
+    const levelCount = i32(inputBuffer[STATS_LEVEL_COUNT]);
+    const months = i32(inputBuffer[STATS_MONTHS]);
+    if (marketsAdded + batchMarkets > marketCount) throw new Error('The batches hold more markets than the run');
+
+    const finalDeflator = deflator(months);
+    for (let market = 0; market < batchMarkets; market++) {
+        for (let level = 0; level < levelCount; level++) {
+            realWealth[level * marketCount + marketsAdded + market] =
+                batchBuffer[finalNetWorthIndex(market, level, levelCount)] * finalDeflator;
         }
     }
-    if (left < j) sortScenarioIndices(indices, values, left, j);
-    if (i < right) sortScenarioIndices(indices, values, i, right);
+    const totalsStart = monthlyTotalsIndex(0, 0, batchMarkets, levelCount, months);
+    for (let i = 0; i < monthlyTotals.length; i++) monthlyTotals[i] += batchBuffer[totalsStart + i];
+    marketsAdded += batchMarkets;
+}
+
+// The value that would be at `index` if `values` were sorted (quickselect). Reorders `values`.
+function selectValue(values: StaticArray<f64>, index: i32): f64 {
+    let left = 0;
+    let right = values.length - 1;
+    while (left < right) {
+        const pivot = values[(left + right) / 2];
+        let i = left;
+        let j = right;
+        while (i <= j) {
+            while (values[i] < pivot) i++;
+            while (values[j] > pivot) j--;
+            if (i <= j) {
+                const swapped = values[i];
+                values[i] = values[j];
+                values[j] = swapped;
+                i++;
+                j--;
+            }
+        }
+        if (index <= j) right = j;
+        else if (index >= i) left = i;
+        else break;
+    }
+    return values[index];
+}
+
+function outcomeOf(wealth: f64, plainDcaWealth: f64, totalRealDeposits: f64): i32 {
+    // Real net worth is at or below zero exactly when nominal net worth is.
+    if (wealth <= 0.0) return OUTCOME_SKULL;
+    if (wealth <= totalRealDeposits) return OUTCOME_RUIN;
+    return wealth > plainDcaWealth ? OUTCOME_PROFIT : OUTCOME_SUCKER;
+}
+
+// The k of the bin (D + k·w, D + (k + 1)·w] that holds a value.
+function binOf(value: f64, totalRealDeposits: f64, binWidth: f64): i64 {
+    return i64(Math.ceil((value - totalRealDeposits) / binWidth)) - 1;
 }
 
 export function runStats(): i32 {
-    const months = i32(inputBuffer[0]);
-    const scenarios = i32(inputBuffer[1]);
-    // inputBuffer[2] (equity) is informational only; totalRealDeposits already includes it.
-    const totalRealDeposits = inputBuffer[3];
-    const inflation = inputBuffer[4];
-    const benchmarkMean = inputBuffer[5];
-    const retainedPercentile = inputBuffer[STATS_RETAINED_PERCENTILE];
-    const medianPercentile = inputBuffer[STATS_MEDIAN_PERCENTILE];
-    const highPercentile = inputBuffer[STATS_HIGH_PERCENTILE];
-    const numBins = max(1, i32(inputBuffer[STATS_HISTOGRAM_BINS]));
-    const points = scenarios * (months + 1);
-    const securitiesOffset = statsStateOffset(0, scenarios, months);
-    const debtOffset = statsStateOffset(1, scenarios, months);
-    const liquidationOffset = statsStateOffset(2, scenarios, months);
+    const marketCount = i32(inputBuffer[STATS_MARKET_COUNT]);
+    const levelCount = i32(inputBuffer[STATS_LEVEL_COUNT]);
+    const months = i32(inputBuffer[STATS_MONTHS]);
+    const totalRealDeposits = inputBuffer[STATS_TOTAL_REAL_DEPOSITS];
+    const histogramBins = inputBuffer[STATS_HISTOGRAM_BINS];
+    if (marketsAdded != marketCount) throw new Error('The statistics are missing batches');
 
-    if (scenarios <= 0) {
-        let outputIdx = 0;
-        outputBuffer[outputIdx++] = 0.0;
-        outputBuffer[outputIdx++] = f64(months);
-        outputBuffer[outputIdx++] = totalRealDeposits;
-        outputBuffer[outputIdx++] = 0.0; // survivalRate
-        outputBuffer[outputIdx++] = 0.0; // median
-        outputBuffer[outputIdx++] = 0.0; // p90
-        outputBuffer[outputIdx++] = 0.0; // expected
-        outputBuffer[outputIdx++] = 0.0; // survivors
-        outputBuffer[outputIdx++] = 0.0; // marginCalls
-        outputBuffer[outputIdx++] = 0.0; // ruinCount
-        outputBuffer[outputIdx++] = 0.0; // suckerCount
-        outputBuffer[outputIdx++] = 0.0; // profitCount
-        outputBuffer[outputIdx++] = 0.0; // standardDeviation
-        outputBuffer[outputIdx++] = f64(numBins);
-        outputBuffer[outputIdx++] = 0.0; // binMin
-        outputBuffer[outputIdx++] = 0.0; // binMax
-        for (let b = 0; b < numBins; b++) outputBuffer[outputIdx++] = 0.0;
-        for (let month = 0; month <= months; month++) {
-            outputBuffer[outputIdx++] = 0.0;
-            outputBuffer[outputIdx++] = 0.0;
-            outputBuffer[outputIdx++] = 0.0;
+    const runs = f64(marketCount);
+    const medianIndex = min(marketCount - 1, i32(runs * inputBuffer[STATS_MEDIAN_PERCENTILE] / 100.0));
+    const retainedIndex = min(marketCount, max(1, i32(runs * inputBuffer[STATS_RETAINED_PERCENTILE] / 100.0))) - 1;
+
+    // 1. Each level's median, and the range its histogram covers.
+    const medians = new StaticArray<f64>(levelCount);
+    const reordered = new StaticArray<f64>(marketCount);
+    let lowest = Infinity;
+    let highestRetained = -Infinity;
+    let plainDcaLowest = 0.0;
+    let plainDcaRetained = 0.0;
+    for (let level = 0; level < levelCount; level++) {
+        let levelLowest = Infinity;
+        for (let market = 0; market < marketCount; market++) {
+            const wealth = realWealth[level * marketCount + market];
+            reordered[market] = wealth;
+            if (wealth < levelLowest) levelLowest = wealth;
         }
-        return outputIdx;
-    }
-
-    // 1. Compute raw nominal terminal wealth (earliest step)
-    const nominalTerminalWealth = new StaticArray<f64>(scenarios);
-    const scenarioIndices = new StaticArray<i32>(scenarios);
-    for (let scenario = 0; scenario < scenarios; scenario++) {
-        const point = tensorIndex(scenario, months, months);
-        nominalTerminalWealth[scenario] = inputBuffer[securitiesOffset + point] - inputBuffer[debtOffset + point];
-        scenarioIndices[scenario] = scenario;
-    }
-
-    // 2. Sort scenario indices ascending by nominal terminal wealth
-    sortScenarioIndices(scenarioIndices, nominalTerminalWealth, 0, scenarios - 1);
-
-    // 3. Retain the configured lower part of the sorted wealth distribution.
-    const filteredCount = max(1, i32(f64(scenarios) * retainedPercentile / 100.0));
-
-    // 4. Single deflator calculation for terminal real wealth
-    const finalDeflator = Math.pow(1.0 + inflation, f64(months) / 12.0);
-    const invFinalDeflator = 1.0 / finalDeflator;
-
-    const filteredRealWealth = new StaticArray<f64>(filteredCount);
-    let survivors = 0;
-    let marginCalls = 0;
-    let ruinCount = 0;
-    let suckerCount = 0;
-    let profitCount = 0;
-    let expected = 0.0;
-
-    for (let i = 0; i < filteredCount; i++) {
-        const scenario = scenarioIndices[i];
-        const realWealth = nominalTerminalWealth[scenario] * invFinalDeflator;
-        filteredRealWealth[i] = realWealth;
-
-        if (realWealth > totalRealDeposits) survivors++;
-        if (realWealth <= totalRealDeposits) ruinCount++;
-        else if (realWealth > benchmarkMean) profitCount++;
-        else suckerCount++;
-
-        for (let month = 1; month <= months; month++) {
-            const monthPoint = tensorIndex(scenario, month, months);
-            if (inputBuffer[liquidationOffset + monthPoint] > 0.0) {
-                marginCalls++;
-                break;
-            }
+        medians[level] = selectValue(reordered, medianIndex);
+        const retained = selectValue(reordered, retainedIndex);
+        if (level == 0) {
+            plainDcaLowest = levelLowest;
+            plainDcaRetained = retained;
         }
-        expected += realWealth;
+        lowest = Math.min(lowest, levelLowest);
+        highestRetained = Math.max(highestRetained, retained);
     }
 
-    const nFilteredF64 = f64(filteredCount);
-    expected /= nFilteredF64;
+    // 2. The bins. With no spread in plain DCA's runs the width comes from the deposits, and with
+    // no deposits either any width does. A level that reaches very far beyond plain DCA would need
+    // too many bins to draw: the width then grows, for every level, to the most that can be drawn.
+    let binWidth = (plainDcaRetained - plainDcaLowest) / histogramBins;
+    if (binWidth <= 0.0) binWidth = totalRealDeposits / histogramBins;
+    if (binWidth <= 0.0) binWidth = 1.0;
+    binWidth = Math.max(binWidth, (highestRetained - lowest) / inputBuffer[STATS_MAX_HISTOGRAM_BINS]);
+    const firstBin = binOf(lowest, totalRealDeposits, binWidth);
+    const lastBin = binOf(highestRetained, totalRealDeposits, binWidth);
+    const numBins = i32(lastBin - firstBin) + 1;
+    const viewBins = binOf(plainDcaRetained, totalRealDeposits, binWidth) - firstBin + 1;
+    const binStart = totalRealDeposits + f64(firstBin) * binWidth;
 
-    const medianIndex = min(filteredCount - 1, i32(f64(filteredCount) * medianPercentile / 100.0));
-    const highIndex = min(filteredCount - 1, i32(f64(filteredCount) * highPercentile / 100.0));
-    const median = filteredRealWealth[medianIndex];
-    const p90 = filteredRealWealth[highIndex];
+    // 3. Outcomes, bins and averages, level by level.
+    const points = months + 1;
+    const levelSize = LEVEL_FIGURES + OUTCOME_COUNT * numBins + 2 * points;
+    const size = OUTPUT_HEADER_SIZE + numBins + levelCount * levelSize;
+    outputBuffer = new StaticArray<f64>(size);
+    let tallestCount = 0;
 
-    let standardDeviation = 0.0;
-    for (let i = 0; i < filteredCount; i++) {
-        const diff = filteredRealWealth[i] - expected;
-        standardDeviation += diff * diff;
-    }
-    standardDeviation = Math.sqrt(standardDeviation / nFilteredF64);
-
-    // 5. Native binning over the filtered real wealth distribution
-    const binMin = filteredRealWealth[0];
-    const binMax = filteredRealWealth[filteredCount - 1];
-    const binCounts = new StaticArray<f64>(numBins);
-    for (let b = 0; b < numBins; b++) binCounts[b] = 0.0;
-
-    const range = binMax - binMin;
-    if (range > 0.0) {
-        const invBinWidth = f64(numBins) / range;
-        for (let i = 0; i < filteredCount; i++) {
-            let binIdx = i32((filteredRealWealth[i] - binMin) * invBinWidth);
-            if (binIdx < 0) binIdx = 0;
-            if (binIdx >= numBins) binIdx = numBins - 1;
-            binCounts[binIdx] += 1.0;
+    for (let level = 0; level < levelCount; level++) {
+        const outcomeCounts = new StaticArray<i32>(OUTCOME_COUNT);
+        const binCounts = new StaticArray<i32>(OUTCOME_COUNT * numBins);
+        for (let market = 0; market < marketCount; market++) {
+            const wealth = realWealth[level * marketCount + market];
+            const outcome = outcomeOf(wealth, realWealth[market], totalRealDeposits);
+            outcomeCounts[outcome]++;
+            const bin = binOf(wealth, totalRealDeposits, binWidth) - firstBin;
+            if (bin < i64(numBins)) binCounts[outcome * numBins + i32(bin)]++;
         }
-    } else {
-        binCounts[0] = nFilteredF64;
-    }
 
-    // 6. Output buffer serialization
-    let outputIdx = 0;
-    outputBuffer[outputIdx++] = 0.0;
-    outputBuffer[outputIdx++] = f64(months);
-    outputBuffer[outputIdx++] = totalRealDeposits;
-    outputBuffer[outputIdx++] = (f64(survivors) / nFilteredF64) * 100.0;
-    outputBuffer[outputIdx++] = median;
-    outputBuffer[outputIdx++] = p90;
-    outputBuffer[outputIdx++] = expected;
-    outputBuffer[outputIdx++] = f64(survivors);
-    outputBuffer[outputIdx++] = f64(marginCalls);
-    outputBuffer[outputIdx++] = f64(ruinCount);
-    outputBuffer[outputIdx++] = f64(suckerCount);
-    outputBuffer[outputIdx++] = f64(profitCount);
-    outputBuffer[outputIdx++] = standardDeviation;
+        let position = OUTPUT_HEADER_SIZE + numBins + level * levelSize;
+        const survivors = outcomeCounts[OUTCOME_SUCKER] + outcomeCounts[OUTCOME_PROFIT];
+        outputBuffer[position++] = f64(survivors) / runs * 100.0;
+        outputBuffer[position++] = medians[level];
+        for (let outcome = 0; outcome < OUTCOME_COUNT; outcome++) outputBuffer[position++] = f64(outcomeCounts[outcome]);
+        for (let i = 0; i < OUTCOME_COUNT * numBins; i++) outputBuffer[position++] = f64(binCounts[i]) / runs;
 
-    // Bin metadata & counts
-    outputBuffer[outputIdx++] = f64(numBins);
-    outputBuffer[outputIdx++] = binMin;
-    outputBuffer[outputIdx++] = binMax;
-    for (let b = 0; b < numBins; b++) {
-        outputBuffer[outputIdx++] = binCounts[b];
-    }
-
-    // Monthly path averages over retained filtered scenarios
-    // Deflators depend only on month, not scenario, so precompute the whole schedule once.
-    const invDeflators = new StaticArray<f64>(months + 1);
-    for (let month = 0; month <= months; month++) {
-        invDeflators[month] = 1.0 / Math.pow(1.0 + inflation, f64(month) / 12.0);
-    }
-
-    for (let month = 0; month <= months; month++) {
-        let securitiesSum = 0.0;
-        let debtSum = 0.0;
-        const invDeflator = invDeflators[month];
-        for (let i = 0; i < filteredCount; i++) {
-            const scenario = scenarioIndices[i];
-            const point = tensorIndex(scenario, month, months);
-            securitiesSum += inputBuffer[securitiesOffset + point] * invDeflator;
-            debtSum += inputBuffer[debtOffset + point] * invDeflator;
+        for (let bin = 0; bin < numBins; bin++) {
+            let count = 0;
+            for (let outcome = 0; outcome < OUTCOME_COUNT; outcome++) count += binCounts[outcome * numBins + bin];
+            tallestCount = max(tallestCount, count);
+            if (level == 0) outputBuffer[OUTPUT_HEADER_SIZE + bin] = f64(count) / runs;
         }
-        outputBuffer[outputIdx++] = securitiesSum / nFilteredF64;
-        outputBuffer[outputIdx++] = debtSum / nFilteredF64;
-        outputBuffer[outputIdx++] = (securitiesSum - debtSum) / nFilteredF64;
+
+        for (let month = 0; month < points; month++) {
+            const perRun = deflator(month) / runs;
+            const totals = monthlyTotalsIndex(level, month, 0, levelCount, months);
+            outputBuffer[position + month] = monthlyTotals[totals] * perRun;
+            outputBuffer[position + points + month] = monthlyTotals[totals + 1] * perRun;
+        }
     }
 
-    // Output filtered final real wealth values
-    for (let i = 0; i < filteredCount; i++) {
-        outputBuffer[outputIdx++] = filteredRealWealth[i];
-    }
-
-    return outputIdx;
+    outputBuffer[0] = f64(numBins);
+    outputBuffer[1] = binStart;
+    outputBuffer[2] = binWidth;
+    outputBuffer[3] = binStart + f64(viewBins) * binWidth;
+    outputBuffer[4] = f64(tallestCount) / runs;
+    return size;
 }

@@ -1,171 +1,148 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { Worker } from 'node:worker_threads';
-import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+    buildSimulationInputs,
+    createNodeWorkerConstructor,
+    loadOrchestrator
+} from '../helpers/orchestratorHarness.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const orchestratorSource = fs.readFileSync(
-    path.join(ROOT, 'scripts/simulationOrchestrator.js'),
-    'utf8'
-);
-
-function loadOrchestrator() {
-    const context = {
-        WebAssembly,
-        Worker,
-        Float64Array,
-        Math,
-        Number,
-        Promise,
-        performance,
-        console,
-        setTimeout,
-        clearTimeout,
-        UI_CONSTANTS: {
-            NUM_STRATEGIES: 21,
-            WEALTH_PERCENTILES: { retained: 90, median: 50, high: 90 },
-            HISTOGRAM_BINS: 100
-        },
-        CopywritingHelpers: {
-            getSimulationErrorMessage: (message) => message
-        },
-        alert: () => {}
-    };
-    context.globalThis = context;
-    vm.runInNewContext(orchestratorSource, context, {
-        filename: path.join(ROOT, 'scripts/simulationOrchestrator.js')
-    });
-    return context.runSimulationWithAdapter;
-}
-
-function createNodeWorkerConstructor(instances) {
-    return class NodeWorker {
-        constructor(_browserScript, options = {}) {
-            const worker = new Worker(
-                new URL('../helpers/simulationWorkerNode.js', import.meta.url),
-                { type: 'module', name: options.name }
-            );
-            instances.push(worker);
-            this.worker = worker;
-        }
-
-        set onmessage(handler) {
-            this.worker.on('message', (data) => handler({ data }));
-        }
-
-        set onerror(handler) {
-            this.worker.on('error', handler);
-        }
-
-        postMessage(message) {
-            this.worker.postMessage(message);
-        }
-
-        terminate() {
-            return this.worker.terminate();
-        }
-    };
-}
-
-function createInputs(providerId) {
-    const years = 1;
-    const months = years * 12;
-    const monthlyBudget = 500;
-    const inflation = 0.035;
-    const deposits = new Float64Array(months + 1);
-    for (let month = 0; month <= months; month++) {
-        deposits[month] = monthlyBudget * Math.pow(1 + inflation, month / 12);
-    }
-
-    return {
-        initialEquity: 10000,
-        loanAmount: 0,
-        years,
-        monthlyBudget,
-        interestRate: 0.07,
-        primeRate: 0.06,
-        spreadRate: 0.01,
-        growth: 0.10,
-        volatility: 0.165,
-        inflation,
-        marginCallLTV: 0.60,
-        maxLTV: 0.50,
-        simulationCount: 10000,
-        baselineSimulationCount: 20000,
-        providerId,
-        deposits,
-        ltvSchedule: new Float64Array(months + 1).fill(0),
-        totalRealDeposits: 10000 + monthlyBudget * months,
-        stateCount: 3,
-        statsConfig: {
-            retainedPercentile: 90,
-            medianPercentile: 50,
-            highPercentile: 90,
-            histogramBins: 100
-        }
-    };
-}
+const OUTCOMES = ['ruin', 'sucker', 'profit', 'skull'];
+const sum = (values) => values.reduce((total, value) => total + value, 0);
+const countedRuns = ({ trinaryStats }) => sum(OUTCOMES.map((name) => trinaryStats[`${name}Count`]));
 
 describe('orchestrator to worker to WASM integration', () => {
-    it('dispatches base case in priority tier and invokes onBaselineComplete before leveraged strategies', async () => {
-        const workerInstances = [];
-        const runSimulationWithAdapter = loadOrchestrator();
-        let baselineCallbackFired = false;
-        let baselineCallbackResult = null;
+    const workerInstances = [];
+    const run = (inputs, options = {}) => loadOrchestrator(options.globals)(buildSimulationInputs(inputs), {
+        WorkerConstructor: createNodeWorkerConstructor(workerInstances),
+        ...options
+    });
 
-        const result = await runSimulationWithAdapter(createInputs(0), {
-            simulationCountOverride: 100,
-            baselineSimulationCountOverride: 100,
-            WorkerConstructor: createNodeWorkerConstructor(workerInstances),
-            onBaselineComplete: (partial) => {
-                baselineCallbackFired = true;
-                baselineCallbackResult = partial;
-            }
+    afterEach(async () => {
+        await Promise.all(workerInstances.splice(0).map((worker) => worker.terminate()));
+    });
+
+    it('covers every run in the outcome counts, and plain DCA\'s retained ones in its bins', async () => {
+        const result = await run({ providerId: 0, simulationCount: 100 });
+
+        // 0% to 50% in 20 steps of leverage: 21 levels.
+        expect(result.strategies).toHaveLength(21);
+        expect(result.strategies[0].targetLTV).toBe(0);
+        expect(result.strategies.at(-1).targetLTV).toBeCloseTo(0.50);
+        result.strategies.forEach((strategy) => {
+            expect(countedRuns(strategy)).toBe(100);
+            expect(strategy.scenarios).toBe(100);
+            // A year: month 0 and 12 months.
+            expect(strategy.meanSecuritiesPath).toHaveLength(13);
+            expect(strategy.meanDebtPath).toHaveLength(13);
         });
 
-        expect(baselineCallbackFired).toBe(true);
-        expect(baselineCallbackResult).not.toBeNull();
-        expect(baselineCallbackResult.benchmark).not.toBeNull();
-        expect(baselineCallbackResult.isPartial).toBe(true);
+        // Plain DCA can't beat itself, so no Profit; it holds no debt, so no 💀. The retained 90%
+        // of its runs are in the bins, with any above that another level's range takes in.
+        const { benchmark } = result;
+        expect(benchmark.trinaryStats).toMatchObject({ profitCount: 0, skullCount: 0 });
+        expect(benchmark.survivalRate).toBeCloseTo(benchmark.trinaryStats.suckerPercent, 9);
+        expect(sum(benchmark.histogram.dcaShares)).toBeGreaterThanOrEqual(0.9 - 1e-12);
+        expect(benchmark.meanDebtPath.every((debt) => debt === 0)).toBe(true);
+    });
 
-        expect(result.benchmark.finalWealthArray).toHaveLength(90);
-        expect(result.strategies[0].finalWealthArray).toHaveLength(90);
-        expect(result.benchmark.histogramBins.numBins).toBe(100);
+    it('draws plain DCA\'s outline, the bins, the view and the scale the same at every level', async () => {
+        const { strategies: [plainDca, ...leveraged] } = await run({ providerId: 1, simulationCount: 200 });
+        const { shares, ...shared } = plainDca.histogram;
+        // Plain DCA's outline is its own bars, stacked.
+        shared.dcaShares.forEach((share, bin) => {
+            expect(share).toBeCloseTo(sum(OUTCOMES.map((name) => shares[name][bin])), 12);
+        });
+        leveraged.forEach(({ histogram: { shares: own, ...others } }) => {
+            expect(others).toEqual(shared);
+            OUTCOMES.forEach((name) => expect(own[name]).toHaveLength(shared.numBins));
+        });
+    });
 
-        await Promise.all(workerInstances.map((worker) => worker.terminate()));
-    }, 20000);
+    it('judges each leveraged run against plain DCA in its own market', async () => {
+        // No volatility, no jumps: every month grows by exp(10% / 12), above the 7% loan rate.
+        // Over one year no level up to 50% meets a margin call or skips a buy (its LTV falls
+        // from L as the market outgrows the debt), so each borrowed dollar earns 10% and costs 7%:
+        // every leveraged run ends above plain DCA's, and survives (real DCA wealth is about
+        // 16,860 against 16,000 of real deposits). Plain DCA can't beat itself: no Profit.
+        const result = await run({ providerId: 0, volatility: 0, simulationCount: 10 });
+
+        // No market risk: every level's ruin equals plain DCA's, 0 of 10, beside which each is shown.
+        expect(result.plainDca).toMatchObject({ survivalRate: 100, ruinPercent: 0, scenarios: 10 });
+        result.strategies.forEach((strategy) => expect(strategy.plainDca).toBe(result.plainDca));
+        expect(result.benchmark.trinaryStats).toMatchObject({ ruinCount: 0, suckerCount: 10, profitCount: 0 });
+        // Every market is the same, so each level's runs share one bin: Sucker for plain DCA,
+        // Profit for every level. Plain DCA's outline is in its own bin, not the level's.
+        const oneBin = (shares) => {
+            expect(shares.filter((share) => share !== 0)).toEqual([1]);
+            return shares.indexOf(1);
+        };
+        const dcaBin = oneBin(result.benchmark.histogram.dcaShares);
+        expect(oneBin(result.benchmark.histogram.shares.sucker)).toBe(dcaBin);
+        result.strategies.slice(1).forEach((strategy) => {
+            expect(strategy.trinaryStats).toMatchObject({ ruinCount: 0, suckerCount: 0, profitCount: 10, skullCount: 0 });
+            expect(oneBin(strategy.histogram.shares.profit)).toBeGreaterThanOrEqual(dcaBin);
+        });
+    });
+
+    it('calls a wipe-out 💀, never at 0%', async () => {
+        // No volatility, no jumps, growth −1,200% a year: every month the market falls to
+        // e^−1 of itself (−63%). A margin-call LTV of 0 means no limit, so nothing is sold.
+        // Plain DCA holds no debt: its net worth stays above zero, far below its 16,000 of
+        // real deposits, so all 10 runs are Ruin. At 50% the 10,000 deposit, at or above the
+        // 5,000 minimum equity to borrow, takes the 10,000 initial loan; after the first fall
+        // net worth is about 7,358 − 9,557 < 0, below the minimum, so nothing more is borrowed
+        // and each deposit repays debt: about 4,400 of debt is left against well under 1 of
+        // securities (my arithmetic). Every run ends below zero.
+        const result = await run({ providerId: 0, volatility: 0, growth: -12, marginCallLTV: 0, simulationCount: 10 });
+
+        expect(result.benchmark.trinaryStats).toMatchObject({ ruinCount: 10, skullCount: 0, skullPercent: 0 });
+        expect(sum(result.benchmark.histogram.shares.skull)).toBe(0);
+        const fifty = result.strategies.at(-1);
+        expect(fifty.targetLTV).toBeCloseTo(0.5);
+        expect(fifty.trinaryStats).toMatchObject({ ruinCount: 0, suckerCount: 0, profitCount: 0, skullCount: 10, skullPercent: 100 });
+        // Wiped out runs survive no more than Ruin ones.
+        expect(fifty.survivalRate).toBe(0);
+        expect(sum(fifty.histogram.shares.skull)).toBe(1);
+        expect(sum(fifty.histogram.shares.ruin)).toBe(0);
+    });
+
+    it('gives the same results at one worker and at several, and others from another seed', async () => {
+        // 50 markets in batches of 8: 7 batches, the last of 2.
+        const results = async (options) => {
+            const { computeTime, ...rest } = await run({ providerId: 1, simulationCount: 50, marketsPerBatch: 8 }, options);
+            return rest;
+        };
+        const one = await results({ seed: 0.25, maxWorkers: 1 });
+        const several = await results({ seed: 0.25, maxWorkers: 4 });
+        expect(workerInstances).toHaveLength(1 + 4);
+        expect(several).toEqual(one);
+
+        const other = await results({ seed: 0.75, maxWorkers: 4 });
+        expect(other.benchmark.medianWealth).not.toBe(one.benchmark.medianWealth);
+    });
+
+    it('refuses a request with no minimum equity to borrow', async () => {
+        // The worker raises rather than run the engine on a missing value; the orchestrator
+        // reports the failure and returns no results.
+        const alert = vi.fn();
+        const result = await run({ minEquityToBorrow: undefined, simulationCount: 1 }, { globals: { alert } });
+        expect(result).toBeNull();
+        expect(alert).toHaveBeenCalledWith('Batch 0: The simulation request carries no minimum equity to borrow');
+    });
 
     it.each([
         [0, 'GBM without jumps'],
         [1, 'GBM with Merton jumps']
-    ])('completes one LTV simulation for %s', async (providerId) => {
-        const workerInstances = [];
-        const runSimulationWithAdapter = loadOrchestrator();
-        const result = await runSimulationWithAdapter(createInputs(providerId), {
-            simulationCountOverride: 1,
-            baselineSimulationCountOverride: 1,
-            WorkerConstructor: createNodeWorkerConstructor(workerInstances)
-        });
+    ])('completes a run of one market with provider %s, %s', async (providerId) => {
+        const result = await run({ providerId, simulationCount: 1 });
 
-        expect(workerInstances).toHaveLength(26);
-        expect(result).not.toBeNull();
-        expect(result.benchmark).not.toBeNull();
-        expect(result.strategies).toHaveLength(26);
-        expect(result.benchmark.months).toBe(12);
-        expect(result.benchmark.scenarios).toBe(1);
-        expect(result.benchmark.finalWealthArray).toHaveLength(1);
-        expect(Number.isFinite(result.benchmark.medianWealth)).toBe(true);
-        expect(Number.isFinite(result.benchmark.expectedWealth)).toBe(true);
-        result.strategies.forEach((strategy, index) => {
+        expect(workerInstances).toHaveLength(1);
+        expect(result.loanDetails.months).toBe(12);
+        expect(result.strategies).toHaveLength(21);
+        result.strategies.forEach((strategy) => {
             expect(strategy.scenarios).toBe(1);
-            expect(strategy.finalWealthArray).toHaveLength(1);
             expect(Number.isFinite(strategy.medianWealth)).toBe(true);
+            // The one run is the retained one: it is in a bin, and its outcome's share there is 1.
+            expect(sum(OUTCOMES.flatMap((name) => strategy.histogram.shares[name]))).toBe(1);
         });
-        expect(result.strategies[0].targetLTV).toBe(0);
-        expect(result.strategies[result.strategies.length - 1].targetLTV).toBeCloseTo(0.50);
-
-        await Promise.all(workerInstances.map((worker) => worker.terminate()));
-    }, 20000);
+    });
 });

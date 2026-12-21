@@ -81,17 +81,20 @@ describe('Button firing', () => {
             volatility: 0.165,
             inflation: 0.035,
             marginCallLTV: 0.6,
+            // Not filled: the default, in nominal dollars.
+            minEquityToBorrow: 5000,
             maxLTV: 0.33,
             months: 360
         });
         expect(inputs.simulationCount).toBe(window.UI_CONSTANTS.SIMULATION_COUNT);
-        expect(inputs.baselineSimulationCount).toBe(window.UI_CONSTANTS.BASE_CASE_SIMULATIONS);
+        expect(inputs.marketsPerBatch).toBe(window.UI_CONSTANTS.MARKETS_PER_BATCH);
+        expect(inputs).not.toHaveProperty('baselineSimulationCount');
         expect(inputs.numStrategies).toBe(window.UI_CONSTANTS.NUM_STRATEGIES - 1);
         expect(inputs.statsConfig).toEqual({
             retainedPercentile: window.UI_CONSTANTS.WEALTH_PERCENTILES.retained,
             medianPercentile: window.UI_CONSTANTS.WEALTH_PERCENTILES.median,
-            highPercentile: window.UI_CONSTANTS.WEALTH_PERCENTILES.high,
-            histogramBins: window.UI_CONSTANTS.HISTOGRAM_BINS
+            histogramBins: window.UI_CONSTANTS.HISTOGRAM_BINS,
+            maxHistogramBins: window.UI_CONSTANTS.MAX_HISTOGRAM_BINS
         });
     });
 
@@ -114,7 +117,8 @@ describe('Button firing', () => {
     });
 
     it('fires the nav-tab click listener to switch preambles', () => {
-        document.querySelector('.nav-tab[data-preamble="lifecycle"]').click();
-        expect(document.getElementById('lifecycle-investing-copy').hidden).toBe(false);
+        document.getElementById('constant-leverage-dca-copy').hidden = true;
+        document.querySelector('.nav-tab[data-preamble="constant"]').click();
+        expect(document.getElementById('constant-leverage-dca-copy').hidden).toBe(false);
     });
 });

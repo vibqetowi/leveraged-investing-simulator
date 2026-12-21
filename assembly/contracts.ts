@@ -1,48 +1,59 @@
-export const RAW_HEADER_SIZE: i32 = 9;
-export const STATS_INPUT_HEADER_SIZE: i32 = 10;
+// The layouts sim.wasm (index.ts, math.ts), stats.wasm (stats.ts) and the worker
+// (scripts/simulationWorker.js) share. Terms: docs/DataFlow.md. A market is one made-up history
+// of monthly moves; a level is one purchasing LTV, level 0 being plain DCA.
 
-// Stats configuration values are supplied by the UI through the worker boundary.
-export const STATS_RETAINED_PERCENTILE: i32 = 6;
-export const STATS_MEDIAN_PERCENTILE: i32 = 7;
-export const STATS_HIGH_PERCENTILE: i32 = 8;
-export const STATS_HISTOGRAM_BINS: i32 = 9;
-
-// Flat config buffer indices shared by index.ts, math.ts, and the JS worker marshalling code.
-// Monthly budget and target LTV are NOT here: they vary per month and are supplied via the
-// deposits/ltv_schedule arrays instead (see getDepositsPtr/getLtvSchedulePtr in index.ts).
-// spread and prime_rate stay distinct so interest = (prime+spread)/12 is computed in wasm.
+// Sim config slots (getInputPtr in index.ts). The deposits and the purchasing LTVs are NOT here:
+// they vary per month and come in the schedules (getDepositsPtr, getLtvSchedulesPtr).
+// spread and prime_rate stay distinct so interest = (prime + spread) / 12 is computed in wasm.
 export const CONFIG_EQUITY: i32 = 0;
 export const CONFIG_SPREAD: i32 = 1;
 export const CONFIG_PRIME_RATE: i32 = 2;
 export const CONFIG_VOLATILITY: i32 = 3;
 export const CONFIG_GROWTH: i32 = 4;
 export const CONFIG_MARGIN_CALL_LTV: i32 = 5;
-export const CONFIG_YEARS: i32 = 6;
-export const CONFIG_INFLATION: i32 = 7;
-export const CONFIG_SCENARIO_COUNT: i32 = 8;
-export const CONFIG_STATE_COUNT: i32 = 9;
+export const CONFIG_MONTHS: i32 = 6;
+// One per Calculate; with the batch number, it decides every draw of the batch.
+export const CONFIG_SEED: i32 = 7;
+// How many markets this batch draws.
+export const CONFIG_MARKET_COUNT: i32 = 8;
+export const CONFIG_LEVEL_COUNT: i32 = 9;
+// Nominal net worth (securities − debt) below which nothing new is borrowed, the initial loan included.
+export const CONFIG_MIN_EQUITY_TO_BORROW: i32 = 10;
+export const CONFIG_SIZE: i32 = 20;
 
-// Flat per-step state buffer indices (recorded into the output tensor each month).
-export const STATE_SECURITIES: i32 = 0;
-export const STATE_DEBT: i32 = 1;
-export const STATE_LIQUIDATION: i32 = 2;
+// Stats header slots (getInputPtr in stats.ts).
+export const STATS_MARKET_COUNT: i32 = 0; // over every batch
+export const STATS_LEVEL_COUNT: i32 = 1;
+export const STATS_MONTHS: i32 = 2;
+export const STATS_TOTAL_REAL_DEPOSITS: i32 = 3;
+export const STATS_INFLATION: i32 = 4;
+export const STATS_RETAINED_PERCENTILE: i32 = 5;
+export const STATS_MEDIAN_PERCENTILE: i32 = 6;
+export const STATS_HISTOGRAM_BINS: i32 = 7; // across plain DCA's range
+export const STATS_MAX_HISTOGRAM_BINS: i32 = 8; // across every level's
+export const STATS_BATCH_SIZE: i32 = 9; // the most markets a batch holds
+export const STATS_HEADER_SIZE: i32 = 10;
 
-// Oscillators and jumps return multiplicative factors. Stateful mechanisms may
-// update internal model state before returning their factor. Account mechanics
-// remain owned by the shared simulator template.
+// Outcome categories, in the order the stats output gives their counts and histogram shares.
+// 💀 (OUTCOME_SKULL) is final net worth at or below zero; Ruin is the rest of "at or below
+// total real deposits".
+export const OUTCOME_RUIN: i32 = 0;
+export const OUTCOME_SUCKER: i32 = 1;
+export const OUTCOME_PROFIT: i32 = 2;
+export const OUTCOME_SKULL: i32 = 3;
+export const OUTCOME_COUNT: i32 = 4;
 
-export function pointCount(scenarioCount: i32, months: i32): i32 {
-    return scenarioCount * (months + 1);
+// A batch's output, which sim writes and stats reads: each run's final nominal net worth,
+// market by market, then each level's monthly totals over the batch's markets.
+export function finalNetWorthIndex(market: i32, level: i32, levelCount: i32): i32 {
+    return market * levelCount + level;
 }
 
-export function tensorIndex(scenario: i32, month: i32, months: i32): i32 {
-    return scenario * (months + 1) + month;
+// A month's total securities; its total debt is the next value.
+export function monthlyTotalsIndex(level: i32, month: i32, marketCount: i32, levelCount: i32, months: i32): i32 {
+    return marketCount * levelCount + 2 * (level * (months + 1) + month);
 }
 
-export function stateOffset(stateIndex: i32, scenarioCount: i32, months: i32): i32 {
-    return RAW_HEADER_SIZE + stateIndex * pointCount(scenarioCount, months);
-}
-
-export function statsStateOffset(stateIndex: i32, scenarioCount: i32, months: i32): i32 {
-    return STATS_INPUT_HEADER_SIZE + stateIndex * pointCount(scenarioCount, months);
+export function batchOutputSize(marketCount: i32, levelCount: i32, months: i32): i32 {
+    return marketCount * levelCount + 2 * levelCount * (months + 1);
 }

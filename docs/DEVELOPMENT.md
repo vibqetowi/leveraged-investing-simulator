@@ -321,3 +321,24 @@ Both workflows are in `.github/workflows/`:
 
 The repo is public, on the personal account `vibqetowi`. `main` has no
 branch protection or required checks, by choice (Branches and releases).
+
+## GitHub accounts
+
+git and `gh` act as two different accounts here, and the user doesn't
+switch `gh` between them (their decision, 2026-12-21):
+
+- **git** pushes as `vibqetowi`, the owner, through the SSH host alias
+  `github-personal` in `origin`'s URL.
+- **`gh`** acts as the work account `minh-granitemfo`, which has READ on
+  this repo. Observed on 2026-12-21: it comments on issues, and edits
+  the issues it opened (every issue from #4 to #29), but GitHub refuses
+  it an edit of a pull request `vibqetowi` opened (#27). By GitHub's READ
+  role it can't merge, close or label (not tried).
+
+So a `gh` write that needs more than READ (a pull request's title or
+text, a label, an issue opened by `vibqetowi`) is done by the user in
+GitHub's web page, signed in as `vibqetowi`: the agent writes the text to
+`temp/gh/` and says where to paste it. It never gives a `gh auth switch`.
+A pull request the agent opens with `gh pr create` is opened by
+`minh-granitemfo`, which can then edit it; whether READ may open one
+here is unchecked.

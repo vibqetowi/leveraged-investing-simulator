@@ -61,11 +61,6 @@ Nothing.
 
 - Commit and push the review docs on `dev` (a docs-only commit, so no
   branch of its own).
-- Type `/gh`: the agent replaces the text of #12, #20 and #28 with
-  `temp/gh/12.md`, `20.md` and `28.md` (#20 and #28 now say they landed),
-  and posts `temp/gh/landed.md` as a comment on the 19 landed issues (#4
-  to #11, #14 to #17, #19, #21 to #26), whose text names `v0.4.0` or a
-  commit hash the rewrite replaced.
 - Time one Calculate on your phone at the defaults, on the page served by
   `npm run dev`; tell me if the wait is too long, and the count drops
   before the release (Count row).
@@ -94,10 +89,10 @@ release; tell me which fail:
 
 ### Release `v1.0.0`, after the page checks
 
-- Replace #27's title with "Release `v1.0.0`: leveraged DCA, every level
-  on the same simulated markets", and its text with
-  `temp/gh/pr-release.md`. The agent's `gh` account only has READ on
-  this repo, and you opened #27.
+- On #27's page, signed in as `vibqetowi`, replace the title with
+  "Release v1.0.0: leveraged DCA, every level on the same simulated
+  markets" and the text with `temp/gh/pr-release.md`
+  ([DEVELOPMENT.md, GitHub accounts](DEVELOPMENT.md#github-accounts)).
 - Merge #27 with a merge commit, once both its jobs pass. `main`'s Tests
   fail today (`GARCH_PARAMS_DEFAULTS is not defined`, run of 2026-12-21,
   the same failure as on 2026-11-09): #4's fix, on `dev`, reaches `main`

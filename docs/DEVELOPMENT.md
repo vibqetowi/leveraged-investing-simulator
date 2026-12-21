@@ -200,8 +200,8 @@ What a round runs before it ends (CLAUDE.md PROCEDURE-4):
 | Test suite | `npm test` (`vitest run`) | `tests/unit/**/*.test.js` and `tests/integration/**/*.test.js` (`vitest.config.js`), against the committed `build/*.wasm` |
 | WASM build | `npm run asbuild` | that `assembly/` compiles; only when `assembly/` changed |
 
-There is no linter or formatter. The benchmark (`npm run perf`) is not a
-check: it can take an hour or more and its numbers depend on the machine.
+There is no linter or formatter. The benchmark (`npm run perf`, [README](../README.md#testing)) is not a
+check: it is slow and its numbers depend on the machine.
 
 `.claude/agent-profile.json` lists `npm test` (exactly that form), but
 Claude-Code-Setup's allowlist hook refuses every `npm` command, so the

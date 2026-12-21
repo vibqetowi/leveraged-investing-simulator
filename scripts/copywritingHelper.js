@@ -436,13 +436,6 @@ const CopywritingHelpers = {
         return `Plain DCA: ${numberOr(ruinPercent).toFixed(1)}% Ruin, ${numberOr(survivalRate).toFixed(1)}% survival.`;
     },
 
-    /**
-     * Get baseline calculation progress message
-     */
-    getBaselineProgressMessage() {
-        return 'DCA baseline calculated. Simulating remaining leveraged strategies in the background...';
-    },
-
     getResultsReadyMessage() {
         return 'All leveraged strategies have been calculated.';
     },

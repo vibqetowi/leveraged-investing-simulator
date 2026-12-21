@@ -1,211 +1,122 @@
 /**
- * WASM bridge for one strategy. The simulator returns raw tensors; the stats
- * module consumes that tensor and returns chart-ready aggregates.
+ * WASM bridge (docs/DataFlow.md, simulationWorker.js). Lives for a whole Calculate.
  *
- * Every request carries the run's seed. AssemblyScript's Math.random asks the `seed`
- * import once per instance and is deterministic from it, so each request runs on a
- * fresh sim.wasm instance that answers `seed` with the request's: every strategy of a
- * run then draws the same market paths (docs/DataFlow.md, math's Configuration).
- * The tensor is copied into stats.wasm once and summarised once.
+ * Messages, each with a `type`:
+ * - start: { simModule, statsModule, request }. The compiled modules and everything the batches
+ *   share. Comes first, and isn't answered.
+ * - batch: { batch, marketCount }. Runs the batch; answers { success, output }, moved, not copied.
+ * - stats: { outputs }. Every batch's output, in batch order; answers { success, results }.
+ * A failure answers { success: false, error }.
+ *
+ * The layouts are assembly/contracts.ts's; what each module is given, and in what order, is at the
+ * top of assembly/index.ts and assembly/stats.ts.
  */
-const RAW_HEADER_SIZE = 9; // assembly/contracts.ts RAW_HEADER_SIZE
-const STATS_INPUT_HEADER_SIZE = 10; // assembly/contracts.ts STATS_INPUT_HEADER_SIZE
-const STATS_SCENARIOS = 1; // assembly/contracts.ts STATS_SCENARIOS
-let simModule = null;
-let simInstance = null;
-let statsInstance = null;
-let simMemory = null;
-let statsMemory = null;
-let requestSeed = null;
+const CONFIG_SIZE = 20; // assembly/contracts.ts CONFIG_SIZE
+const STATS_HEADER_SIZE = 10; // assembly/contracts.ts STATS_HEADER_SIZE
 
-// Dev-only performance tracing (no-op unless the worker's own origin is localhost,
-// e.g. `npm run dev`). Workers get their own timeline track in DevTools Performance.
-const PERF_TRACE_ENABLED = (() => {
-    try {
-        const host = typeof location !== 'undefined' ? location.hostname : '';
-        return host === 'localhost' || host === '127.0.0.1';
-    } catch (e) {
-        return false;
+let start = null;
+let sim = null;
+
+// An AssemblyScript error calls abort with a pointer to its message: UTF-16, its length in bytes
+// just before it.
+async function instantiate(module) {
+    let memory = null;
+    const abort = (message) => {
+        if (!memory || !message) throw new Error('The WebAssembly module stopped');
+        const byteLength = new Uint32Array(memory.buffer, message - 4, 1)[0];
+        throw new Error(String.fromCharCode(...new Uint16Array(memory.buffer, message, byteLength / 2)));
+    };
+    const seed = () => {
+        throw new Error('A market was drawn before its batch was seeded');
+    };
+    const instance = await WebAssembly.instantiate(module, { env: { abort, seed } });
+    memory = instance.exports.memory;
+    return instance.exports;
+}
+
+function viewAt(exports, pointer, size) {
+    return new Float64Array(exports.memory.buffer, pointer, size);
+}
+
+function requireNumber(value, name) {
+    if (!Number.isFinite(value)) throw new Error(`The simulation request carries no ${name}`);
+    return value;
+}
+
+function runBatch({ batch, marketCount }) {
+    const { request } = start;
+    if (!Number.isInteger(request.providerId) || request.providerId < 0) {
+        throw new Error('Invalid simulation provider ID');
     }
-})();
+    const config = viewAt(sim, sim.getInputPtr(), CONFIG_SIZE);
+    config.fill(0);
+    config.set([
+        request.initialEquity,
+        request.spreadRate,
+        request.primeRate,
+        request.volatility,
+        request.growth,
+        request.marginCallLTV,
+        request.months,
+        requireNumber(request.seed, 'seed'),
+        marketCount,
+        request.levelCount,
+        requireNumber(request.minEquityToBorrow, 'minimum equity to borrow')
+    ]);
+    sim.prepareRun();
+    viewAt(sim, sim.getDepositsPtr(), request.deposits.length).set(request.deposits);
+    viewAt(sim, sim.getLtvSchedulesPtr(), request.ltvSchedules.length).set(request.ltvSchedules);
 
-let perfEntries = [];
-
-function perfMark(name) {
-    if (!PERF_TRACE_ENABLED) return;
-    try { performance.mark(name); } catch (e) { /* ignore */ }
+    const size = sim.runSimulation(request.providerId, batch);
+    return viewAt(sim, sim.getOutputPtr(), size).slice();
 }
 
-function perfMeasure(label, startMark, endMark) {
-    if (!PERF_TRACE_ENABLED) return;
-    try {
-        const entry = performance.measure(label, startMark, endMark);
-        perfEntries.push({ name: label, duration: entry ? entry.duration : 0 });
-    } catch (e) { /* ignore */ }
-}
-
-async function compileModule(path) {
-    const response = await fetch(path);
-    if (!response.ok) throw new Error(`Failed to fetch ${path}: HTTP ${response.status}`);
-    return WebAssembly.compile(await response.arrayBuffer());
-}
-
-function instantiate(module) {
-    return WebAssembly.instantiate(module, {
-        env: {
-            abort: () => {},
-            seed: () => {
-                if (requestSeed === null) throw new Error('The simulation request carries no seed');
-                return requestSeed;
-            }
-        }
+async function computeStats({ outputs }) {
+    const { request, statsModule } = start;
+    const { statsConfig } = request;
+    const stats = await instantiate(statsModule);
+    viewAt(stats, stats.getInputPtr(), STATS_HEADER_SIZE).set([
+        request.marketCount,
+        request.levelCount,
+        request.months,
+        request.totalRealDeposits,
+        request.inflation,
+        statsConfig.retainedPercentile,
+        statsConfig.medianPercentile,
+        statsConfig.histogramBins,
+        statsConfig.maxHistogramBins,
+        request.batchSize
+    ]);
+    stats.prepareStats();
+    const monthlyTotals = 2 * request.levelCount * (request.months + 1);
+    outputs.forEach((output) => {
+        viewAt(stats, stats.getBatchPtr(), output.length).set(output);
+        stats.addBatch((output.length - monthlyTotals) / request.levelCount);
     });
-}
-
-// sim.wasm is instantiated afresh for each request, so its Math.random seeds from that
-// request; stats.wasm draws nothing and stays loaded.
-async function initWasm() {
-    if (!simModule) simModule = await compileModule('../build/sim.wasm');
-    simInstance = await instantiate(simModule);
-    simMemory = simInstance.exports.memory;
-    if (!statsInstance) {
-        statsInstance = await instantiate(await compileModule('../build/stats.wasm'));
-        statsMemory = statsInstance.exports.memory;
-    }
-}
-
-function marshalInputs(inputs) {
-    if (!Number.isFinite(inputs.minEquityToBorrow)) {
-        throw new Error('The simulation request carries no minimum equity to borrow');
-    }
-    const view = new Float64Array(simMemory.buffer, simInstance.exports.getInputPtr(), 20);
-    view.fill(0);
-    view[0] = inputs.initialEquity;
-    view[1] = inputs.spreadRate;
-    view[2] = inputs.primeRate;
-    view[3] = inputs.volatility;
-    view[4] = inputs.growth;
-    view[5] = inputs.marginCallLTV;
-    view[6] = inputs.years;
-    view[7] = inputs.inflation;
-    view[8] = inputs.simulationCount;
-    view[9] = inputs.stateCount || 2;
-    view[10] = inputs.withDcaTwin ? 1 : 0;
-    view[11] = inputs.minEquityToBorrow; // assembly/contracts.ts CONFIG_MIN_EQUITY_TO_BORROW
-
-    const months = Math.round(inputs.years * 12);
-    const depositsView = new Float64Array(simMemory.buffer, simInstance.exports.getDepositsPtr(), months + 1);
-    const ltvView = new Float64Array(simMemory.buffer, simInstance.exports.getLtvSchedulePtr(), months + 1);
-    depositsView.set(inputs.deposits.subarray(0, months + 1));
-    ltvView.set(inputs.ltvSchedule.subarray(0, months + 1));
-}
-
-function copyOutput(instance, memory, size) {
-    return new Float64Array(new Float64Array(memory.buffer, instance.exports.getOutputPtr(), size));
-}
-
-function expectedPointCount(scenarios, months) {
-    return scenarios * (months + 1);
-}
-
-// The raw output is the header, the state tensors, then, for a leveraged strategy
-// (withDcaTwin), each scenario's final DCA twin value.
-function validateRawResults(rawResults, withDcaTwin) {
-    const headerSize = RAW_HEADER_SIZE;
-    const months = Math.floor(rawResults[1]);
-    const scenarios = Math.floor(rawResults[2]);
-    const stateCount = Math.floor(rawResults[8]);
-    const points = expectedPointCount(scenarios, months);
-
-    if (months < 0 || scenarios < 1 || stateCount < 1) {
-        throw new Error('Invalid raw tensor header');
-    }
-
-    const twinCount = withDcaTwin ? scenarios : 0;
-    const expectedSize = headerSize + stateCount * points + twinCount;
-    if (rawResults.length !== expectedSize) {
-        throw new Error(`Invalid raw tensor length: expected ${expectedSize}, received ${rawResults.length}`);
-    }
-
-    return { months, scenarios, stateCount, twinCount };
-}
-
-// Copies the whole raw tensor into stats.wasm: the header, then securities, debt and
-// the DCA twins exactly as sim laid them out after its own header.
-function copyTensorToStats(rawResults, tensor, totalRealDeposits, statsConfig) {
-    const { months, scenarios, stateCount, twinCount } = tensor;
-    if (stateCount !== 2) {
-        throw new Error(`Unsupported state count: ${stateCount}`);
-    }
-
-    const tensorValues = rawResults.length - RAW_HEADER_SIZE;
-    const view = new Float64Array(
-        statsMemory.buffer,
-        statsInstance.exports.getInputPtr(),
-        STATS_INPUT_HEADER_SIZE + tensorValues
-    );
-    view.fill(0, 0, STATS_INPUT_HEADER_SIZE);
-    view[0] = months;
-    view[STATS_SCENARIOS] = scenarios;
-    view[2] = rawResults[3]; // equity, informational
-    view[3] = totalRealDeposits;
-    view[4] = rawResults[4]; // inflation
-    view[5] = twinCount > 0 ? 1 : 0; // hasDcaTwin
-    view[6] = statsConfig.retainedPercentile;
-    view[7] = statsConfig.medianPercentile;
-    view[8] = statsConfig.highPercentile;
-    view[9] = statsConfig.histogramBins;
-    view.set(rawResults.subarray(RAW_HEADER_SIZE), STATS_INPUT_HEADER_SIZE);
+    const size = stats.runStats();
+    return viewAt(stats, stats.getOutputPtr(), size).slice();
 }
 
 self.onmessage = async function (event) {
-    const { id, inputs, strategyIndex } = event.data;
-    const workerStart = performance.now();
-    perfEntries = [];
+    const message = event.data;
+    if (message.type === 'start') {
+        start = message;
+        return;
+    }
     try {
-        if (!Number.isFinite(inputs.seed)) throw new Error('The simulation request carries no seed');
-        requestSeed = inputs.seed;
-        const wasWasmCold = !simModule || !statsInstance;
-        perfMark('wasm-init-start');
-        await initWasm();
-        perfMark('wasm-init-end');
-        if (wasWasmCold) perfMeasure('wasm-init', 'wasm-init-start', 'wasm-init-end');
-
-        perfMark('marshal-start');
-        marshalInputs(inputs);
-        perfMark('marshal-end');
-        perfMeasure('marshal', 'marshal-start', 'marshal-end');
-
-        if (!Number.isInteger(inputs.providerId) || inputs.providerId < 0) {
-            throw new Error('Invalid simulation provider ID');
+        if (message.type === 'batch') {
+            if (!sim) sim = await instantiate(start.simModule);
+            const output = runBatch(message);
+            self.postMessage({ success: true, output }, [output.buffer]);
+        } else if (message.type === 'stats') {
+            // The batches are done: their module's memory can go.
+            sim = null;
+            const results = await computeStats(message);
+            self.postMessage({ success: true, results }, [results.buffer]);
+        } else {
+            throw new Error(`Unknown message: ${message.type}`);
         }
-        perfMark('run-simulation-start');
-        const rawSize = simInstance.exports.runSimulation(inputs.providerId);
-        const rawResults = copyOutput(simInstance, simMemory, rawSize);
-        perfMark('run-simulation-end');
-        perfMeasure('run-simulation', 'run-simulation-start', 'run-simulation-end');
-
-        const withDcaTwin = Boolean(inputs.withDcaTwin);
-        const tensor = validateRawResults(rawResults, withDcaTwin);
-
-        perfMark('run-stats-start');
-        copyTensorToStats(rawResults, tensor, inputs.totalRealDeposits, inputs.statsConfig);
-        const statsResults = copyOutput(statsInstance, statsMemory, statsInstance.exports.runStats());
-        perfMark('run-stats-end');
-        perfMeasure('run-stats', 'run-stats-start', 'run-stats-end');
-
-        self.postMessage({
-            id,
-            success: true,
-            strategyIndex,
-            months: tensor.months,
-            scenarios: tensor.scenarios,
-            statsResults,
-            computeTime: performance.now() - workerStart,
-            timings: PERF_TRACE_ENABLED ? perfEntries : undefined,
-            targetLTV: inputs.targetLTV ?? 0
-        });
     } catch (error) {
-        self.postMessage({ id, success: false, strategyIndex, error: String(error) });
+        self.postMessage({ success: false, error: error?.message ?? String(error) });
     }
 };

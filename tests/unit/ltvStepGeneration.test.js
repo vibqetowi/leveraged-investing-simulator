@@ -19,7 +19,6 @@ function loadOrchestrator() {
         console,
         setTimeout,
         clearTimeout,
-        UI_CONSTANTS: { NUM_STRATEGIES: 21 },
         CopywritingHelpers: { getSimulationErrorMessage: (message) => message },
         alert: () => {}
     };

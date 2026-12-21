@@ -10,14 +10,14 @@
  *   });
  *   await Promise.all(workers.map((worker) => worker.terminate()));
  *
- * - loadOrchestrator() evaluates scripts/simulationOrchestrator.js in a sandbox with the page's
- *   globals. Its navigator is Node's, so as many workers run at once as on the page: one per core.
+ * - loadOrchestrator(overrides) evaluates scripts/simulationOrchestrator.js in a sandbox with the
+ *   page's globals; overrides replaces some of them. Its navigator is Node's, so as many workers
+ *   run at once as on the page: one per core. Its fetch reads the repo's files.
  * - createNodeWorkerConstructor(instances) stands in for the browser Worker with a
  *   node:worker_threads Worker running tests/helpers/simulationWorkerNode.js, and records each
  *   worker in instances so the caller can terminate them.
  * - buildSimulationInputs(overrides) builds the inputs getSimulationInputs()
- *   (scripts/calculatorHandler.js) builds on the page, statsConfig included; deposits and
- *   totalRealDeposits follow the overridden years, budget, inflation and initial equity.
+ *   (scripts/calculatorHandler.js) builds on the page, statsConfig included.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,13 +28,16 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ORCHESTRATOR_PATH = path.join(ROOT, 'scripts/simulationOrchestrator.js');
 
-const UI_CONSTANTS = {
-    NUM_STRATEGIES: 21,
-    WEALTH_PERCENTILES: { retained: 90, median: 50, high: 90 },
-    HISTOGRAM_BINS: 100
-};
+async function fetchFromRepo(requestPath) {
+    const file = fs.readFileSync(path.join(ROOT, requestPath));
+    return {
+        ok: true,
+        status: 200,
+        arrayBuffer: async () => file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength)
+    };
+}
 
-export function loadOrchestrator() {
+export function loadOrchestrator(overrides = {}) {
     const context = {
         WebAssembly,
         Worker,
@@ -47,9 +50,10 @@ export function loadOrchestrator() {
         console,
         setTimeout,
         clearTimeout,
-        UI_CONSTANTS,
+        fetch: fetchFromRepo,
         CopywritingHelpers: { getSimulationErrorMessage: (message) => message },
-        alert: () => {}
+        alert: () => {},
+        ...overrides
     };
     context.globalThis = context;
     vm.runInNewContext(fs.readFileSync(ORCHESTRATOR_PATH, 'utf8'), context, {
@@ -67,18 +71,13 @@ export function createNodeWorkerConstructor(instances) {
             });
             instances.push(worker);
             this.worker = worker;
+            // As in a browser, onmessage and onerror hold one handler each: the last one set.
+            worker.on('message', (data) => this.onmessage?.({ data }));
+            worker.on('error', (error) => this.onerror?.(error));
         }
 
-        set onmessage(handler) {
-            this.worker.on('message', (data) => handler({ data }));
-        }
-
-        set onerror(handler) {
-            this.worker.on('error', handler);
-        }
-
-        postMessage(message) {
-            this.worker.postMessage(message);
+        postMessage(message, transfer) {
+            this.worker.postMessage(message, transfer);
         }
 
         terminate() {
@@ -88,7 +87,7 @@ export function createNodeWorkerConstructor(instances) {
 }
 
 export function buildSimulationInputs(overrides = {}) {
-    const base = {
+    return {
         initialEquity: 10000,
         loanAmount: 0,
         years: 1,
@@ -103,25 +102,14 @@ export function buildSimulationInputs(overrides = {}) {
         minEquityToBorrow: 5000,
         maxLTV: 0.50,
         simulationCount: 10000,
+        marketsPerBatch: 1000,
         providerId: 0,
-        stateCount: 2,
         statsConfig: {
-            retainedPercentile: UI_CONSTANTS.WEALTH_PERCENTILES.retained,
-            medianPercentile: UI_CONSTANTS.WEALTH_PERCENTILES.median,
-            highPercentile: UI_CONSTANTS.WEALTH_PERCENTILES.high,
-            histogramBins: UI_CONSTANTS.HISTOGRAM_BINS
+            retainedPercentile: 90,
+            medianPercentile: 50,
+            histogramBins: 100,
+            maxHistogramBins: 5000
         },
         ...overrides
-    };
-    const months = base.years * 12;
-    const deposits = new Float64Array(months + 1);
-    for (let month = 0; month <= months; month++) {
-        deposits[month] = base.monthlyBudget * Math.pow(1 + base.inflation, month / 12);
-    }
-    return {
-        ...base,
-        deposits,
-        ltvSchedule: new Float64Array(months + 1).fill(0),
-        totalRealDeposits: base.initialEquity + base.monthlyBudget * months
     };
 }

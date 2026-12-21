@@ -1,37 +1,28 @@
 /**
- * The histogram, outcomes, median and survival stats.wasm returns (assembly/stats.ts,
- * docs/DataFlow.md "stats.wasm"), run through the committed build/stats.wasm on hand-made
- * tensors. All but the inflation test hold one month (month 0, no inflation), so each run's
- * final real wealth is its securities and every share below is worked out by hand.
+ * The histogram, outcomes, medians, survival and monthly averages stats.wasm returns
+ * (assembly/stats.ts, docs/DataFlow.md "stats.wasm"), run through the committed build/stats.wasm
+ * on hand-made batches. Most cases have no month after month 0 and no inflation, so each run's
+ * final real wealth is its final net worth and every share below is worked out by hand.
  *
- * Ten runs, deposits 100, four bins, the lowest 80% retained: runs 1 to 8, so the bins span
- * 50 to 210, 40 wide: [50, 90), [90, 130), [130, 170), [170, 210].
+ * Ten markets, deposits 100, four bins, the lowest 80% retained. Level 0 is plain DCA:
  *
- *   wealth  twin   outcome  bin  twin's bin
- *       50    40   Ruin       0  none (below 50)
- *       60    90   Ruin       0  1 (90 is the second bin's lower edge)
- *      100   210   Ruin       1  3 (210, the top edge, is in the last bin)
- *      120   110   Profit     1  1
- *      130   140   Sucker     2  2 (130 is the third bin's lower edge)
- *      150   150   Sucker     2  2 (equal to its twin: not above it)
- *      170   100   Profit     3  1
- *      210   300   Sucker     3  none (above 210)
- *      500   400   Profit     -  none
- *      900  1000   Sucker     -  none
+ *   plain DCA  40  60  80  100  110  120  150  200  400  900
+ *   leveraged  -5  50  130  90  110  260  140  200  500  2000
  *
- * 100 is Ruin: survival is above deposits, and equality is not survival.
+ * Plain DCA's range is 40 to 200 (its 8th lowest), so a bin is 160 / 4 = 40 wide, with an edge at
+ * the deposits, 100. Bins hold their upper edge, not their lower one. The lowest run of either
+ * level is -5; the highest retained one is 260, the leveraged level's 8th lowest
+ * (-5, 50, 90, 110, 130, 140, 200, 260, 500, 2000). So the bins are:
  *
- * The 💀 test gives five runs a debt, deposits 100, four bins, the lowest 80% retained:
- * runs 1 to 4 of the sorted net worths, so the bins span −10 to 120, 32.5 wide.
+ *   bin        0          1         2          3           4           5           6
+ *          (-20, 20]  (20, 60]  (60, 100]  (100, 140]  (140, 180]  (180, 220]  (220, 260]
  *
- *   securities  debt  net worth  twin  outcome  bin  twin's bin
- *          100   100          0   100  💀         0  3 (i32(110 / 32.5) = 3)
- *           50    60        −10    50  💀         0  1 (i32(60 / 32.5) = 1)
- *            1     0          1    30  Ruin       0  1 (i32(40 / 32.5) = 1)
- *          120     0        120   130  Sucker     3  none (above 120)
- *          200     0        200   150  Profit     -  none
- *
- * 0 is 💀 (at or below zero); 1, just above it, is Ruin. Survival: 2 of 5, 40%.
+ *   plain DCA: 40, 60 in bin 1; 80, 100 in 2 (100 is Ruin: equality isn't survival);
+ *     110, 120 in 3; 150 in 4; 200 in 5; 400 and 900 in none.
+ *   leveraged, against plain DCA in the same market:
+ *     -5 💀 bin 0; 50 Ruin 1; 130 > 80 Profit 3; 90 Ruin 2; 110 = 110 Sucker 3 (equal isn't
+ *     above); 260 > 120 Profit 6; 140 < 150 Sucker 3; 200 = 200 Sucker 5; 500 > 400 and
+ *     2000 > 900 Profit, in none.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,174 +30,203 @@ import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const STATS_INPUT_HEADER_SIZE = 10;
-const OUTPUT_SURVIVAL_RATE = 3;
-const OUTPUT_MEDIAN = 4;
-const OUTPUT_RUIN_COUNT = 8; // then suckerCount, profitCount, skullCount (OUTCOME_* order)
-const OUTPUT_HISTOGRAM_START = 13; // numBins, binMin, binMax, then the shares
-
-const WEALTH = [50, 60, 100, 120, 130, 150, 170, 210, 500, 900];
-const TWINS = [40, 90, 210, 110, 140, 150, 100, 300, 400, 1000];
+const PLAIN_DCA = [40, 60, 80, 100, 110, 120, 150, 200, 400, 900];
+const LEVERAGED = [-5, 50, 130, 90, 110, 260, 140, 200, 500, 2000];
+const OUTCOMES = ['ruin', 'sucker', 'profit', 'skull'];
 
 let stats = null;
 
+// An AssemblyScript error calls abort with a pointer to its message: UTF-16, its length in bytes
+// just before it.
 beforeAll(async () => {
+    let memory = null;
+    const abort = (message) => {
+        const byteLength = new Uint32Array(memory.buffer, message - 4, 1)[0];
+        throw new Error(String.fromCharCode(...new Uint16Array(memory.buffer, message, byteLength / 2)));
+    };
     const { instance } = await WebAssembly.instantiate(fs.readFileSync(path.join(ROOT, 'build/stats.wasm')), {
-        env: { abort: () => {}, seed: () => 0.5 }
+        env: { abort, seed: () => 0.5 }
     });
     stats = instance.exports;
+    memory = stats.memory;
 });
 
-// The tensor holds every run of `wealth`, its final nominal securities (with a final `debt` or
-// none), and stats summarises them all. Months before the last hold securities of 1,000, which
-// no outcome may read.
-function runStats({ wealth, debt, twins, months = 0, inflation = 0, totalRealDeposits = 100, retainedPercentile = 80, numBins = 4 }) {
-    const { memory, getInputPtr, getOutputPtr } = stats;
-    const scenarios = wealth.length;
-    const points = months + 1;
-    const input = new Float64Array(memory.buffer, getInputPtr(), STATS_INPUT_HEADER_SIZE + 2 * scenarios * points + scenarios);
-    input.fill(0);
-    input[0] = months;
-    input[1] = scenarios;
-    input[3] = totalRealDeposits;
-    input[4] = inflation;
-    input[5] = twins ? 1 : 0;
-    input[6] = retainedPercentile;
-    input[7] = 50;
-    input[8] = 90;
-    input[9] = numBins;
-    // Securities, then debt (0 unless given), then the twins.
-    const path = (final, before) => [...new Array(months).fill(before), final];
-    input.set(wealth.flatMap((value) => path(value, 1000)), STATS_INPUT_HEADER_SIZE);
-    if (debt) input.set(debt.flatMap((value) => path(value, 0)), STATS_INPUT_HEADER_SIZE + scenarios * points);
-    if (twins) input.set(twins, STATS_INPUT_HEADER_SIZE + 2 * scenarios * points);
+// levels: each level's final nominal net worth per market. totals(level, month) gives the
+// [securities, debt] each market holds that month, in nominal dollars. The markets are handed over
+// `batchSize` at a time.
+function runStats({
+    levels, totals = () => [0, 0], months = 0, inflation = 0, totalRealDeposits = 100,
+    retainedPercentile = 80, histogramBins = 4, maxHistogramBins = 1000, batchSize = levels[0].length
+}) {
+    const { memory } = stats;
+    const markets = levels[0].length;
+    new Float64Array(memory.buffer, stats.getInputPtr(), 10).set([
+        markets, levels.length, months, totalRealDeposits, inflation,
+        retainedPercentile, 50, histogramBins, maxHistogramBins, batchSize
+    ]);
+    stats.prepareStats();
+    for (let first = 0; first < markets; first += batchSize) {
+        const count = Math.min(batchSize, markets - first);
+        const batch = [];
+        for (let market = first; market < first + count; market++) batch.push(...levels.map((level) => level[market]));
+        levels.forEach((_, level) => {
+            for (let month = 0; month <= months; month++) batch.push(...totals(level, month).map((value) => value * count));
+        });
+        new Float64Array(memory.buffer, stats.getBatchPtr(), batch.length).set(batch);
+        stats.addBatch(count);
+    }
 
     const size = stats.runStats();
-    const output = Array.from(new Float64Array(memory.buffer, getOutputPtr(), size));
-    const series = (index) => output.slice(
-        OUTPUT_HISTOGRAM_START + 3 + index * numBins,
-        OUTPUT_HISTOGRAM_START + 3 + (index + 1) * numBins
-    );
-    return {
-        survivalRate: output[OUTPUT_SURVIVAL_RATE],
-        median: output[OUTPUT_MEDIAN],
-        counts: {
-            ruin: output[OUTPUT_RUIN_COUNT],
-            sucker: output[OUTPUT_RUIN_COUNT + 1],
-            profit: output[OUTPUT_RUIN_COUNT + 2],
-            skull: output[OUTPUT_RUIN_COUNT + 3]
-        },
-        numBins: output[OUTPUT_HISTOGRAM_START],
-        binMin: output[OUTPUT_HISTOGRAM_START + 1],
-        binMax: output[OUTPUT_HISTOGRAM_START + 2],
-        ruin: series(0),
-        sucker: series(1),
-        profit: series(2),
-        skull: series(3),
-        dca: series(4)
+    const output = Array.from(new Float64Array(memory.buffer, stats.getOutputPtr(), size));
+    let position = 0;
+    const read = () => output[position++];
+    const readArray = (length) => {
+        position += length;
+        return output.slice(position - length, position);
     };
+    const numBins = read();
+    const result = { numBins, binStart: read(), binWidth: read(), viewEnd: read(), tallestShare: read(), dca: readArray(numBins) };
+    result.levels = levels.map(() => {
+        const level = { survivalRate: read(), median: read(), counts: {}, shares: {} };
+        OUTCOMES.forEach((name) => { level.counts[name] = read(); });
+        OUTCOMES.forEach((name) => { level.shares[name] = readArray(numBins); });
+        level.securities = readArray(months + 1);
+        level.debt = readArray(months + 1);
+        return level;
+    });
+    // The whole output is read: no value without a name.
+    expect(position).toBe(size);
+    return result;
 }
 
 const sum = (values) => values.reduce((total, value) => total + value, 0);
 
 describe('stats.wasm histogram', () => {
-    it('gives each outcome\'s share of all runs per bin, on the retained runs\' edges', () => {
-        const result = runStats({ wealth: WEALTH, twins: TWINS });
-        expect(result.counts).toEqual({ ruin: 3, sucker: 4, profit: 3, skull: 0 });
-        expect(result.numBins).toBe(4);
-        expect(result.binMin).toBe(50);
-        expect(result.binMax).toBe(210);
-        expect(result.ruin).toEqual([0.2, 0.1, 0, 0]);
-        expect(result.sucker).toEqual([0, 0, 0.2, 0.1]);
-        expect(result.profit).toEqual([0, 0.1, 0, 0.1]);
-        expect(result.skull).toEqual([0, 0, 0, 0]);
+    it('cuts plain DCA\'s range into the bins every level is counted in, with an edge at the deposits', () => {
+        const result = runStats({ levels: [PLAIN_DCA, LEVERAGED] });
+        expect(result).toMatchObject({ numBins: 7, binStart: -20, binWidth: 40 });
+        // The chart opens up to the end of the bin of plain DCA's retained percentile, 200.
+        expect(result.viewEnd).toBe(220);
+        // The leveraged level's bin 3 holds 130, 110 and 140: 3 of 10, more than any other bin.
+        expect(result.tallestShare).toBe(0.3);
     });
 
-    it('sums an outcome\'s shares to its share of all runs when all its runs are retained', () => {
-        // Every Ruin run (50, 60, 100) is retained: 3 of 10. Profit's 500 and Sucker's 900 aren't.
-        const result = runStats({ wealth: WEALTH, twins: TWINS });
-        expect(sum(result.ruin)).toBeCloseTo(0.3, 12);
-        // All bars together: the 8 retained runs of 10.
-        expect(sum([...result.ruin, ...result.sucker, ...result.profit, ...result.skull])).toBeCloseTo(0.8, 12);
-    });
-
-    it('bins plain DCA\'s twins on the same edges, leaving out those outside them', () => {
-        // 90, 110 and 100 in the second bin; 140 and 150 in the third; 210 in the last.
-        // 40 is below the edges and 300, 400 and 1000 above: they count nowhere.
-        const result = runStats({ wealth: WEALTH, twins: TWINS });
-        expect(result.dca).toEqual([0, 0.3, 0.2, 0.1]);
-    });
-
-    it('calls every survivor Sucker and gives no DCA shares without a twin', () => {
-        // The benchmark: 120 and 170 are Sucker now.
-        const result = runStats({ wealth: WEALTH });
-        expect(result.counts).toEqual({ ruin: 3, sucker: 7, profit: 0, skull: 0 });
-        expect(result.ruin).toEqual([0.2, 0.1, 0, 0]);
-        expect(result.sucker).toEqual([0, 0.1, 0.2, 0.2]);
-        expect(result.profit).toEqual([0, 0, 0, 0]);
-        expect(result.dca).toEqual([0, 0, 0, 0]);
-    });
-
-    it('calls net worth at or below zero 💀, out of Ruin, and bins its shares after Profit\'s', () => {
-        const result = runStats({
-            wealth: [100, 50, 1, 120, 200],
-            debt: [100, 60, 0, 0, 0],
-            twins: [100, 50, 30, 130, 150]
+    it('gives each outcome\'s share of all runs per bin', () => {
+        const { levels: [plainDca, leveraged] } = runStats({ levels: [PLAIN_DCA, LEVERAGED] });
+        const none = [0, 0, 0, 0, 0, 0, 0];
+        // Plain DCA can't beat itself: its survivors are Sucker.
+        expect(plainDca.counts).toEqual({ ruin: 4, sucker: 6, profit: 0, skull: 0 });
+        expect(plainDca.shares).toEqual({
+            ruin: [0, 0.2, 0.2, 0, 0, 0, 0],
+            sucker: [0, 0, 0, 0.2, 0.1, 0.1, 0],
+            profit: none,
+            skull: none
         });
-        expect(result.counts).toEqual({ ruin: 1, sucker: 1, profit: 1, skull: 2 });
-        // Survival is neither 💀 nor Ruin: 2 of 5.
-        expect(result.survivalRate).toBe(40);
-        expect(result.binMin).toBe(-10);
-        expect(result.binMax).toBe(120);
-        expect(result.skull).toEqual([0.4, 0, 0, 0]);
-        expect(result.ruin).toEqual([0.2, 0, 0, 0]);
-        expect(result.sucker).toEqual([0, 0, 0, 0.2]);
-        expect(result.profit).toEqual([0, 0, 0, 0]);
-        expect(result.dca).toEqual([0, 0.4, 0, 0.2]);
+        expect(leveraged.counts).toEqual({ ruin: 2, sucker: 3, profit: 4, skull: 1 });
+        expect(leveraged.shares).toEqual({
+            ruin: [0, 0.1, 0.1, 0, 0, 0, 0],
+            sucker: [0, 0, 0, 0.2, 0, 0.1, 0],
+            profit: [0, 0, 0, 0.1, 0, 0, 0.1],
+            skull: [0.1, 0, 0, 0, 0, 0, 0]
+        });
+        // All its Ruin runs are in the bins; of all its runs, 500 and 2000 are above them.
+        expect(sum(leveraged.shares.ruin)).toBeCloseTo(0.2, 12);
+        expect(sum(OUTCOMES.flatMap((name) => leveraged.shares[name]))).toBeCloseTo(0.8, 12);
     });
 
-    it('puts every run in the first bin when the retained runs have no spread', () => {
-        // One run, 120 against deposits of 100, equal to its twin: Sucker, and the twin
-        // equals the only edge, so it counts too.
-        const result = runStats({ wealth: [120], twins: [120], retainedPercentile: 95 });
-        expect(result.binMin).toBe(120);
-        expect(result.binMax).toBe(120);
-        expect(result.sucker).toEqual([1, 0, 0, 0]);
-        expect(result.ruin).toEqual([0, 0, 0, 0]);
-        expect(result.dca).toEqual([1, 0, 0, 0]);
+    it('draws plain DCA\'s outline the same whatever the other levels are', () => {
+        const alone = runStats({ levels: [PLAIN_DCA] });
+        // Alone, the bins start at plain DCA's lowest run, 40, in (20, 60], and end at 200's.
+        expect(alone).toMatchObject({ numBins: 5, binStart: 20, binWidth: 40, viewEnd: 220 });
+        expect(alone.dca).toEqual([0.2, 0.2, 0.2, 0.1, 0.1]);
+        // Beside the leveraged level: the same shares in the same bins, one bin more on each side.
+        expect(runStats({ levels: [PLAIN_DCA, LEVERAGED] }).dca).toEqual([0, 0.2, 0.2, 0.2, 0.1, 0.1, 0]);
+    });
+
+    it('takes the width from the deposits when plain DCA\'s runs have no spread', () => {
+        // Deposits of 100 over 4 bins: 25 wide. 120 is in (100, 125], 160 in (150, 175].
+        const result = runStats({ levels: [[120, 120], [160, 160]] });
+        expect(result).toMatchObject({ numBins: 3, binStart: 100, binWidth: 25, viewEnd: 125, tallestShare: 1 });
+        expect(result.dca).toEqual([1, 0, 0]);
+        expect(result.levels[1].shares.profit).toEqual([0, 0, 1]);
+    });
+
+    it('widens every bin when a level reaches too far to draw', () => {
+        // Plain DCA's bins would be 25 wide; from 120 to 2,120 that is 81 of them. With 10 at
+        // most, the width is 2,000 / 10 = 200: 120 is in (100, 300], 2,120 in (2,100, 2,300].
+        const result = runStats({ levels: [[120, 120], [2120, 2120]], maxHistogramBins: 10 });
+        expect(result).toMatchObject({ numBins: 11, binStart: 100, binWidth: 200, viewEnd: 300 });
+        expect(result.levels[1].shares.profit).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
     });
 });
 
 describe('stats.wasm outcomes and summary', () => {
-    it('deflates final wealth and the twins by inflation before judging them', () => {
+    it('calls net worth at or below zero 💀, and just above it Ruin', () => {
+        const { levels: [, leveraged] } = runStats({ levels: [[90, 90, 90, 120, 150], [0, -10, 1, 110, 200]] });
+        // 110 < 120 is Sucker; 200 > 150 is Profit. Survival is neither 💀 nor Ruin: 2 of 5.
+        expect(leveraged.counts).toEqual({ ruin: 1, sucker: 1, profit: 1, skull: 2 });
+        expect(leveraged.survivalRate).toBe(40);
+    });
+
+    it('deflates final wealth by inflation before judging it', () => {
         // Prices double over 12 months (100% inflation, so every division by 2 is exact), against
         // real deposits of 100:
-        //   nominal  twin   real  real twin  outcome
-        //       200   100    100         50  Ruin (equal to the deposits: not survival)
-        //       202   200    101        100  Profit (a twin left nominal, 200, would make it Sucker)
-        //       204   206    102        103  Sucker
+        //   nominal  plain DCA   real  real plain DCA  outcome
+        //       200        100    100              50  Ruin (equal to the deposits: not survival)
+        //       202        200    101             100  Profit
+        //       204        206    102             103  Sucker
         // Judged in nominal dollars, all three would survive.
-        const result = runStats({
-            wealth: [200, 202, 204],
-            twins: [100, 200, 206],
+        const { levels: [, leveraged] } = runStats({
+            levels: [[100, 200, 206], [200, 202, 204]],
             months: 12,
             inflation: 1,
             retainedPercentile: 100
         });
-        expect(result.counts).toEqual({ ruin: 1, sucker: 1, profit: 1, skull: 0 });
-        expect(result.survivalRate).toBeCloseTo(200 / 3, 9);
-        // The median of three, and the histogram's edges, in real dollars.
-        expect(result.median).toBe(101);
-        expect(result.binMin).toBe(100);
-        expect(result.binMax).toBe(102);
+        expect(leveraged.counts).toEqual({ ruin: 1, sucker: 1, profit: 1, skull: 0 });
+        expect(leveraged.survivalRate).toBeCloseTo(200 / 3, 9);
+        expect(leveraged.median).toBe(101);
     });
 
-    it('takes the median and the survival rate over every run, whatever their order', () => {
-        // The ten runs, highest first. Sorted, index i32(10 × 50 / 100) = 5 is the sixth, 150.
-        // 3 are Ruin: 7 of 10 survive. Over the retained 8 alone, the median would be 130
-        // (index 4) and survival 5 of 8.
-        const result = runStats({ wealth: [...WEALTH].reverse(), twins: [...TWINS].reverse() });
-        expect(result.median).toBe(150);
-        expect(result.survivalRate).toBeCloseTo(70, 9);
+    it('takes each level\'s median and survival over every run, whatever their order', () => {
+        // Index i32(10 × 50 / 100) = 5 of the sorted runs is the sixth: 120 and 140.
+        const inOrder = runStats({ levels: [PLAIN_DCA, LEVERAGED] }).levels;
+        const reversed = runStats({ levels: [[...PLAIN_DCA].reverse(), [...LEVERAGED].reverse()] }).levels;
+        [inOrder, reversed].forEach((levels) => {
+            expect(levels.map(({ median }) => median)).toEqual([120, 140]);
+            // Plain DCA: 4 Ruin of 10. Leveraged: 2 Ruin and 1 💀.
+            expect(levels[0].survivalRate).toBeCloseTo(60, 9);
+            expect(levels[1].survivalRate).toBeCloseTo(70, 9);
+        });
+    });
+
+    it('averages each level\'s securities and debt over every market, in real dollars', () => {
+        // Prices double in 12 months. Level 1 holds 300 and owes 60 in month 0, 400 and 100 in
+        // month 12: 200 and 50 in real dollars. Level 0 holds 100, then 220: 110.
+        const held = { 0: { 0: [100, 0], 12: [220, 0] }, 1: { 0: [300, 60], 12: [400, 100] } };
+        const { levels } = runStats({
+            levels: [[220, 220, 220], [300, 300, 300]],
+            totals: (level, month) => held[level][month] ?? [0, 0],
+            months: 12,
+            inflation: 1,
+            batchSize: 2
+        });
+        expect(levels[0].securities[0]).toBeCloseTo(100, 9);
+        expect(levels[0].securities[12]).toBeCloseTo(110, 9);
+        expect(levels[1].securities[0]).toBeCloseTo(300, 9);
+        expect(levels[1].debt[0]).toBeCloseTo(60, 9);
+        expect(levels[1].securities[12]).toBeCloseTo(200, 9);
+        expect(levels[1].debt[12]).toBeCloseTo(50, 9);
+    });
+
+    it('gives the same results in one batch or in several, the last one smaller', () => {
+        const levels = [PLAIN_DCA, LEVERAGED];
+        expect(runStats({ levels, batchSize: 4 })).toEqual(runStats({ levels }));
+    });
+
+    it('refuses to summarise before every batch is in', () => {
+        new Float64Array(stats.memory.buffer, stats.getInputPtr(), 10).set([2, 1, 0, 100, 0, 80, 50, 4, 1000, 1]);
+        stats.prepareStats();
+        stats.addBatch(1);
+        expect(() => stats.runStats()).toThrow('The statistics are missing batches');
     });
 });

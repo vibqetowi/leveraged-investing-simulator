@@ -1,124 +1,139 @@
 /**
- * How many strategy workers the orchestrator runs at once (runLimited,
- * scripts/simulationOrchestrator.js), with fake workers that finish only when a test says so.
+ * How the orchestrator (scripts/simulationOrchestrator.js) shares the batches among its workers,
+ * with fake workers that finish only when a test says so.
  *
- * buildSimulationInputs' 50% maximum gives 21 strategies: plain DCA (0), which runs alone
- * first, then the 20 leveraged ones (1 to 20) under the limit.
+ * 10 markets in batches of 3 are 4 batches: 3, 3, 3 and 1 markets. A fake batch's output is its
+ * own number; maxLTV 0 leaves one level, plain DCA.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildSimulationInputs, loadOrchestrator } from '../helpers/orchestratorHarness.js';
-
-const strategiesUpTo = (last) => Array.from({ length: last + 1 }, (_, index) => index);
 
 // Lets every promise callback already due run, so the orchestrator starts what it is going to.
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-// One month-0 run in stats' output layout, no histogram bins. Its median is the strategy's
-// index, so a test can tell whose result it reads.
-function statsResults(strategyIndex) {
-    const buffer = new Float64Array(16 + 3);
-    buffer[4] = strategyIndex;
-    return buffer;
-}
+// One level over month 0 only, one histogram bin, in stats.wasm's output layout: numBins, binStart,
+// binWidth, viewEnd, tallestShare, plain DCA's share; survival, median, the 4 counts, the 4 shares,
+// the average securities and debt.
+const STATS_OUTPUT = new Float64Array([1, 0, 100, 100, 1, 1, 70, 42, 3, 7, 0, 0, 0.3, 0.7, 0, 0, 10, 0]);
 
-function createFakeWorkers() {
-    const started = []; // strategy indices, in the order they started
-    const alive = new Map(); // strategy index -> its worker, from its start to its terminate()
+function startRun(options = {}) {
+    const workers = [];
     class FakeWorker {
-        postMessage({ strategyIndex }) {
-            this.strategyIndex = strategyIndex;
-            started.push(strategyIndex);
-            alive.set(strategyIndex, this);
+        constructor() {
+            this.messages = [];
+            this.alive = true;
+            workers.push(this);
+        }
+
+        postMessage(message) {
+            this.messages.push(message);
         }
 
         terminate() {
-            alive.delete(this.strategyIndex);
+            this.alive = false;
+        }
+
+        get job() {
+            return this.messages.at(-1);
+        }
+
+        async reply(data) {
+            this.onmessage({ data });
+            await flush();
+        }
+
+        finishBatch() {
+            return this.reply({ success: true, output: new Float64Array([this.job.batch]) });
         }
     }
-    const reply = async (strategyIndex, data) => {
-        alive.get(strategyIndex).onmessage({ data });
+    const alert = vi.fn();
+    const compile = vi.fn(async () => ({}));
+    const run = loadOrchestrator({ alert, WebAssembly: { compile } });
+    const result = run(
+        buildSimulationInputs({ years: 0, maxLTV: 0, simulationCount: 10, marketsPerBatch: 3, ...options.inputs }),
+        { WorkerConstructor: FakeWorker, maxWorkers: options.maxWorkers }
+    );
+    return { workers, alert, compile, result };
+}
+
+const batchesOf = (workers) => workers.map(({ job }) => job.batch);
+
+describe('orchestrator batch queue', () => {
+    it('gives the next batch to whichever worker is free, and the statistics every batch in order', async () => {
+        const { workers, compile, result } = startRun({ maxWorkers: 2 });
         await flush();
-    };
-    return {
-        FakeWorker,
-        started,
-        alive,
-        finish: (strategyIndex) => reply(strategyIndex, {
-            success: true,
-            months: 0,
-            scenarios: 1,
-            statsResults: statsResults(strategyIndex)
-        }),
-        fail: (strategyIndex) => reply(strategyIndex, { success: false, error: 'out of memory' })
-    };
-}
+        // sim.wasm and stats.wasm, compiled once each, handed to both workers before any batch.
+        expect(compile).toHaveBeenCalledTimes(2);
+        expect(workers).toHaveLength(2);
+        workers.forEach(({ messages }) => expect(messages.map(({ type }) => type)).toEqual(['start', 'batch']));
+        expect(batchesOf(workers)).toEqual([0, 1]);
 
-// Starts a calculation and finishes plain DCA's run, so the leveraged strategies are under way.
-// Returns the calculation's promise inside an object: returned bare, it would be awaited here.
-async function startLeveraged(workers, options = {}) {
-    const result = loadOrchestrator()(buildSimulationInputs(), {
-        WorkerConstructor: workers.FakeWorker,
-        ...options
+        // The second worker is the fast one: it takes batches 2 and 3 while batch 0 runs.
+        await workers[1].finishBatch();
+        expect(workers[1].job).toMatchObject({ type: 'batch', batch: 2, marketCount: 3 });
+        await workers[1].finishBatch();
+        // The last batch holds the market left over: 10 − 3 × 3.
+        expect(workers[1].job).toMatchObject({ type: 'batch', batch: 3, marketCount: 1 });
+        await workers[1].finishBatch();
+        expect(batchesOf(workers)[0]).toBe(0);
+        await workers[0].finishBatch();
+
+        // One worker computes the statistics; the other is gone.
+        expect(workers.map(({ alive }) => alive)).toEqual([true, false]);
+        expect(workers[0].job.type).toBe('stats');
+        expect(workers[0].job.outputs.map(([batch]) => batch)).toEqual([0, 1, 2, 3]);
+        await workers[0].reply({ success: true, results: STATS_OUTPUT });
+
+        const { strategies, plainDca, benchmark } = await result;
+        expect(strategies).toHaveLength(1);
+        expect(strategies[0]).toMatchObject({
+            targetLTV: 0,
+            survivalRate: 70,
+            medianWealth: 42,
+            trinaryStats: { ruinCount: 3, ruinPercent: 30, suckerCount: 7, suckerPercent: 70, profitCount: 0, skullCount: 0 },
+            meanSecuritiesPath: [10],
+            meanDebtPath: [0],
+            scenarios: 10
+        });
+        expect(strategies[0].histogram).toMatchObject({
+            numBins: 1, binStart: 0, binWidth: 100, viewEnd: 100, tallestShare: 1, dcaShares: [1]
+        });
+        expect(benchmark).toBe(strategies[0]);
+        expect(plainDca).toMatchObject({ survivalRate: 70, ruinPercent: 30, medianWealth: 42 });
+        expect(workers.every(({ alive }) => !alive)).toBe(true);
     });
-    await flush();
-    expect(workers.started).toEqual([0]);
-    await workers.finish(0);
-    return { result };
-}
 
-describe('orchestrator worker limit', () => {
-    it('runs 3 workers at once at a limit of 3, starts the next when one finishes, and keeps strategy order', async () => {
-        const workers = createFakeWorkers();
-        const { result } = await startLeveraged(workers, { maxWorkers: 3 });
-        expect(workers.started).toEqual(strategiesUpTo(3));
+    it('starts one worker per core when no limit is given, and no more than there are batches', async () => {
+        const cores = navigator.hardwareConcurrency;
+        const many = startRun({ inputs: { simulationCount: cores + 5, marketsPerBatch: 1 } });
+        const few = startRun({ maxWorkers: 32 });
+        await flush();
+        expect(many.workers).toHaveLength(cores);
+        expect(few.workers).toHaveLength(4);
 
-        // The newest always finishes first, so 1 and 2 finish last, out of order. Strategies 4
-        // to 20 each start when one finishes: 17 finishes with 3 alive after each.
-        for (let newest = 3; newest < 20; newest++) {
-            await workers.finish(newest);
-            expect(workers.started).toEqual(strategiesUpTo(newest + 1));
-            expect(workers.alive.size).toBe(3);
+        // Ends both runs, so no time limit outlives the test.
+        for (const { workers, result } of [many, few]) {
+            await workers[0].reply({ success: false, error: 'stopped by the test' });
+            expect(await result).toBeNull();
         }
-        await workers.finish(20);
-        await workers.finish(2);
-        await workers.finish(1);
-
-        const { strategies } = await result;
-        expect(strategies.map((strategy) => strategy.medianWealth)).toEqual(strategiesUpTo(20));
     });
 
-    it('starts all 20 at once when the limit is above 20', async () => {
-        const workers = createFakeWorkers();
-        const { result } = await startLeveraged(workers, { maxWorkers: 32 });
-        expect(workers.started).toEqual(strategiesUpTo(20));
+    it('stops every worker on the first failure, and says what failed', async () => {
+        const { workers, alert, result } = startRun({ maxWorkers: 3 });
+        await flush();
+        await workers[1].reply({ success: false, error: 'out of memory' });
 
-        for (const strategyIndex of strategiesUpTo(20).slice(1)) {
-            await workers.finish(strategyIndex);
-        }
-        expect((await result).strategies).toHaveLength(21);
-    });
-
-    it('runs one worker per core when no limit is given', async () => {
-        const workers = createFakeWorkers();
-        const { result } = await startLeveraged(workers);
-        expect(workers.alive.size).toBe(Math.min(navigator.hardwareConcurrency, 20));
-
-        while (workers.alive.size > 0) {
-            await workers.finish(workers.alive.keys().next().value);
-        }
-        expect((await result).strategies).toHaveLength(21);
-    });
-
-    it('starts no waiting worker after one fails', async () => {
-        const workers = createFakeWorkers();
-        const { result } = await startLeveraged(workers, { maxWorkers: 3 });
-
-        await workers.fail(2);
         expect(await result).toBeNull();
-        // 1 and 3 were already running: they end, and nothing takes their place.
-        await workers.finish(1);
-        await workers.finish(3);
-        expect(workers.started).toEqual(strategiesUpTo(3));
-        expect(workers.alive.size).toBe(0);
+        expect(workers.every(({ alive }) => !alive)).toBe(true);
+        // No batch was handed out after the failure.
+        expect(batchesOf(workers)).toEqual([0, 1, 2]);
+        expect(alert).toHaveBeenCalledExactlyOnceWith('Batch 1: out of memory');
+    });
+
+    it.each([0, 2.5])('refuses %s markets', async (simulationCount) => {
+        const { workers, alert, result } = startRun({ inputs: { simulationCount } });
+        expect(await result).toBeNull();
+        expect(workers).toHaveLength(0);
+        expect(alert).toHaveBeenCalledWith(`The simulation count must be a positive whole number, not ${simulationCount}`);
     });
 });

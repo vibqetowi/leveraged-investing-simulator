@@ -54,7 +54,7 @@ npm run test:watch
 
 The tests include unit, integration, and browser-DOM smoke coverage. They load the committed artifacts in `build/`, so rebuild WebAssembly with `npm run asbuild` before testing changes to files under `assembly/`, and commit the rebuilt `build/` files with them.
 
-Run the performance benchmark, which times the full worker and WASM pipeline on fixed configurations at the production simulation count. It takes minutes, prints each configuration's times beside the last release's when `tests/perf/baseline/` holds them, and writes them to `temp/test-results/benchmark/`:
+Run the performance benchmark, which times the full worker and WASM pipeline on fixed configurations, at the page's 200,000 simulated markets and at 10,000. It can take an hour or more, prints each configuration's times beside the last release's when `tests/perf/baseline/` holds them, and writes them to `temp/test-results/benchmark/`:
 
 ```bash
 npm run perf

@@ -21,6 +21,10 @@ async function instantiate(module, imports = {}) {
       // assembly/stats/getInputPtr() => usize
       return exports.getInputPtr() >>> 0;
     },
+    getBatchPtr() {
+      // assembly/stats/getBatchPtr() => usize
+      return exports.getBatchPtr() >>> 0;
+    },
     getOutputPtr() {
       // assembly/stats/getOutputPtr() => usize
       return exports.getOutputPtr() >>> 0;
@@ -42,7 +46,10 @@ async function instantiate(module, imports = {}) {
 export const {
   memory,
   getInputPtr,
+  getBatchPtr,
   getOutputPtr,
+  prepareStats,
+  addBatch,
   runStats,
 } = await (async url => instantiate(
   await (async () => {

@@ -238,17 +238,16 @@ describe('CopywritingHelpers', () => {
         const react = vi.fn();
         appWindow.Plotly = { react };
         const css = (name) => appWindow.getComputedStyle(appDocument.documentElement).getPropertyValue(name).trim();
-        // Four bins from 80 to 160, 20 wide: centres 90, 110, 130 and 150.
+        // Four bins from 80 to 160, 20 wide: centres 90, 110, 130 and 150. Plain DCA's retained
+        // runs end in the third, and the tallest bar of any level is 0.4: one set for both levels.
         const binCentres = [90, 110, 130, 150];
-        // Plain DCA has no twin: stats calls its survivors Sucker, plotted as above deposits.
+        const bins = { numBins: 4, binStart: 80, binWidth: 20, viewEnd: 140, tallestShare: 0.4, dcaShares: [0.3, 0.2, 0.25, 0.2] };
+        // Plain DCA can't beat itself: stats calls its survivors Sucker, plotted as above deposits.
         const benchmark = {
             targetLTV: 0,
             histogram: {
-                numBins: 4,
-                binMin: 80,
-                binMax: 160,
-                shares: { ruin: [0.3, 0.2, 0, 0], sucker: [0, 0, 0.25, 0.2], profit: [0, 0, 0, 0] },
-                dcaShares: [0, 0, 0, 0]
+                ...bins,
+                shares: { ruin: [0.3, 0.2, 0, 0], sucker: [0, 0, 0.25, 0.2], profit: [0, 0, 0, 0] }
             },
             medianWealth: 110,
             expectedWealth: 120,
@@ -262,11 +261,8 @@ describe('CopywritingHelpers', () => {
         const strategy = {
             targetLTV: 0.1,
             histogram: {
-                numBins: 4,
-                binMin: 80,
-                binMax: 160,
-                shares: { ruin: [0.1, 0.2, 0, 0], sucker: [0, 0, 0.1, 0.15], profit: [0, 0, 0.2, 0.2] },
-                dcaShares: [0.25, 0.2, 0.25, 0.2]
+                ...bins,
+                shares: { ruin: [0, 0.1, 0, 0], sucker: [0, 0, 0.1, 0.2], profit: [0, 0, 0.2, 0.2] }
             },
             medianWealth: 110,
             expectedWealth: 115,
@@ -301,7 +297,18 @@ describe('CopywritingHelpers', () => {
         slider.dispatchEvent(new appWindow.Event('input', { bubbles: true }));
 
         expect(histogramCalls()).toHaveLength(2);
-        const leveragedTraces = histogramCalls().at(-1)[1];
+        const [, leveragedTraces, leveragedLayout] = histogramCalls().at(-1);
+        // One view and one scale at both levels, so plain DCA's outline doesn't move: from the
+        // lowest bin to plain DCA's last retained one, and up to 0.4 × 1.05. Dragging scrolls
+        // sideways, never up or down, and the probability shows one decimal.
+        [baselineLayout, leveragedLayout].forEach((layout) => {
+            expect(layout.dragmode).toBe('pan');
+            expect(layout.xaxis.range).toEqual([80, 140]);
+            expect(layout.yaxis.range[0]).toBe(0);
+            expect(layout.yaxis.range[1]).toBeCloseTo(0.42, 12);
+            expect(layout.yaxis.fixedrange).toBe(true);
+            expect(layout.yaxis.tickformat).toBe('.1%');
+        });
         expect(leveragedTraces.map((trace) => trace.name)).toEqual(['Ruin', 'Sucker', 'Profit', 'DCA Benchmark']);
         leveragedTraces.slice(0, 3).forEach((trace) => expect(trace).toMatchObject({ type: 'bar', x: binCentres, width: 20 }));
         expect(leveragedTraces[0].y).toBe(strategy.histogram.shares.ruin);
@@ -326,8 +333,10 @@ describe('CopywritingHelpers', () => {
         const css = (name) => appWindow.getComputedStyle(appDocument.documentElement).getPropertyValue(name).trim();
         const histogram = (skull) => ({
             numBins: 2,
-            binMin: 0,
-            binMax: 100,
+            binStart: 0,
+            binWidth: 50,
+            viewEnd: 100,
+            tallestShare: 0.8,
             shares: { ruin: [0.1, 0], sucker: [0, 0.4], profit: [0, 0.4], skull },
             dcaShares: [0.5, 0.5]
         });

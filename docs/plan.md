@@ -2,29 +2,23 @@
 
 Goal: **release `v1.0.0`, the first version built on the new premise,
 leveraged DCA, whose results keep the page's promise.** The order is the
-shared markets (AD, then AE), then the removal of Claude's credit, then
-the pull request. The page asks one question: given a margin account, a
-monthly budget and a horizon, how do the odds of ruin and of beating DCA
-change as more of each purchase is borrowed (`index.html:61-65`)? The
-code that answers it is on `dev`, with the backend's tests and the
-benchmark you asked for before any pull request. Your instruction
-(2026-12-16) comes next: draw one large set of simulated markets once, and
-vary only the leverage over it. It carries the fix of the histogram defect
-you found. Then the release, and the other commits after it. A
-**simulated market** (one "path") is one made-up history of monthly market
-moves over the whole period, 360 of them at 30 years. The page compares
-each level with plain DCA and judges none (Rule 2,
-[DEVELOPMENT.md, What the project is for](DEVELOPMENT.md#what-the-project-is-for));
-the docs and copy lead the code
-([DEVELOPMENT.md, Design docs lead the code](DEVELOPMENT.md#design-docs-lead-the-code)).
+shared markets (AE), then the removal of Claude's credit, then
+the pull request; the other commits come after it. The page asks one
+question: given a margin account, a monthly budget and a horizon, how do
+the odds of ruin and of beating DCA change as more of each purchase is
+borrowed (`index.html:61-65`)? A **simulated market** is one made-up
+history of monthly market moves over the whole period, 360 of them at 30
+years.
 
-State, checked 2026-12-16: `dev` at `ff24d9d`, pushed, 31 commits ahead of
+State, checked 2026-12-16: `dev` at `b72f2ca`, pushed, 32 commits ahead of
 `origin/main` and 0 behind. The release's pull request, #27, was opened
 before the shared markets joined the release: it still says `v0.4.0`, and
-nothing stops it from being merged early until it is a draft (Your steps).
-Its tests and benchmark passed on `ff24d9d`.
-Uncommitted: AD (`docs/DataFlow.md`, `docs/DEVELOPMENT.md`,
-`docs/architecture-review.md`, this plan). The issues on
+a comment on it says it is on hold until #28 lands.
+Its tests and benchmark passed on `b72f2ca`, which is still the old engine.
+Uncommitted: all of AE (code, tests, benchmark, docs, the rebuilt
+`build/`) and this plan. AE compiles: all three modules in `build/` were
+rebuilt on 2026-12-16 and export what the new code calls. Its tests
+haven't been reported. The issues on
 `dev` close when the release reaches `main` (`temp/gh/pr-release.md`
 lists them). The open work's issues: AE #28 and #20 (its commit closes
 both), AC #29, H #18, J #13, D #12.
@@ -35,13 +29,11 @@ evidence.
 
 ## Commits
 
-- **AD. The design describes one set of markets for every level**: written,
-  uncommitted. Docs only, before the code, as
-  [DEVELOPMENT.md](DEVELOPMENT.md#design-docs-lead-the-code) asks of a
-  feature.
 - **AE. Every level runs on one set of 200,000 markets** (AE.0 to AE.7),
-  #28: next, waiting for `/go AE`. Each market is drawn once and all 21
-  levels run through it; the histogram stops moving with leverage.
+  #28: written and built, uncommitted; waiting for your test run and commit
+  (Your steps). Each
+  market is drawn once and all 21 levels run through it; the histogram
+  stops moving with leverage.
 - **Remove Claude's credit from the history** (no commit of its own):
   after AE, since it needs nothing uncommitted. Claude-Code-Setup's tool
   for it is committed and pushed. Every commit's author is already
@@ -53,10 +45,10 @@ evidence.
   fresh clone under `temp/`, checked before the push. Before the release,
   so that the release isn't rewritten too.
 - **Pull request `dev` into `main`, release `v1.0.0`**: last, after the
-  three above. It is #27, kept as a draft until then, because each push to
-  `dev` runs the benchmark on it and AE needs those times. It is marked
-  ready, then merged, once its checks pass on the rewritten commits and
-  your page checks are done (Your steps).
+  two above. It is #27, kept open until then, because each push to
+  `dev` runs the benchmark on it and AE needs those times. It is merged
+  once its checks pass on the rewritten commits and your page checks are
+  done (Your steps).
 
 After the release:
 
@@ -82,18 +74,23 @@ Nothing: AE is signed off.
 
 ### Now
 
-- Commit and push AD, the shared-markets design
-  (`temp/commit-message-AD.txt`), then type `/go AE` for its code.
-  Committing first keeps the design in a commit of its own.
-- Make #27 a draft, signed in as `vibqetowi`: on its page, right sidebar,
-  under "Reviewers", "Convert to draft"
-  ([GitHub docs](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/changing-the-stage-of-a-pull-request),
-  read 2026-12-16). A draft can't be merged; its checks still run.
+- Run `npm test`: the suite has never been reported on AE's rebuilt
+  `build/`. Paste any failed test to the agent and commit nothing; the fix
+  needs a `/go AE`, then `npm run asbuild` again if it touches `assembly/`.
+- If it passes, commit with `temp/commit-message-AE.txt`, the rebuilt
+  `build/` files included, and push `dev`. CI then runs the tests, and the
+  benchmark on #27. Report a failed job. AE's diff was read for notes of
+  yours on 2026-12-21: none.
+- Commit `.claude/agent-profile.json` and `.claude/settings.json` on their
+  own: `setup-root.ps1`'s refresh (`"projects": []`, the root as an
+  additional directory), not AE's. The history rewrite needs nothing
+  uncommitted.
+- Type `/gh`: the agent replaces the text of #12, #20 and #28 with
+  `temp/gh/12.md`, `20.md` and `28.md`, which make them true. It doesn't
+  wait for the commit, and it doesn't post `landed.md` yet (below).
 
-### After AE's code is written
+### After that push
 
-- Run `npm run asbuild` (AE changes `assembly/`, and the tests load the
-  committed `build/`), then commit and push what that round names.
 - Read the benchmark's times on #27 for 200,000 markets: today's version
   takes 7.2 s for 10,000 at 30 years, on CI's machine. Then time one
   Calculate on your phone. If the wait is too long, the count is one line
@@ -104,10 +101,10 @@ Nothing: AE is signed off.
 - With nothing uncommitted, type `/rm-claude-credit` in a session here,
   and run the force push of `main` and `dev` it gives.
 - Then type `/gh`: the agent posts `temp/gh/landed.md` as a comment on the
-  14 landed issues whose text names `v0.4.0`, a commit hash that an
-  earlier rebase or this rewrite replaces, or a project that has left the
-  long-term plan (#4, #5, #7 to #11, #14, #16, #22 to #26). It waits for
-  the rewrite so that it is posted once.
+  19 landed issues (#4 to #11, #14 to #17, #19, #21 to #26). The text or
+  comments of each name `v0.4.0`, a commit hash that an earlier rebase or
+  this rewrite replaces, or a project that has left the long-term plan. It
+  waits for the rewrite so that it is posted once.
 
 Checks of what has landed, on the page (`npm run dev`), before the
 release; tell me which fail:
@@ -137,8 +134,8 @@ release; tell me which fail:
   `temp/gh/pr-release.md`, which lists the chart width fix and the shared
   markets, and doesn't credit Claude. The agent's `gh` account only has READ
   on this repo, and you opened #27.
-- Click "Ready for review" in #27's merge box, then merge it with a merge
-  commit, once both its jobs pass on the rewritten commits. After the
+- Merge #27 with a merge commit, once both its jobs pass on the rewritten
+  commits. After the
   merge, check in Actions that "Deploy Jekyll …" ran after Tests on
   `main`, then tag `v1.0.0`. `package.json` already says 1.0.0.
 
@@ -155,12 +152,12 @@ release; tell me which fail:
 
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
-| Scope | The release holds what is on `dev`, plus AD and AE; AC, H, J, D and I come after it. | [x] | Your instructions: only the critical path goes in a release (2026-12-14), and the shared markets go in now (2026-12-16). J.1's bug (crash risk counted twice) is in the live v0.3.0 too, so releasing without it makes nothing worse. | |
+| Scope | The release holds what is on `dev`, plus AE; AC, H, J, D and I come after it. | [x] | Your instructions: only the critical path goes in a release (2026-12-14), and the shared markets go in now (2026-12-16). J.1's bug (crash risk counted twice) is in the live v0.3.0 too, so releasing without it makes nothing worse. | |
 | Version | The release is `v1.0.0`, not `v0.4.0`. | [x] | Your suggestion (2026-12-16), and I agree: the simulator now tests a different strategy (borrowing a share of each purchase, instead of holding the portfolio at a set LTV), so its results can't be compared with 0.x's. One cost: J, after the release, moves every number on the page again, so the release text keeps its Known limitation. | |
 | AE.0 | The markets are split among workers, one per core, in batches of 1,000; a worker draws a market once and runs all 21 levels through it (diagrams AE1 and AE2). | [x] | Your answer: the workers are there to divide the markets among the cores. Batches instead of one equal share each, because cores run at different speeds: a fast one takes more batches, and the results are the same whatever the number of cores. | |
 | AE.1 | The engine draws each market once and runs every level through it. | [x] | Your instruction. Plain DCA is then the 0% level in the same market, so the copy of it each level carries today goes. | |
 | AE.2 | One statistics step for all levels, with one set of histogram bins sized from plain DCA; the figures nothing reads go. | [x] | The bins: bug fix, the cause of the moving outline. The unread figures are #20's, which was to land with this. | |
-| AE.3 | Workers stay alive across batches, and the WASM is compiled once. | [x] | Follows: starting a worker per batch would cost more than the batch. Findings 1 and 2 of the [review](architecture-review.md). | |
+| AE.3 | Workers stay alive across batches, and the WASM is compiled once. | [x] | Follows: starting a worker per batch would cost more than the batch. | |
 | AE.4 | All levels' results show together, and the first failure stops every worker. | [x] | Follows from AE.0. The message shown while only plain DCA was ready has nothing left to say; its lines are in AE in full. | |
 | AE.5 | 200,000 markets per Calculate, each run at all 21 levels. | [x] | Your answer, down from 300,000. | |
 | AE.6 | The chart opens on plain DCA's range at every level, at one scale, and scrolls sideways to what lies beyond. | [x] | Your answer: the scaling stays the same and the graph only scrolls. | |
@@ -188,11 +185,22 @@ release; tell me which fail:
 
 The design is `docs/DataFlow.md`: the code is made true to it.
 
-**Today**, checked at `c0c87a4`: 21 workers, one per level, each draw the
+**Written and built 2026-12-16, uncommitted, tests not reported.** Beyond
+the items' text:
+
+- The histogram has at most about 5,000 bins (`config.js`,
+  `MAX_HISTOGRAM_BINS`); past that every bin widens, at every level.
+  Without it, a volatility close to zero gives plain DCA almost no spread,
+  and the bins as narrow, so a leveraged level would need hundreds of
+  thousands of them.
+- The orchestrator's unused `onPerfTrace` hook and the worker's timings
+  are gone: the code they measured was replaced.
+
+**Before AE**, checked at `c0c87a4` (the line numbers in this section are
+that commit's): 21 workers, one per level, each draw the
 same 10,000 markets again from one seed
 (`scripts/simulationOrchestrator.js:180-205`), so 210,000 draws for 10,000
-markets. Each worker writes about 450 MB
-([review](architecture-review.md), section 7). Measured on CI's machine
+markets. Each worker writes about 450 MB. Measured on CI's machine
 (run 49853974430, 10 runs each): 7.2 s at 30 years, 11.2 s at 50.
 
 **Why it is split by market.** Workers can share memory only on a
@@ -247,7 +255,9 @@ unmeasured. The benchmark settles it before the release (Your steps).
 - AE.1 `assembly/index.ts`, `assembly/math.ts`, `assembly/contracts.ts`: a
   run takes a batch number and every level's LTV schedule. It seeds the
   generator from the run's seed and the batch number (`Math.seedRandom`,
-  [AssemblyScript 0.27.37](https://raw.githubusercontent.com/AssemblyScript/assemblyscript/v0.27.37/std/assembly/math.ts)),
+  [AssemblyScript 0.27.37](https://raw.githubusercontent.com/AssemblyScript/assemblyscript/v0.27.37/std/assembly/math.ts),
+  read 2026-12-16: it takes an `i64` and sets the generator's whole
+  state, so it can be called again before each batch),
   so results don't depend on how many cores ran it. `PROVIDERS` holds the
   market models; the account step is one function. The twin and the
   per-month recording go. Output: final net worth per market and level,
@@ -289,7 +299,7 @@ unmeasured. The benchmark settles it before the release (Your steps).
   `tests/perf/pipeline.bench.js` times 10,000 markets too, to compare with
   today, and takes fewer samples at 200,000: its 10 could run past its time
   limit. Docs: the README, `docs/architecture-review.md`.
-- AE.6 and AE.7, the chart: below. Rebuild `build/` (your step).
+- AE.6 and AE.7, the chart: below.
 
 #### The histogram (AE.6, AE.7)
 
@@ -338,7 +348,11 @@ flowchart LR
   Custom mode, a level that piles most runs into a few bins flattens the
   others. Tests: `tests/unit/copywritingHelpers.test.js`, the same view
   and probability range at two levels whose own ranges differ, and
-  sideways dragging on.
+  sideways dragging on. In Plotly, dragging zooms by default: scrolling is
+  `dragmode: 'pan'`, with `fixedrange` on the probability axis
+  ([layout](https://plotly.com/javascript/reference/layout/) and
+  [y axis](https://plotly.com/javascript/reference/layout/yaxis/)
+  references, read 2026-12-16; the page loads Plotly 2.27.0).
 
   ```mermaid
   flowchart LR
@@ -352,10 +366,10 @@ flowchart LR
 ### AC. Leveraged minus plain DCA, market by market (AC.1, AC.2)
 
 What is compared market by market today: Sucker and Profit
-(`assembly/stats.ts:168-175`), each run against plain DCA in its own
+(`assembly/stats.ts`, `outcomeOf`), each run against plain DCA in its own
 market. One market gives one final figure per account, so there is nothing
 to average within a market. What isn't: the impact line, which subtracts
-plain DCA's median from the level's (`scripts/calculatorHandler.js:369-370`).
+plain DCA's median from the level's (`scripts/calculatorHandler.js:353-358`).
 The two medians can come from different markets, and the median of the
 differences is another number. For the mean the two ways agree exactly.
 
@@ -401,13 +415,13 @@ flowchart LR
 ### H. Merton inputs reach the engine (H.1 to H.3, H.5)
 
 - H.1 `assembly/contracts.ts`: `CONFIG_JUMP_LAMBDA`, `CONFIG_JUMP_MU`,
-  `CONFIG_JUMP_SIGMA` (12 to 14, the next free indices: 11 is
+  `CONFIG_JUMP_SIGMA` (11 to 13, the next free indices: 10 is
   `CONFIG_MIN_EQUITY_TO_BORROW`);
-  `scripts/simulationWorker.js` (`marshalInputs`) writes them;
+  `scripts/simulationWorker.js` (`runBatch`) writes them;
   `scripts/calculatorHandler.js` reads the three inputs (Standard mode:
   `MERTON_PARAMS_DEFAULTS`, `config.js:70`);
-  `scripts/simulationOrchestrator.js` passes them through.
-- H.2 `assembly/math.ts:45`: `simulateMertonJumpFactor` (today a 1/96
+  `scripts/simulationOrchestrator.js` (`buildRequest`) passes them through.
+- H.2 `assembly/math.ts:46`: `simulateMertonJumpFactor` (today a 1/96
   chance of a uniform −15% to −30% drop) takes λ (per year), μ and σ:
   each month a jump arrives with probability `1 − e^(−λ/12)`, its factor
   `exp(μ + σ·Z)`. Rebuild `build/` (your step).
@@ -466,8 +480,8 @@ H's Merton default mean jump is set by J.2 (Wu's fit), not here.
 ### J. The market model's defaults and the jump overlay (J.1 to J.4)
 
 What holds today: the engine uses the growth and volatility inputs as
-the GBM's own drift and volatility (`assembly/math.ts:38`) and applies
-the jump factor on top (`math.ts:44-49`). With the defaults 12.64% and
+the GBM's own drift and volatility (`assembly/math.ts:39`) and applies
+the jump factor on top (`sim_gbm_merton_const_const`, `math.ts:68`). With the defaults 12.64% and
 13.75% (`config.js:45-46`) the whole model's expected return is about
 10.3% and its volatility about 16.6%, annual, nominal (modelled: the
 other session's arithmetic, `temp/survival-rate-report.md`, section 2).
@@ -568,9 +582,9 @@ gives 60% LTV, buying 61.9%.
 - D.1 `config.js`, `index.html`, `scripts/calculatorHandler.js`: the
   "Discretionary Reserve (% of Monthly Budget)" input, default 0, with
   its tooltip; the worker marshals it into a new `CONFIG_*` index
-  (`assembly/contracts.ts`; the next free index after H's 12 to 14).
+  (`assembly/contracts.ts`; the next free index after H's 11 to 13).
   Tests: default and range.
-- D.2 `assembly/math.ts`: before `applyMarginCall` sells, the reserve
+- D.2 `assembly/math.ts`: before `marginCallSale` is sold, the reserve
   repays only what the call needs, up to its cap. Tests: the sale shrinks
   by the reserve; at 0% nothing changes.
 - D.3 `assembly/math.ts`: the reserve is used that month only.
@@ -587,7 +601,7 @@ flowchart LR
     subgraph Keep["Fits the question (keep, planned)"]
         K1["leveraged DCA step order: implemented"]
         K2["reserve: D"]
-        K3["plain DCA in the same market: implemented, AE reshapes it"]
+        K3["plain DCA in the same market: implemented"]
         K4["Merton parameters: H"]
         K5["schedules, providers by integer: implemented"]
     end
@@ -600,7 +614,7 @@ flowchart LR
 ```
 
 - I.1 `docs/DataFlow.md`: the review's verdicts of sections 2 to 4 and 6.
-  Those of sections 1 and 7 are in AD.
+  It already has those of sections 1 and 7.
 - I.2 `docs/DataFlow.md`: each section and table row says Implemented,
   Planned (with its commit) or Long-term; `docs/long_term_plan.md` gets
   one project for the market models (GARCH first, since volatility

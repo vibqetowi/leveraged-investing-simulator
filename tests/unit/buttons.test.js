@@ -87,13 +87,14 @@ describe('Button firing', () => {
             months: 360
         });
         expect(inputs.simulationCount).toBe(window.UI_CONSTANTS.SIMULATION_COUNT);
+        expect(inputs.marketsPerBatch).toBe(window.UI_CONSTANTS.MARKETS_PER_BATCH);
         expect(inputs).not.toHaveProperty('baselineSimulationCount');
         expect(inputs.numStrategies).toBe(window.UI_CONSTANTS.NUM_STRATEGIES - 1);
         expect(inputs.statsConfig).toEqual({
             retainedPercentile: window.UI_CONSTANTS.WEALTH_PERCENTILES.retained,
             medianPercentile: window.UI_CONSTANTS.WEALTH_PERCENTILES.median,
-            highPercentile: window.UI_CONSTANTS.WEALTH_PERCENTILES.high,
-            histogramBins: window.UI_CONSTANTS.HISTOGRAM_BINS
+            histogramBins: window.UI_CONSTANTS.HISTOGRAM_BINS,
+            maxHistogramBins: window.UI_CONSTANTS.MAX_HISTOGRAM_BINS
         });
     });
 

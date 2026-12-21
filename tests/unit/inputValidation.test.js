@@ -30,7 +30,7 @@ describe('Calculate input validation', () => {
         expect(app.runSimulationWithAdapter).not.toHaveBeenCalled();
     });
 
-    // The longest period is 50 years (config.js deriveMaxSimulationYears).
+    // The longest period is 50 years (config.js SIMULATION_YEARS_LIMIT).
     it('blocks a Simulation Period above 50 years, and says so', async () => {
         for (const id of VALIDATED_FIELD_IDS) {
             document.getElementById(id).value = '10';

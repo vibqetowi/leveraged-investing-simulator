@@ -201,10 +201,10 @@ What a round runs before it ends (CLAUDE.md PROCEDURE-4):
 | WASM build | `npm run asbuild` | that `assembly/` compiles; only when `assembly/` changed |
 
 There is no linter or formatter. The benchmark (`npm run perf`) is not a
-check: it takes minutes and its numbers depend on the machine.
+check: it can take an hour or more and its numbers depend on the machine.
 
 `.claude/agent-profile.json` lists `npm test` (exactly that form), but
-Claude-Code-Setup's allowlist hook refuses it (checked 2026-12-11), so the
+Claude-Code-Setup's allowlist hook refuses every `npm` command, so the
 suite runs in CI and locally by the user. `npm run asbuild` is not listed, because it
 rewrites the committed `build/` files: after an `assembly/` change it is a
 step for the user.

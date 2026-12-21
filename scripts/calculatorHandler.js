@@ -222,19 +222,7 @@ async function runSimulation() {
 
     try {
         console.log('[Script] Calling runSimulationWithAdapter()...');
-        const slider = document.getElementById('strategySlider');
-        const results = await runSimulationWithAdapter(getSimulationInputs(), {
-            onBaselineComplete: (partialResults) => {
-                console.log('[Script] Baseline (Tier 1) completed early');
-                simulationResults = partialResults;
-                // Render baseline immediately
-                displayResults(partialResults, { isPartial: true });
-                // Lock slider while remaining math executes in background
-                if (slider) {
-                    slider.disabled = true;
-                }
-            }
-        });
+        const results = await runSimulationWithAdapter(getSimulationInputs());
         console.log('[Script] Results received from adapter:', results);
         
         if (!results) {
@@ -246,14 +234,9 @@ async function runSimulation() {
         simulationResults = results;
         console.log('[Script] Results stored globally, strategies count:', results.strategies.length);
         
-        // Re-enable slider when full simulation finishes
-        if (slider) {
-            slider.disabled = false;
-        }
-        
         // Display results (histogram and strategic report)
         console.log('[Script] Calling displayResults with full results object');
-        displayResults(results, { isPartial: false });
+        displayResults(results);
         console.log('[Script] displayResults completed');
         
         return results;
@@ -311,12 +294,13 @@ function getSimulationInputs() {
         minEquityToBorrow,
         maxLTV,
         simulationCount: UI_CONSTANTS.SIMULATION_COUNT,
+        marketsPerBatch: UI_CONSTANTS.MARKETS_PER_BATCH,
         numStrategies: UI_CONSTANTS.NUM_STRATEGIES - 1,
         statsConfig: {
             retainedPercentile: UI_CONSTANTS.WEALTH_PERCENTILES.retained,
             medianPercentile: UI_CONSTANTS.WEALTH_PERCENTILES.median,
-            highPercentile: UI_CONSTANTS.WEALTH_PERCENTILES.high,
-            histogramBins: UI_CONSTANTS.HISTOGRAM_BINS
+            histogramBins: UI_CONSTANTS.HISTOGRAM_BINS,
+            maxHistogramBins: UI_CONSTANTS.MAX_HISTOGRAM_BINS
         },
         providerId: currentMode === 'custom' ? resolveProviderId() : STANDARD_MODE_DEFAULTS.SIMULATOR.id,
         months
@@ -330,7 +314,7 @@ function hasSkullOutcomes(strategy) {
     return (strategy?.trinaryStats?.skullPercent ?? 0) > 0;
 }
 
-function updateSummary(strategyIndex, isPartial = false) {
+function updateSummary(strategyIndex) {
     if (!simulationResults) return;
     
     const strategy = simulationResults.strategies[strategyIndex];
@@ -347,7 +331,7 @@ function updateSummary(strategyIndex, isPartial = false) {
     const medianRealWealth = strategy.medianWealth ?? 0;
     const survivalRate = strategy.survivalRate ?? 0;
 
-    // Plain DCA on the levels' paths (simulationOrchestrator.js plainDcaFigures):
+    // Plain DCA in the levels' own markets (simulationOrchestrator.js readResults):
     // every level's figures are shown beside these.
     const plainDca = strategy.plainDca ?? simulationResults.plainDca;
 
@@ -357,7 +341,7 @@ function updateSummary(strategyIndex, isPartial = false) {
             ? `<p class="plain-dca-summary">${CopywritingHelpers.getPlainDcaSummary(plainDca.ruinPercent, plainDca.survivalRate)}</p>`
             : '';
         summaryBox.innerHTML = `${plainDcaLine}<div class="box box--info" style="margin-bottom: 1rem;">
-            <strong>${isPartial ? '⏳ Background Processing:' : 'Results Ready:'}</strong> ${isPartial ? CopywritingHelpers.getBaselineProgressMessage() : CopywritingHelpers.getResultsReadyMessage()}
+            <strong>Results Ready:</strong> ${CopywritingHelpers.getResultsReadyMessage()}
            </div>`;
         return;
     }
@@ -411,7 +395,7 @@ function renderSecuritiesDebtChart(strategyIndex) {
     if (!simulationResults || typeof Plotly === 'undefined') return;
 
     const strategy = simulationResults.strategies[strategyIndex];
-    // Plain DCA's average on the levels' paths (simulationOrchestrator.js plainDcaFigures).
+    // Plain DCA's average in the levels' own markets (simulationOrchestrator.js readResults).
     const plainDca = strategy?.plainDca ?? simulationResults.plainDca;
     const loanDetails = simulationResults.loanDetails;
     if (!strategy || !plainDca || !strategy.meanSecuritiesPath || !strategy.meanDebtPath || !plainDca.meanSecuritiesPath) return;
@@ -472,11 +456,10 @@ function renderSecuritiesDebtChart(strategyIndex) {
  * Display Results and Initialize Interactive Elements
  * @param {Object} results - Full results object from adapter {strategies, loanDetails, benchmark}
  */
-function displayResults(results, options = {}) {
+function displayResults(results) {
     console.log('[DisplayResults] Called with results:', results);
     simulationResults = results;
-    const isPartial = options.isPartial ?? results.isPartial ?? false;
-    
+
     const data = results.strategies;
     const loanDetails = results.loanDetails;
     const presentValue = loanDetails.initialEquity;
@@ -491,11 +474,10 @@ function displayResults(results, options = {}) {
         slider.min = 0;
         slider.max = Math.max(0, data.length - 1);
         slider.value = targetIndex;
-        slider.disabled = isPartial;
     }
 
     updateSliderPills(targetIndex);
-    updateSummary(targetIndex, isPartial);
+    updateSummary(targetIndex);
     
     // Show results div FIRST so Plotly can calculate proper dimensions
     document.getElementById('results').classList.add('is-visible');
@@ -756,7 +738,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // stats.wasm bins and classifies (strategy.histogram: each outcome's share of all runs per
-// bin, and plain DCA's on the same bins); the chart draws its arrays as they are.
+// bin, and plain DCA's, on one set of bins for every level); the chart draws its arrays as they are.
 function renderHistogram(strategyIndex) {
     if (!simulationResults || typeof Plotly === 'undefined') return;
     const strategy = simulationResults.strategies[strategyIndex];
@@ -775,13 +757,10 @@ function renderHistogram(strategyIndex) {
     const ruinOpacity = Number(styles.getPropertyValue('--md-chart-ruin-opacity').trim());
     const outcomeOpacity = Number(styles.getPropertyValue('--md-chart-outcome-opacity').trim());
 
-    const { numBins, binMin, binMax, shares, dcaShares } = strategy.histogram;
-    const binWidth = (binMax - binMin) / numBins;
-    const binCentres = Array.from({ length: numBins }, (_, bin) => binMin + (bin + 0.5) * binWidth);
-    // With no spread every run is in the first bin; Plotly then picks the bar's width.
+    const { numBins, binStart, binWidth, viewEnd, tallestShare, shares, dcaShares } = strategy.histogram;
+    const binCentres = Array.from({ length: numBins }, (_, bin) => binStart + (bin + 0.5) * binWidth);
     const bar = (y, name, opacity, color) => ({
-        x: binCentres, y, type: 'bar', name, opacity, marker: { color },
-        ...(binWidth > 0 ? { width: binWidth } : {})
+        x: binCentres, y, type: 'bar', name, opacity, marker: { color }, width: binWidth
     });
 
     const traces = isBaseline
@@ -806,8 +785,15 @@ function renderHistogram(strategyIndex) {
         title: `Final Real Wealth (Strategy ${strategyIndex + 1})`,
         barmode: 'stack',
         bargap: 0,
-        xaxis: { title: 'Final Real Wealth (Today\'s Purchasing Power)', tickformat: '$,.0f' },
-        yaxis: { title: 'Probability', tickformat: '.0%' },
+        // The same view and scale at every level, so plain DCA's outline never moves: dragging
+        // sideways scrolls to the bins beyond it. 5% of headroom above the tallest bar.
+        dragmode: 'pan',
+        xaxis: {
+            title: 'Final Real Wealth (Today\'s Purchasing Power), drag sideways to scroll',
+            tickformat: '$,.0f',
+            range: [binStart, viewEnd]
+        },
+        yaxis: { title: 'Probability', tickformat: '.1%', range: [0, tallestShare * 1.05], fixedrange: true },
         margin: { t: 64, b: 72, l: 72, r: 24 },
         autosize: true
     }, { responsive: true, displaylogo: false });

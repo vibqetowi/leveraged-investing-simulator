@@ -215,26 +215,26 @@ that place each block. The percentiles and the bin count are defined in
 
 **Histogram:** every level is counted in one set of bins, so plain DCA's outline is the same at every level.
 
-- **Width:** plain DCA's range, from its lowest run to its retained percentile, over the bin count. When that range is zero, total real deposits over the bin count.
-- **Edges:** one edge is at total real deposits, so no bin mixes Ruin with survivors.
+- **Width:** plain DCA's range, from its lowest run to its retained percentile, over the bin count. When that range is zero, total real deposits over the bin count. When a level reaches so far that all levels' range would need more than `MAX_HISTOGRAM_BINS` (5,000, `config.js`) at that width, as when volatility is close to zero, every bin widens until it doesn't.
+- **Edges:** one edge is at total real deposits, and a bin holds its upper edge, so no bin mixes Ruin with survivors.
 - **Extent:** the bins continue at that width down to the lowest run of any level, and up to the highest retained percentile of any level. A run above the last bin is counted in none.
 - **Values:** per level and bin, each outcome's share of all the level's runs (not of that outcome's runs). Plain DCA's outline is level 0's shares, added up over its outcomes.
 
-The chart stacks the shares as they are; it neither bins nor classifies. It opens on the same view at every level: from the lowest bin to plain DCA's retained percentile, with a probability axis that fits the tallest bar or outline of any level. Dragging it sideways scrolls to what lies beyond.
+The chart stacks the shares as they are; it neither bins nor classifies. It opens on the same view at every level: from the lowest bin to the one holding plain DCA's retained percentile, with a probability axis that fits the tallest bar or outline of any level. Dragging it sideways scrolls to what lies beyond.
 
 ### simulationWorker.js
 
-Lives for a whole Calculate and answers two messages, on modules the orchestrator compiled.
+Lives for a whole Calculate. Its first message hands it the modules the orchestrator compiled and what every batch shares (inputs, seed, schedules); then it answers two messages.
 
 **Run a batch:**
 
-1. Supply the batch number, seed, config and schedules to sim.wasm.
+1. Supply the batch number, its market count, the seed, config and schedules to sim.wasm.
 2. Run the batch: all its markets, all months, all levels.
 3. Return the batch's output, moved rather than copied.
 
 **Compute the statistics** (one worker, once every batch is in):
 
-1. Place every batch's output in stats.wasm, in batch order.
+1. Place every batch's output in stats.wasm, in batch order, one at a time: it keeps the final net worths and adds up the monthly totals.
 2. Run stats and return all levels' results.
 
 ### simulationOrchestrator.js

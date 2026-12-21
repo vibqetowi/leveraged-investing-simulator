@@ -24,68 +24,45 @@ async function instantiate(module, imports = {}) {
   const { exports } = await WebAssembly.instantiate(module, adaptedImports);
   const memory = exports.memory || imports.env.memory;
   const adaptedExports = Object.setPrototypeOf({
-    runOscillator_gbm(state, config, month) {
-      // assembly/math/runOscillator_gbm(~lib/staticarray/StaticArray<f64>, ~lib/staticarray/StaticArray<f64>, i32) => f64
-      state = __retain(__lowerStaticArray(__setF64, 4, 3, state, Float64Array) || __notnull());
+    runOscillator_gbm(config) {
+      // assembly/math/runOscillator_gbm(~lib/staticarray/StaticArray<f64>) => f64
       config = __lowerStaticArray(__setF64, 4, 3, config, Float64Array) || __notnull();
-      try {
-        return exports.runOscillator_gbm(state, config, month);
-      } finally {
-        __release(state);
-      }
+      return exports.runOscillator_gbm(config);
     },
-    runJump_none(state, config, month) {
-      // assembly/math/runJump_none(~lib/staticarray/StaticArray<f64>, ~lib/staticarray/StaticArray<f64>, i32) => f64
-      state = __retain(__lowerStaticArray(__setF64, 4, 3, state, Float64Array) || __notnull());
+    runJump_merton(config) {
+      // assembly/math/runJump_merton(~lib/staticarray/StaticArray<f64>) => f64
       config = __lowerStaticArray(__setF64, 4, 3, config, Float64Array) || __notnull();
-      try {
-        return exports.runJump_none(state, config, month);
-      } finally {
-        __release(state);
-      }
+      return exports.runJump_merton(config);
     },
-    runJump_merton(state, config, month) {
-      // assembly/math/runJump_merton(~lib/staticarray/StaticArray<f64>, ~lib/staticarray/StaticArray<f64>, i32) => f64
-      state = __retain(__lowerStaticArray(__setF64, 4, 3, state, Float64Array) || __notnull());
+    sim_gbm_none_const_const(config) {
+      // assembly/math/sim_gbm_none_const_const(~lib/staticarray/StaticArray<f64>) => f64
       config = __lowerStaticArray(__setF64, 4, 3, config, Float64Array) || __notnull();
-      try {
-        return exports.runJump_merton(state, config, month);
-      } finally {
-        __release(state);
-      }
+      return exports.sim_gbm_none_const_const(config);
+    },
+    sim_gbm_merton_const_const(config) {
+      // assembly/math/sim_gbm_merton_const_const(~lib/staticarray/StaticArray<f64>) => f64
+      config = __lowerStaticArray(__setF64, 4, 3, config, Float64Array) || __notnull();
+      return exports.sim_gbm_merton_const_const(config);
     },
     getSimulationMethod(providerId) {
-      // assembly/math/getSimulationMethod(i32) => (~lib/staticarray/StaticArray<f64>, ~lib/staticarray/StaticArray<f64>, f64, f64, i32) => void
+      // assembly/math/getSimulationMethod(i32) => (~lib/staticarray/StaticArray<f64>) => f64
       return __liftInternref(exports.getSimulationMethod(providerId) >>> 0);
     },
-    initializeLeveragedDCAState(state, config, targetLTV) {
-      // assembly/math/initializeLeveragedDCAState(~lib/staticarray/StaticArray<f64>, ~lib/staticarray/StaticArray<f64>, f64) => void
-      state = __retain(__lowerStaticArray(__setF64, 4, 3, state, Float64Array) || __notnull());
+    initialDebt(config, purchasingLTV) {
+      // assembly/math/initialDebt(~lib/staticarray/StaticArray<f64>, f64) => f64
       config = __lowerStaticArray(__setF64, 4, 3, config, Float64Array) || __notnull();
-      try {
-        exports.initializeLeveragedDCAState(state, config, targetLTV);
-      } finally {
-        __release(state);
-      }
+      return exports.initialDebt(config, purchasingLTV);
     },
-    sim_gbm_none_const_const(state, config, monthlyDeposit, targetLTV, month) {
-      // assembly/math/sim_gbm_none_const_const(~lib/staticarray/StaticArray<f64>, ~lib/staticarray/StaticArray<f64>, f64, f64, i32) => void
-      state = __retain(__lowerStaticArray(__setF64, 4, 3, state, Float64Array) || __notnull());
+    runAccountStep(securities, debts, level, config, marketFactor, monthlyDeposit, purchasingLTV) {
+      // assembly/math/runAccountStep(~lib/staticarray/StaticArray<f64>, ~lib/staticarray/StaticArray<f64>, i32, ~lib/staticarray/StaticArray<f64>, f64, f64, f64) => void
+      securities = __retain(__lowerStaticArray(__setF64, 4, 3, securities, Float64Array) || __notnull());
+      debts = __retain(__lowerStaticArray(__setF64, 4, 3, debts, Float64Array) || __notnull());
       config = __lowerStaticArray(__setF64, 4, 3, config, Float64Array) || __notnull();
       try {
-        exports.sim_gbm_none_const_const(state, config, monthlyDeposit, targetLTV, month);
+        exports.runAccountStep(securities, debts, level, config, marketFactor, monthlyDeposit, purchasingLTV);
       } finally {
-        __release(state);
-      }
-    },
-    sim_gbm_merton_const_const(state, config, monthlyDeposit, targetLTV, month) {
-      // assembly/math/sim_gbm_merton_const_const(~lib/staticarray/StaticArray<f64>, ~lib/staticarray/StaticArray<f64>, f64, f64, i32) => void
-      state = __retain(__lowerStaticArray(__setF64, 4, 3, state, Float64Array) || __notnull());
-      config = __lowerStaticArray(__setF64, 4, 3, config, Float64Array) || __notnull();
-      try {
-        exports.sim_gbm_merton_const_const(state, config, monthlyDeposit, targetLTV, month);
-      } finally {
-        __release(state);
+        __release(securities);
+        __release(debts);
       }
     },
   }, exports);
@@ -158,12 +135,12 @@ export const {
   simulateGeometricBrownianMotionMonthlyGrowthFactor,
   simulateMertonJumpFactor,
   runOscillator_gbm,
-  runJump_none,
   runJump_merton,
-  getSimulationMethod,
-  initializeLeveragedDCAState,
   sim_gbm_none_const_const,
   sim_gbm_merton_const_const,
+  getSimulationMethod,
+  initialDebt,
+  runAccountStep,
 } = await (async url => instantiate(
   await (async () => {
     const isNodeOrBun = typeof process != "undefined" && process.versions != null && (process.versions.node != null || process.versions.bun != null);

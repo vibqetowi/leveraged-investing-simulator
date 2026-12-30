@@ -136,12 +136,11 @@ describe('CopywritingHelpers', () => {
     });
 
     it('renders baseline summary without 3-zone outcome grid for base case (0% LTV) and renders outcome grid for leveraged strategy', () => {
-        // Plain DCA's median is 50,000 over its own 20,000 runs and 52,000 on the levels' paths.
+        // Plain DCA's median (52,000) differs from the 0% level's (50,000), to show which is read.
         const plainDca = { survivalRate: 92, ruinPercent: 2, medianWealth: 52000, meanSecuritiesPath: [0, 1, 2], scenarios: 10000 };
         const benchmark = {
             targetLTV: 0,
             medianWealth: 50000,
-            expectedWealth: 60000,
             survivalRate: 92,
             totalDeposits: 190000,
             trinaryStats: { ruinPercent: 2, suckerPercent: 28, profitPercent: 70 },
@@ -188,15 +187,15 @@ describe('CopywritingHelpers', () => {
         // The page compares each level with plain DCA and judges none: no verdict box.
         expect(dynamicSummary.querySelector('.result-verdict')).toBeNull();
         expect(dynamicSummary.textContent).not.toContain('Simulation results');
-        // The impact line compares medians on the same paths: 75,000 against plain DCA's 52,000
-        // on the levels' paths, not its 50,000 over its own runs nor its mean (60,000).
+        // The impact line compares medians on the same paths: 75,000 against plain DCA's 52,000,
+        // not the 0% level's 50,000.
         expect(dynamicSummary.innerHTML).toContain('+$23,000');
         expect(dynamicSummary.innerHTML).toContain('median of $52,000');
     });
 
     it('shows plain DCA\'s ruin and survival on the shared paths at 0% and beside each level', async () => {
         const { window: appWindow, document: appDocument } = await loadApp();
-        // The benchmark's own 20,000 scenarios survive 93%; on the levels' 10,000 paths, 94%.
+        // Plain DCA's survival (94%) differs from the 0% level's (93%), to show which is read.
         const plainDca = { survivalRate: 94, ruinPercent: 6, scenarios: 10000 };
         const benchmark = {
             targetLTV: 0,
@@ -228,7 +227,7 @@ describe('CopywritingHelpers', () => {
             loanDetails: { initialEquity: 10000, monthlyBudget: 500, inflationRate: 0.035, years: 1, months: 1 }
         });
 
-        // At 0% the level is plain DCA: its figures are the shared paths', not its own 20,000's.
+        // At 0% the level is plain DCA: the page shows plain DCA's figures, not the level's.
         const summary = appDocument.getElementById('dynamicSummary');
         expect(summary.querySelector('.plain-dca-summary').textContent).toContain('6.0%');
         expect(summary.querySelector('.plain-dca-summary').textContent).toContain('94.0%');
@@ -267,7 +266,6 @@ describe('CopywritingHelpers', () => {
                 shares: { ruin: [0.3, 0.2, 0, 0], sucker: [0, 0, 0.25, 0.2], profit: [0, 0, 0, 0] }
             },
             medianWealth: 110,
-            expectedWealth: 120,
             survivalRate: 50,
             totalDeposits: 100,
             trinaryStats: { ruinPercent: 50, suckerPercent: 25, profitPercent: 25 },
@@ -282,7 +280,6 @@ describe('CopywritingHelpers', () => {
                 shares: { ruin: [0, 0.1, 0, 0], sucker: [0, 0, 0.1, 0.2], profit: [0, 0, 0.2, 0.2] }
             },
             medianWealth: 110,
-            expectedWealth: 115,
             survivalRate: 50,
             totalDeposits: 100,
             trinaryStats: { ruinPercent: 50, suckerPercent: 25, profitPercent: 25 },
@@ -412,12 +409,11 @@ describe('CopywritingHelpers', () => {
         // The charts update in place: this Plotly has react and no newPlot.
         const react = vi.fn();
         appWindow.Plotly = { react };
-        // Plain DCA's average securities on the levels' paths, beside its own runs' [10000, 10500].
+        // Plain DCA's average securities differ from the 0% level's, to show which are read.
         const plainDca = { survivalRate: 50, ruinPercent: 50, medianWealth: 11000, meanSecuritiesPath: [10000, 10400], scenarios: 10000 };
         const benchmark = {
             targetLTV: 0,
             medianWealth: 11000,
-            expectedWealth: 11500,
             survivalRate: 50,
             totalDeposits: 10500,
             trinaryStats: { ruinPercent: 50, suckerPercent: 0, profitPercent: 50 },
@@ -428,7 +424,6 @@ describe('CopywritingHelpers', () => {
         const strategy = {
             targetLTV: 0.1,
             medianWealth: 13000,
-            expectedWealth: 12000,
             survivalRate: 50,
             totalDeposits: 10500,
             trinaryStats: { ruinPercent: 50, suckerPercent: 0, profitPercent: 50 },
@@ -461,7 +456,7 @@ describe('CopywritingHelpers', () => {
             'Average Debt',
             'Real Deposits'
         ]);
-        // Plain DCA's line is its average on the levels' paths, not over its own runs.
+        // Plain DCA's line is plain DCA's average, not the 0% level's.
         expect(wealthTraces[1].y).toEqual([10000, 10400]);
         // Real deposits: 10,000, then 10,000 + 500 after one month.
         expect(wealthTraces[3].y).toEqual([10000, 10500]);

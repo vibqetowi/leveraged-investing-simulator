@@ -8,6 +8,12 @@ exclude:
   - assembly/
   - asconfig.json
   - docs/
+  - tests/
+  - tools/
+  - vitest.config.js
+  - vitest-report.json
+  - vitest-summary.json
+  - CLAUDE.md
   - LICENCE
   - README.md
   - .gitignore

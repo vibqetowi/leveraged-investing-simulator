@@ -2,23 +2,21 @@
 
 Goal: **release `v1.0.0`, the first version built on the new premise,
 leveraged DCA, whose results keep the page's promise.** What the release
-needs is on `dev`; what is left is GitHub's text, your page checks and
-the merge. The page asks one question: given a margin account, a monthly
+needs is on `dev`, but for AG; what is left is AG's commit, CI's run,
+your page checks and the merge. The page asks one question: given a margin account, a monthly
 budget and a horizon, how do the odds of ruin and of beating DCA change
 as more of each purchase is borrowed (`index.html:61-65`)? A **simulated
 market** is one made-up history of monthly market moves over the whole
 period, 360 of them at 30 years.
 
-State, checked 2026-12-30: `dev` at `4b91663` (the dev dependencies
-pinned, #32), one commit ahead of `origin/dev` (`ffd0172`): not pushed.
-Uncommitted: AF (`index.html`, `scripts/calculatorHandler.js`,
-`tests/unit/copywritingHelpers.test.js`) and this plan; message in
-`temp/commit-message.txt`. The tests have run on neither: CI's run on the
-push is the first on `jsdom` 31.3.0 with the new
-`tests/helpers/loadApp.js`, whose `window.eval` inside `beforeParse` is
-unverified until then. The release's pull request, #27, passed both its
-jobs, `test` and `performance`, at `ffd0172`; its text covers #30 and #32.
-J's three source files (the survival report, Wu's and Hanson & Westman's PDFs) are no
+State, checked 2026-12-30: `dev` at `630f0c9` (the borrowing rate shown,
+#30), pushed (equal to `origin/dev`). CI's runs on it and on `4b91663`
+(the dev dependencies pinned, #32) were queued: they are the first on
+`jsdom` 31.3.0 with the new `tests/helpers/loadApp.js`, whose
+`window.eval` inside `beforeParse` is unverified until they pass. The
+release's pull request, #27, is open; its text covers #30 and #32.
+Uncommitted: AG, written but for the files your commit step deletes, and
+this plan; message in `temp/commit-message.txt`. J's three source files (the survival report, Wu's and Hanson & Westman's PDFs) are no
 longer in `temp/`; what J uses of them is written out in J.
 
 **The wait at 200,000 markets, measured:** 28 to 61 s at 30 years and 46
@@ -27,15 +25,13 @@ to 100 s at 50, depending on CI's machine
 
 ## Commits
 
-- **AF. Fill in the borrowing rate in the page's assumptions** (AF.1,
-  AF.2), #30: written, uncommitted, untested until CI runs on the push.
+- **AG. Remove dead code and trim the deployed site** (AG.1 to AG.3),
+  #31: written, uncommitted, untested; lands before the release.
 - **Pull request `dev` into `main`, release `v1.0.0`**: #27, next, once
-  AF is pushed, its checks pass and your page checks are done.
+  AG is pushed, its checks pass and your page checks are done.
 
 After the release:
 
-- **AG. Remove dead code and trim the deployed site** (AG.1 to AG.3),
-  #31: first after the release; signed off.
 - **AC. Leveraged minus plain DCA, market by market** (AC.1, AC.2), #29:
   after AG; signed off. AC.2's chart title and Outputs line come
   for your sign-off before its `/go`.
@@ -58,9 +54,13 @@ Nothing.
 
 ### Now
 
-- Commit AF and push: the push takes the dependency commit (`4b91663`)
-  with it, and CI runs the tests on both. A failure is the next fix,
-  before the release.
+- Commit and push AG: `git rm` of `scripts/simulationWorkerNode.js` and
+  the five `build/math.*` files, which the agent can't delete, then its
+  edits.
+- Type `/gh`: #27's text gets the line closing #31 (written in
+  `temp/gh/pr-release.md`), and #31's "Lands after the release" goes.
+- Wait for #27's two CI jobs. A failure is the next fix, before the
+  release.
 - In `.claude/agent-profile.json`, which only you may write, replace
   `commands` and `interpreters`, which the hooks no longer read, with
   `"checks": ["npm test"]`. A `/test` then runs the suite; today it has
@@ -106,7 +106,9 @@ release; tell me which fail:
   request and copy its JSON files into `tests/perf/baseline/`. They
   land with the next commit. A difference of up to about 2 times against
   them can be the machine's alone ([gap audit](gap-audit.md), 3).
-- `/go AG`, then AC, then H, with `npm run asbuild` after each of the
+- After the deploy, `/tests/helpers/loadApp.js` and `/CLAUDE.md` on the
+  live site answer 404 (AG.3).
+- `/go AC`, once its wording is signed off, then H, with `npm run asbuild` after each of the
   last two (AC changes `assembly/stats.ts`, H
   `assembly/math.ts`; the tests load the committed `build/`).
 
@@ -117,9 +119,7 @@ release; tell me which fail:
 | Count | The release keeps 200,000 markets per Calculate. | [x] | Your answer: keep it. You gave it on a figure of 35 s at 30 years; other CI runs of the same code took up to 61 s (above). Lowering it is one line of `config.js` (`SIMULATION_COUNT`); the wait scales with it. | |
 | Scope | The release holds what is on `dev`; AC, H, J, D and I come after it. | [x] | Your instructions: only the critical path goes in a release. J.1's bug (crash risk counted twice) is in the live v0.3.0 too, so releasing without it makes nothing worse. | |
 | Version | The release is `v1.0.0`, not `v0.4.0`. | [x] | The simulator now tests a different strategy (borrowing a share of each purchase, instead of holding the portfolio at a set LTV), so its results can't be compared with 0.x's. J, after the release, moves every number on the page again, so the release text keeps its Known limitation. | |
-| AF.1 | The Standard Mode "Borrowing Rate" line shows its prime rate, spread and total. | [x] | Bug fix (AF in full). | |
-| AF.2 | AF lands before the release. | [x] | Your answer. The live page has had the blanks since v0.2.0; the fix is small and rebuilds no WASM. | |
-| AG | Dead code goes, and tests, tools and `CLAUDE.md` leave the deployed site, right after the release. | [x] | Your answer. Before H, which rebuilds `build/`: without `math.*` there is less to rebuild. No number on the page changes. | |
+| AG | Dead code goes, and tests, tools and `CLAUDE.md` leave the deployed site, before the release. | [x] | Your instruction. Before H, which rebuilds `build/`: without `math.*` there is less to rebuild. No number on the page changes. | |
 | AC.1 | The results' impact line gives the median of each market's difference, leveraged minus plain DCA, instead of the difference of the two medians. | [x] | Your answer: build both. It is the one leverage figure on the page that isn't worked out market by market. The line says today that it compares two medians, so it isn't false and needn't hold the release. The wording is in AC in full. | |
 | AC.2 | A chart of each market's difference, leveraged minus plain DCA, with $0 marked. | [x] | Your answer: build both. The histogram can't show which leveraged run goes with which plain DCA run; this chart shows only that. | |
 | J.4 | Wu's fitted jumps as the Standard mode's Merton defaults (J4-A): λ 0.2029, μ −0.0560, σ 0.0886. | [x] | Your answer. H moves before J. | |
@@ -139,34 +139,23 @@ release; tell me which fail:
 
 ## The items in full
 
-### AF. Fill in the borrowing rate in the page's assumptions (AF.1, AF.2)
-
-Written, uncommitted. `index.html:448` reused the ids of the input
-tooltips (`index.html:238`, `:245`), and the page fills only the first
-element of an id (`getElementById`), so the line's three figures stayed
-empty. Found by reading the code; not looked at in a browser. No other id
-repeats in `index.html` or the copy the scripts insert.
-
-- AF.1 `index.html:448`: the ids are `prime-rate-assumptions`,
-  `spread-rate-assumptions` and `interest-rate-assumptions`;
-  `scripts/calculatorHandler.js:619-621` fills them. No wording changed.
-  Tests: `tests/unit/copywritingHelpers.test.js`: no id appears twice in
-  the page, and the three figures are 6%, 1% and 7%.
-
 ### AG. Remove dead code and trim the deployed site (AG.1 to AG.3)
 
-- AG.1 Delete `scripts/simulationWorkerNode.js`: the tests use
-  `tests/helpers/simulationWorkerNode.js`, which has diverged from it.
-  Delete the `summaryCurrentLtv` lines of `updateSummary`
-  (`scripts/calculatorHandler.js:325`), whose element `index.html`
-  doesn't have. Tests: `tests/unit/copywritingHelpers.test.js` loses its
-  `expectedWealth` values and 20,000-scenario comments, which describe
-  nothing in `scripts/` any more.
-- AG.2 Delete `asbuild:math` (`package.json`) and `build/math.*`, which
-  nothing loads. Docs: the README's Production step 4, `build/README.md`
-  and `docs/architecture-review.md`, section 6.
-- AG.3 `_config.yml`: exclude `tools/`, `tests/`, `CLAUDE.md`,
-  `vitest.config.js` and the two root `vitest-*.json` reports.
+Written, uncommitted, but for the deletions, which are in your commit
+step. Read before deleting, at `630f0c9`: the worker is an older copy of
+the test helper and nothing imports it; `build/math.*` is `asc`'s output
+from `assembly/math.ts`, and nothing loads it.
+
+- AG.1 `scripts/simulationWorkerNode.js`: deleted by your step.
+  `updateSummary` (`scripts/calculatorHandler.js`) no longer looks for
+  `summaryCurrentLtv`. `tests/unit/copywritingHelpers.test.js`: no
+  `expectedWealth` values, and no comment on plain DCA's separate runs.
+- AG.2 `package.json`: no `asbuild:math`. `build/math.*`: deleted by your
+  step. The README's Production step 4, `build/README.md` and
+  `docs/architecture-review.md`, section 6, follow.
+- AG.3 `_config.yml` excludes `tools/`, `tests/`, `CLAUDE.md`,
+  `vitest.config.js` and the two root `vitest-*.json` reports. Checked
+  only by the next deploy.
 
 ### AE. Why the defaults show no 💀 (evidence for the 💀 page check)
 

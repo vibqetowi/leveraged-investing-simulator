@@ -78,7 +78,7 @@ The live site is deployed by GitHub Pages: when the Tests workflow passes on a p
 
 3. Configure the host to serve `index.html` and to return the correct MIME type for `.wasm` files, preferably `application/wasm`.
 
-4. Open the deployed HTTPS URL and run a calculation. Check the browser console and Network panel for successful loads of the worker scripts and `build/sim.wasm` and `build/stats.wasm`. The math models in `assembly/math.ts` are compiled into `sim.wasm`; `build/math.wasm`, built by `npm run asbuild:math`, is not loaded by the browser.
+4. Open the deployed HTTPS URL and run a calculation. Check the browser console and Network panel for successful loads of the worker scripts and `build/sim.wasm` and `build/stats.wasm`. The math models in `assembly/math.ts` are compiled into `sim.wasm`.
 
 Do not deploy only the source files under `assembly/`; the browser loads the compiled files from `build/`.
 

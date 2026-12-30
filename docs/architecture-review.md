@@ -88,8 +88,7 @@ LTV (#9); how it's built is the doc's.
 | `stats.wasm` | matches, but for the percentage-point difference beside plain DCA, which `copywritingHelper.js` works out (`getPlainDcaComparison`) | the code is better: it subtracts the two shares as rounded for display, so the three figures shown agree (I) |
 | `simulationWorker.js` | matches | keep |
 | `simulationOrchestrator.js` | matches | keep |
-| `calculatorHandler.js` | matches; also writes to a `summaryCurrentLtv` element `index.html` doesn't have (dead) | dead code: [plan](plan.md), AG |
-| `math.wasm` | not in the doc; built by `asbuild:math`, loaded by nothing | [plan](plan.md), AG |
+| `calculatorHandler.js` | matches | keep |
 
 ## 7. Memory
 

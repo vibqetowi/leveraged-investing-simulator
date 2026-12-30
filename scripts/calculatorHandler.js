@@ -322,11 +322,7 @@ function updateSummary(strategyIndex) {
     
     const currentLtvPercent = Number((strategy.targetLTV ?? 0) * 100);
     const isBaseCase = strategyIndex === 0 || currentLtvPercent === 0;
-    const summaryLtvSpan = document.getElementById('summaryCurrentLtv');
-    if (summaryLtvSpan) {
-        summaryLtvSpan.textContent = `${currentLtvPercent.toFixed(1)}%`;
-    }
-    
+
     const summaryBox = document.getElementById('dynamicSummary');
     const medianRealWealth = strategy.medianWealth ?? 0;
     const survivalRate = strategy.survivalRate ?? 0;

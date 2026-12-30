@@ -14,10 +14,10 @@
     "perf": "vitest bench --run"
   },
   "devDependencies": {
-    "assemblyscript": "^0.27.37",
-    "jsdom": "^25.0.1",
-    "vite": "^8.3.6",
-    "vitest": "^5.1.0"
+    "assemblyscript": "0.27.37",
+    "jsdom": "31.3.0",
+    "vite": "8.4.5",
+    "vitest": "5.1.0"
   },
   "type": "module"
 }

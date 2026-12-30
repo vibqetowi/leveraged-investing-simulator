@@ -88,8 +88,8 @@ LTV (#9); how it's built is the doc's.
 | `stats.wasm` | matches, but for the percentage-point difference beside plain DCA, which `copywritingHelper.js` works out (`getPlainDcaComparison`) | the code is better: it subtracts the two shares as rounded for display, so the three figures shown agree (I) |
 | `simulationWorker.js` | matches | keep |
 | `simulationOrchestrator.js` | matches | keep |
-| `calculatorHandler.js` | matches; also writes to a `summaryCurrentLtv` element `index.html` doesn't have (dead) | dead code: [long-term project 2](long_term_plan.md) |
-| `math.wasm` | not in the doc; built by `asbuild:math`, loaded by nothing | [long-term project 2](long_term_plan.md) |
+| `calculatorHandler.js` | matches; also writes to a `summaryCurrentLtv` element `index.html` doesn't have (dead) | dead code: [plan](plan.md), AG |
+| `math.wasm` | not in the doc; built by `asbuild:math`, loaded by nothing | [plan](plan.md), AG |
 
 ## 7. Memory
 
@@ -105,9 +105,24 @@ markets, 21 levels and batches of 1,000:
 No run's months are stored, and no buffer has a fixed size, so neither the
 market count nor the period is capped by one.
 
+## 8. Time
+
+One Calculate at 200,000 markets and 21 levels, on the Standard mode's
+inputs: wall-clock time in the benchmark (`npm run perf`, simulated
+workload), on CI's machines, 2026-12-21. The simulator's code was the same
+in the three runs.
+
+| CI run | 30 years | 50 years |
+| --- | --- | --- |
+| 50833068673 (fastest) | 28 s | 46 s |
+| 50833065263 | 36 s | 61 s |
+| 50844413768 (slowest) | 61 s | 100 s |
+
+The spread is the machines', so one run's time is no measure of the code
+([gap audit](gap-audit.md), 3).
+
 ## What this review doesn't settle
 
-- The time a run takes at 200,000 markets: the benchmark's
-  (`npm run perf`), not read yet.
+- The time on a visitor's own machine: not measured.
 - The browser's actual memory use. The tab's memory, watched during a run,
   would settle it: a step for the user, if wanted.

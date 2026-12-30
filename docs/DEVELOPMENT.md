@@ -113,7 +113,8 @@ technical.
   an opinion is said as "I" (§5.3.4).
 - **💀 is a surprise, by the author's choice.** Outputs, before the
   calculator, defines Ruin, Sucker and Profit and doesn't announce 💀
-  (net worth at or below zero), nor give the number of categories. 💀
+  (net worth at or below zero at the end of the period; an earlier
+  wipe-out that deposits repay doesn't count), nor give the number of categories. 💀
   first appears in the results, defined on its own card, shown only for
   a level that has 💀 outcomes.
 
@@ -183,7 +184,7 @@ on purpose ([build/README.md](../build/README.md)).
 
 ## Read
 
-Besides CLAUDE.md TRUTH-3's table:
+Besides the table of CLAUDE.md's section 3:
 
 | Read | When |
 | --- | --- |
@@ -203,11 +204,11 @@ What a round runs before it ends (CLAUDE.md PROCEDURE-4):
 There is no linter or formatter. The benchmark (`npm run perf`, [README](../README.md#testing)) is not a
 check: it is slow and its numbers depend on the machine.
 
-`.claude/agent-profile.json` lists `npm test` (exactly that form), but
-Claude-Code-Setup's allowlist hook refuses every `npm` command, so the
-suite runs in CI and locally by the user. `npm run asbuild` is not listed, because it
-rewrites the committed `build/` files: after an `assembly/` change it is a
-step for the user.
+The agent runs the suite only under a `/test`, which runs what
+`.claude/agent-profile.json` lists as `checks`. It lists none yet, so the
+suite runs in CI and locally by the user. `npm run asbuild` stays out of
+it, because it rewrites the committed `build/` files: after an
+`assembly/` change it is a step for the user.
 
 ## Branches and releases
 
@@ -262,16 +263,18 @@ flowchart LR
 - **Language:** JavaScript (ES modules, `"type": "module"` in `package.json`)
   in the browser and Node; AssemblyScript 0.27 (`assembly/`, compiled by
   `asc` with `asconfig.json`) for the WASM modules.
-- **Node:** the minimum is in the README's Requirements, set by Vitest 5.
+- **Node:** the minimum is in the README's Requirements, set by jsdom 31.
   Both workflows pin Node 26. Node and npm are installed on this machine
   (`C:\Program Files\nodejs`): Node v26.13.0 (2026-11-09); npm's version is
   unchecked.
-- **Dependencies:** dev-only, in `package.json` and `package-lock.json`:
-  `assemblyscript` 0.27, `vite` 8 (dev server), `vitest` 5 and `jsdom` 25
-  (tests). Plotly is loaded from a CDN by `index.html`.
+- **Dependencies:** dev-only: `assemblyscript`, `vite` (dev server),
+  `vitest` and `jsdom` (tests). `package.json` pins each at its exact
+  version, and `package-lock.json` pins every package they bring in, with
+  no `overrides`. `.npmrc` (`save-exact`) keeps a later `npm install
+  <package>` exact. A version moves only in a commit that changes both
+  files, after `npm test` and `npm audit`. Plotly and Font Awesome are loaded from CDNs by `index.html`.
 - **Browser:** any with WebAssembly and Web Worker support.
-- **Agent profile:** `.claude/agent-profile.json` names no interpreter, and
-  lists one command, `npm test`.
+- **Agent profile:** `.claude/agent-profile.json` ([Checks](#checks)).
 
 ## Generated files
 
@@ -324,21 +327,17 @@ branch protection or required checks, by choice (Branches and releases).
 
 ## GitHub accounts
 
-git and `gh` act as two different accounts here, and the user doesn't
-switch `gh` between them (their decision, 2026-12-21):
-
 - **git** pushes as `vibqetowi`, the owner, through the SSH host alias
   `github-personal` in `origin`'s URL.
-- **`gh`** acts as the work account `minh-granitemfo`, which has READ on
-  this repo. Observed on 2026-12-21: it comments on issues, and edits
-  the issues it opened (every issue from #4 to #29), but GitHub refuses
-  it an edit of a pull request `vibqetowi` opened (#27). By GitHub's READ
-  role it can't merge, close or label (not tried).
+- **`gh`** acts as whichever account its session gives it: `gh auth
+  status` names it, and `gh repo view --json viewerPermission` says what
+  it may do. The agent reads both before a write.
+  - As `vibqetowi`, through `GH_TOKEN`, it has ADMIN and edits any issue
+    or pull request. That token can't read project boards.
+  - As the work account `minh-granitemfo` it has READ: it comments, and
+    edits the issues it opened (#4 to #29). What needs more, such as a
+    pull request's text, the agent writes to `temp/gh/`, and the user
+    pastes it on GitHub's web page, signed in as `vibqetowi`.
 
-So a `gh` write that needs more than READ (a pull request's title or
-text, a label, an issue opened by `vibqetowi`) is done by the user in
-GitHub's web page, signed in as `vibqetowi`: the agent writes the text to
-`temp/gh/` and says where to paste it. It never gives a `gh auth switch`.
-A pull request the agent opens with `gh pr create` is opened by
-`minh-granitemfo`, which can then edit it; whether READ may open one
-here is unchecked.
+The agent never gives a `gh auth switch`: the user doesn't switch
+accounts by hand.

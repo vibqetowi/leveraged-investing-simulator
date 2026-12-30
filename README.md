@@ -6,7 +6,7 @@ This is an educational tool, not financial, investment, legal, or tax advice. Th
 
 ## Requirements
 
-- Node.js 22.12 or newer (Vitest 5 requires `^22.12.0 || ^24.0.0 || >=26.0.0`; Vite 8 requires 20.19 or newer)
+- Node.js 22.22.2 or newer in version 22, 24.15 or newer in version 24, or 26 and up (jsdom 31, which the tests use, requires `^22.22.2 || ^24.15.0 || >=26.0.0`)
 - npm
 - A modern browser with WebAssembly and Web Worker support
 - Vite for local development, installed by `npm install`
@@ -54,7 +54,7 @@ npm run test:watch
 
 The tests include unit, integration, and browser-DOM smoke coverage. They load the committed artifacts in `build/`, so rebuild WebAssembly with `npm run asbuild` before testing changes to files under `assembly/`, and commit the rebuilt `build/` files with them.
 
-Run the performance benchmark, which times the full worker and WASM pipeline on fixed configurations, at the page's 200,000 simulated markets and at 10,000. It took about 10 minutes on CI's machine (2026-12-21) and takes longer on a slower one, prints each configuration's times beside the last release's when `tests/perf/baseline/` holds them, and writes them to `temp/test-results/benchmark/`:
+Run the performance benchmark, which times the full worker and WASM pipeline on fixed configurations, at the page's 200,000 simulated markets and at 10,000. It took between about 8 and 16 minutes on CI's machines (five runs, 2026-12-21), prints each configuration's times beside the last release's when `tests/perf/baseline/` holds them, and writes them to `temp/test-results/benchmark/`:
 
 ```bash
 npm run perf

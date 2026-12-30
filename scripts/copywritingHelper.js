@@ -31,7 +31,72 @@ function formatPercentage(value) {
     return `${percentageFormatter.format(numberOr(value))}%`;
 }
 
+// Every text that depends on whether amounts are nominal (inflation at 0) or real (above it):
+// `page` by the id of the element it fills, `outcomes` by outcome, `results` for the summary and
+// the charts. getAmountTexts picks the set.
+const AMOUNT_TEXTS = {
+    nominal: {
+        page: {
+            'amounts-survival': 'Percentage of scenarios ending strictly above total deposits, shown beside plain DCA\'s. The monthly deposit stays the same for the whole period, and all amounts are nominal: not adjusted for inflation.',
+            'amounts-wealth': 'Final wealth of every scenario, ruined ones included, up to the 95th percentile, against plain DCA with the same monthly budget.',
+            'amounts-budget-label': 'Monthly Budget ($)',
+            'amounts-budget-tooltip': 'Monthly investment budget. The simulator deposits the same amount every month.',
+            'amounts-initial-deposit': 'Starting capital injected at the start.',
+            'amounts-method-deposit': 'The deposit is the same amount every month.',
+            'amounts-step4-heading': 'Calculate Final Wealth',
+            'amounts-step4-text': 'For each scenario, final wealth is the final net worth (securities − debt), in nominal dollars.',
+            'amounts-step4-formula': 'Final Wealth = Securities − Debt',
+            'amounts-step4-comparison': 'Total deposits equal the initial equity plus the monthly budget multiplied by the number of months. All survival, ruin, and outperformance comparisons use final wealth against these deposits.'
+        },
+        outcomes: {
+            ruin: 'Ended with net worth above zero but at or below total deposits (lost money).',
+            sucker: 'Ended above total deposits, but at or below plain DCA in the same simulated market.',
+            profit: 'Ended above total deposits and above plain DCA in the same simulated market.'
+        },
+        results: {
+            medianWealth: 'median wealth',
+            histogramTitle: 'Final Nominal Wealth',
+            histogramAxis: 'Final Nominal Wealth (Not Adjusted for Inflation)',
+            depositsLine: 'Deposits',
+            averagesAxis: 'Nominal value ($)'
+        }
+    },
+    real: {
+        page: {
+            'amounts-survival': 'Percentage of scenarios ending strictly above total real deposits, shown beside plain DCA\'s. Deposits escalate with inflation (the monthly budget is entered in today\'s dollars), and all wealth values are expressed in today\'s purchasing power.',
+            'amounts-wealth': 'Final real wealth of every scenario, ruined ones included, up to the 95th percentile, against plain DCA with the same real monthly budget.',
+            'amounts-budget-label': 'Inflation-Adjusted Monthly Budget ($)',
+            'amounts-budget-tooltip': 'Monthly investment budget, entered in today\'s purchasing power. The simulator automatically escalates this deposit with inflation each month, so the real monthly contribution stays constant throughout the simulation.',
+            'amounts-initial-deposit': 'Starting capital injected at the start, in today\'s purchasing power.',
+            'amounts-method-deposit': 'Deposits escalate with the inflation rate so that the real monthly contribution remains constant in today\'s dollars.',
+            'amounts-step4-heading': 'Calculate Real Wealth (Inflation-Adjusted)',
+            'amounts-step4-text': 'For each scenario, final net worth (securities − debt) converts to inflation-adjusted dollars using the specified inflation rate. All wealth values display in today\'s purchasing power.',
+            'amounts-step4-formula': 'Real Wealth = Nominal Net Worth / (1 + Inflation Rate)^Years',
+            'amounts-step4-comparison': 'The monthly budget input represents a constant real contribution: each month the nominal deposit scales up with inflation, and total real deposits equal the initial equity plus the monthly budget multiplied by the number of months, both measured in today\'s purchasing power. All survival, ruin, and outperformance comparisons use real wealth against these real deposits.'
+        },
+        outcomes: {
+            ruin: 'Ended with real net worth above zero but at or below total real deposits (lost money in real terms).',
+            sucker: 'Ended above total real deposits, but at or below plain DCA in the same simulated market.',
+            profit: 'Ended above total real deposits and above plain DCA in the same simulated market.'
+        },
+        results: {
+            medianWealth: 'median real wealth',
+            histogramTitle: 'Final Real Wealth',
+            histogramAxis: 'Final Real Wealth (Today\'s Purchasing Power)',
+            depositsLine: 'Real Deposits',
+            averagesAxis: 'Real value ($)'
+        }
+    }
+};
+
 const CopywritingHelpers = {
+    /**
+     * The texts for amounts at an inflation rate: nominal at 0 (or none given), real above it
+     */
+    getAmountTexts(inflationRate = 0) {
+        return numberOr(inflationRate) > 0 ? AMOUNT_TEXTS.real : AMOUNT_TEXTS.nominal;
+    },
+
     /**
      * Get effective borrowing rate description
      */
@@ -376,7 +441,7 @@ const CopywritingHelpers = {
     /**
      * Format strategy summary narrative with current values
      */
-    getStrategySummaryNarrative(targetLTV = 0, survivalRate = 0, medianRealWealth = 0, benchmarkMean = 0, delta = 0, totalDeposits = 0) {
+    getStrategySummaryNarrative(targetLTV = 0, survivalRate = 0, medianRealWealth = 0, benchmarkMean = 0, delta = 0, totalDeposits = 0, inflationRate = 0) {
         const target = numberOr(targetLTV);
         const median = numberOr(medianRealWealth);
         const benchmark = numberOr(benchmarkMean, median);
@@ -384,7 +449,7 @@ const CopywritingHelpers = {
         const differencePrefix = difference >= 0 ? '+' : '-';
         return {
             strategy: `The selected strategy buys at a <strong>purchasing LTV of ${formatPercentage(target * 100)}</strong> while the portfolio evolves through monthly market movements and deposits.`,
-            outcomes: `Across these simulated outcomes, this allocation has a <strong>median real wealth of ${formatMoney(median)} against ${formatMoney(totalDeposits)} in deposits</strong>.`,
+            outcomes: `Across these simulated outcomes, this allocation has a <strong>${this.getAmountTexts(inflationRate).results.medianWealth} of ${formatMoney(median)} against ${formatMoney(totalDeposits)} in deposits</strong>.`,
             leverageImpact: `<strong>The median wealth impact of leverage is ${differencePrefix}${formatMoney(Math.abs(difference))} </strong> compared to the non leveraged scenario of median of ${formatMoney(benchmark)}`
         };
     },
@@ -404,15 +469,13 @@ const CopywritingHelpers = {
     },
 
     /**
-     * Get the canonical outcome definition
+     * Get the canonical outcome definition, at the inflation rate the amounts are shown at
      */
-    getOutcomeDescription(type) {
+    getOutcomeDescription(type, inflationRate = 0) {
         const descriptions = {
             // The result card's only: Outputs, before the calculator, doesn't announce 💀.
             skull: 'Ended with net worth (securities − debt) at or below zero: nothing left, or debt the securities can\'t repay.',
-            ruin: 'Ended with real net worth above zero but at or below total real deposits (lost money in real terms).',
-            sucker: 'Ended above total real deposits, but at or below plain DCA in the same simulated market.',
-            profit: 'Ended above total real deposits and above plain DCA in the same simulated market.'
+            ...this.getAmountTexts(inflationRate).outcomes
         };
         return descriptions[type] || '';
     },

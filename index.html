@@ -74,8 +74,8 @@
             </p>
             <div>
                 <ul class="compact-list">
-                <li><strong>Survival probability:</strong> Percentage of scenarios ending strictly above total real deposits, shown beside plain DCA's. Deposits escalate with inflation (the monthly budget is entered in today's dollars), and all wealth values are expressed in today's purchasing power.</li>
-                <li><strong>Wealth distribution:</strong> Final real wealth of every scenario, ruined ones included, up to the 95th percentile, against plain DCA with the same real monthly budget.</li>
+                <li><strong>Survival probability:</strong> <span id="amounts-survival"></span></li>
+                <li><strong>Wealth distribution:</strong> <span id="amounts-wealth"></span></li>
                 <li><strong>Outcome Probability Distribution:</strong>
                     <p>
                         Every scenario is classified into mutually exclusive categories at the end of the simulation period; the Ruin share is shown beside plain DCA's, with the difference in percentage points:
@@ -209,9 +209,9 @@
         </div>
         <div class="input-group" id="monthlyBudgetGroup">
             <div class="label-wrapper">
-                <label>Inflation-Adjusted Monthly Budget ($) <div class="tooltip-icon">?</div></label>
+                <label><span id="amounts-budget-label"></span> <div class="tooltip-icon">?</div></label>
                
-                <div class="tooltip-popup">Monthly investment budget, entered in today's purchasing power. The simulator automatically escalates this deposit with inflation each month, so the real monthly contribution stays constant throughout the simulation.</div>
+                <div class="tooltip-popup" id="amounts-budget-tooltip"></div>
             </div>
             <input type="number" id="monthlyBudget">
         </div>
@@ -219,7 +219,7 @@
             <div class="label-wrapper">
                 <label id="assetLabel">Initial Deposit ($)         <div class="tooltip-icon">?</div></label>
        
-                <div class="tooltip-popup" id="assetTooltip">Starting capital injected at the start, in today's purchasing power. This becomes equity, and the initial loan is calculated from it using the purchasing LTV. For example, $100K deposit at 50% LTV means $100K borrowed for a $200K starting position.</div>
+                <div class="tooltip-popup" id="assetTooltip"><span id="amounts-initial-deposit"></span> This becomes equity, and the initial loan is calculated from it using the purchasing LTV. For example, $100K deposit at 50% LTV means $100K borrowed for a $200K starting position.</div>
             </div>
             <input type="number" id="assetValue" step="1">
         </div>
@@ -279,7 +279,7 @@
         <div class="input-group">
             <div class="label-wrapper">
                 <label>Initial Inflation Rate (%) <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Starting inflation assumption for the model. Deposits escalate with this rate each month so the real monthly contribution stays constant, and future models may allow inflation to vary stochastically over time.</div>
+                <div class="tooltip-popup">Starting inflation assumption for the model. At 0%, deposits stay the same and results are nominal. Above 0%, deposits escalate with this rate each month so the real monthly contribution stays constant, and results are in today's purchasing power. Future models may allow inflation to vary stochastically over time.</div>
             </div>
             <input type="number" id="inflationRate" step="0.1">
         </div>
@@ -289,8 +289,6 @@
 
     <div id="results">
         <div id="summary" class="summary-box"></div>
-
-        <div id="dynamicSummary" class="strategy-summary"></div>
 
         <div class="slider-container">
             <h3 class="section-title-left">Explore Purchasing LTVs</h3>
@@ -307,6 +305,9 @@
                 </p>
             </div>
         </div>
+
+        <!-- Under the slider, where moving it shows the outcomes change. -->
+        <div id="dynamicSummary" class="strategy-summary"></div>
 
         <div id="histogramChart" class="chart-container"></div>
 
@@ -360,7 +361,7 @@
         <ol class="compact-numbered">
             <li><strong>Run market movements:</strong> Generate the monthly return or shock process for the securities portion of the portfolio. The simulator can swap in different market models without changing the rest of the logic.</li>
             <li><strong>Interest accrual:</strong> Debt grows by the monthly cost of borrowing.</li>
-            <li><strong>Deposit:</strong> The monthly budget pays down debt directly. Deposits escalate with the inflation rate so that the real monthly contribution remains constant in today's dollars.</li>
+            <li><strong>Deposit:</strong> The monthly budget pays down debt directly. <span id="amounts-method-deposit"></span></li>
             <li><strong>Check margin:</strong> If LTV exceeds the threshold, the lender forces a liquidation to restore the margin requirement.</li>
             <li><strong>Recurring investment:</strong> The fixed purchase is bought on margin if the account can fund it without crossing the margin call threshold. Otherwise it is skipped this month. While net worth is below the minimum equity to borrow, nothing is borrowed: the month buys only with the cash the deposit left after repaying debt.</li>
         </ol>
@@ -414,18 +415,12 @@
     </div>
 </div>
 
-        <h4 class="section-title-left">Step 4: Calculate Real Wealth (Inflation-Adjusted)</h4>
-        <p>
-            For each scenario, final net worth (securities − debt) converts to inflation-adjusted dollars using the specified inflation rate. All wealth values display in today's purchasing power.
-        </p>
+        <h4 class="section-title-left">Step 4: <span id="amounts-step4-heading"></span></h4>
+        <p id="amounts-step4-text"></p>
 
-        <div class="formula">
-            Real Wealth = Nominal Net Worth / (1 + Inflation Rate)^Years
-        </div>
+        <div class="formula" id="amounts-step4-formula"></div>
 
-        <p>
-            The monthly budget input represents a constant real contribution: each month the nominal deposit scales up with inflation, and total real deposits equal the initial equity plus the monthly budget multiplied by the number of months, both measured in today's purchasing power. All survival, ruin, and outperformance comparisons use real wealth against these real deposits.
-        </p>
+        <p id="amounts-step4-comparison"></p>
 
         <div class="box box--info" id="portfolio-assumption">
             <h3 class="section-title-left">Portfolio Modeling Assumption</h3>
@@ -449,7 +444,7 @@
             <li><strong>Market Growth (Diffusion Drift):</strong> <span id="growth-assumptions"></span> per year — The diffusion-component drift from calibrated S&amp;P 500 jump-diffusion models (~12.6% annually in empirical fits). Because the Merton overlay carries the crash component separately, this drift is higher than the ~10% realized total return; the two together net out to historical expectations. See the jump-diffusion calibration reference below.</li>
             <li><strong>Volatility:</strong> <span id="volatility-assumptions"></span> per year — Diffusion-component volatility consistent with the same jump-diffusion calibration; it captures routine monthly fluctuation, while the jump overlay carries the crash risk separately. Annual returns distribute around the mean with this volatility, capturing observed market cycle behavior.</li>
             <li><strong>Margin Call Threshold:</strong> <span id="margin-assumptions"></span> LTV — This is what Wealthsimple uses.</li>
-            <li><strong>Inflation:</strong> <span id="inflation-assumptions"></span> per year — Long-term U.S. average. Deposits grow with inflation so contributions remain constant in today's purchasing power. All final wealth converts to today's purchasing power using this rate.</li>
+            <li><strong>Inflation:</strong> <span id="inflation-assumptions"></span> per year — Deposits stay the same amount, and results are nominal.</li>
             <li><strong>Black Swan Frequency:</strong> 1/96 per month — Approximates the expectation of a 15-30% drop every 8 years.</li>
             <li><strong>Cash Earnings:</strong> 0% — Idle cash earns no return. Conservative assumption that overstates opportunity cost and allows reduction of state variables.</li>
         </ul>
@@ -511,7 +506,7 @@
         </div>
         
         <div class="reference" id="reference-inflation">
-            <strong><a href="https://www.investopedia.com/terms/r/realinterestrate.asp" target="_blank">Real vs. Nominal Returns</a>:</strong> Future dollars have different purchasing power than current dollars. This calculator converts all results to current purchasing power using the specified inflation rate, and escalates deposits with the same rate so contributions remain constant in real terms. See also <a href="https://www.khanacademy.org/economics-finance-domain/macroeconomics/aggregate-demand-supply/inflation-tutorial/v/inflation-and-real-return" target="_blank">Khan Academy</a> for a plain-language explanation.
+            <strong><a href="https://www.investopedia.com/terms/r/realinterestrate.asp" target="_blank">Real vs. Nominal Returns</a>:</strong> Future dollars have different purchasing power than current dollars. Standard Mode shows nominal results. With an inflation rate above 0% in Custom Mode, this calculator converts all results to current purchasing power using that rate, and escalates deposits with the same rate so contributions remain constant in real terms. See also <a href="https://www.khanacademy.org/economics-finance-domain/macroeconomics/aggregate-demand-supply/inflation-tutorial/v/inflation-and-real-return" target="_blank">Khan Academy</a> for a plain-language explanation.
         </div>
 
         <div class="reference">

@@ -115,6 +115,13 @@ for (let t = 0; t < nMonths; t++) {
 }
 ```
 
+Inflation is 0% by default (`STANDARD_MODE_DEFAULTS.INFLATION_RATE`,
+`config.js`), and Custom mode can change it. At 0% every deposit is the
+budget and nothing is deflated, so "real" below and in stats.wasm is the
+same as nominal, and the page calls its amounts nominal. The page's text
+follows the inflation input; a run's results are labelled by the rate they
+were run at.
+
 `ltvSchedule[t]` is the purchasing LTV of month `t`: the share of that
 month's purchase that is borrowed. It is never a level the portfolio is
 held at; the portfolio's own LTV drifts with the market. It may be any
@@ -197,7 +204,7 @@ Computes every level's results in one pass over every batch's output.
 
 **Responsibilities:**
 
-- Nominal-to-real conversion.
+- Nominal-to-real conversion (at 0% inflation, the two are the same).
 - Final real wealth for every run.
 - For each level: the median final real wealth, survival, the outcome counts, and the histogram's shares.
 - For each level and month: average real securities and debt.

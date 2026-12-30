@@ -112,7 +112,109 @@ describe('CopywritingHelpers', () => {
     it('keeps the results layout ordered with the slider ahead of the charts', () => {
         const order = Array.from(document.getElementById('results').children).map((node) => node.className || node.id);
         expect(order.indexOf('summary-box')).toBeLessThan(order.indexOf('slider-container'));
-        expect(order.indexOf('slider-container')).toBeLessThan(order.indexOf('chart-container'));
+        // The outcome cards are under the slider, so moving it shows them change.
+        expect(order.indexOf('slider-container')).toBeLessThan(order.indexOf('strategy-summary'));
+        expect(order.indexOf('strategy-summary')).toBeLessThan(order.indexOf('chart-container'));
+    });
+
+    // Every element and result text the inflation rate decides, in both sets.
+    it('has the same texts for nominal and for real amounts, each with its element on the page', () => {
+        const nominal = window.CopywritingHelpers.getAmountTexts(0);
+        const real = window.CopywritingHelpers.getAmountTexts(0.035);
+        expect(nominal).not.toBe(real);
+        ['page', 'outcomes', 'results'].forEach((group) => {
+            expect(Object.keys(nominal[group])).toEqual(Object.keys(real[group]));
+        });
+        Object.keys(nominal.page).forEach((id) => expect(document.getElementById(id), id).not.toBeNull());
+    });
+
+    // Nominal at exactly 0, and when the input is blank (NaN) or missing; real just above 0.
+    it.each([
+        [0, false],
+        [NaN, false],
+        [undefined, false],
+        [0.001, true],
+        [0.035, true]
+    ])('at an inflation rate of %s, amounts are real: %s', (rate, isReal) => {
+        const { getAmountTexts } = window.CopywritingHelpers;
+        expect(getAmountTexts(rate)).toBe(isReal ? getAmountTexts(1) : getAmountTexts(0));
+    });
+
+    it('fills the page\'s texts about amounts from the inflation input, nominal in Standard mode', () => {
+        const { getAmountTexts, getOutcomeLabel } = window.CopywritingHelpers;
+        const input = document.getElementById('inflationRate');
+        const expectTexts = (rate) => {
+            const texts = getAmountTexts(rate);
+            Object.entries(texts.page).forEach(([id, text]) => {
+                expect(document.getElementById(id).textContent, id).toBe(text);
+            });
+            Object.entries(texts.outcomes).forEach(([type, text]) => {
+                expect(document.getElementById(`outcome-${type}`).textContent, getOutcomeLabel(type)).toBe(text);
+            });
+        };
+        expect(input.value).toBe('0');
+        expectTexts(0);
+
+        document.getElementById('customMode').click();
+        expectTexts(0);
+        input.value = '3.5';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        expectTexts(0.035);
+
+        document.getElementById('standardMode').click();
+        expect(input.value).toBe('0');
+        expectTexts(0);
+    });
+
+    // The run's own rate decides, whatever the input says since.
+    it.each([
+        ['nominal', 0, '3.5'],
+        ['real', 0.035, '0']
+    ])('labels %s results by the rate they were run at', async (_, inflationRate, typedAfter) => {
+        const { window: appWindow, document: appDocument } = await loadApp();
+        const react = vi.fn();
+        appWindow.Plotly = { react };
+        const level = (targetLTV) => ({
+            targetLTV,
+            histogram: {
+                numBins: 1, binStart: 0, binWidth: 100, viewEnd: 100, tallestShare: 1, dcaShares: [1],
+                shares: { ruin: [1], sucker: [0], profit: [0], skull: [0] }
+            },
+            medianWealth: 90,
+            survivalRate: 0,
+            totalDeposits: 100,
+            trinaryStats: { ruinPercent: 100, suckerPercent: 0, profitPercent: 0, skullPercent: 0 },
+            meanSecuritiesPath: [50, 90],
+            meanDebtPath: [0, 0]
+        });
+        const benchmark = level(0);
+        appWindow.displayResults({
+            benchmark,
+            plainDca: { survivalRate: 0, ruinPercent: 100, medianWealth: 90, meanSecuritiesPath: [50, 90] },
+            strategies: [benchmark, level(0.2)],
+            loanDetails: { initialEquity: 50, monthlyBudget: 50, inflationRate, years: 1, months: 1 }
+        });
+
+        const input = appDocument.getElementById('inflationRate');
+        input.value = typedAfter;
+        input.dispatchEvent(new appWindow.Event('input', { bubbles: true }));
+        const slider = appDocument.getElementById('strategySlider');
+        slider.value = '1';
+        slider.dispatchEvent(new appWindow.Event('input', { bubbles: true }));
+
+        const texts = appWindow.CopywritingHelpers.getAmountTexts(inflationRate);
+        const summary = appDocument.getElementById('dynamicSummary');
+        ['ruin', 'sucker', 'profit'].forEach((type) => {
+            expect(summary.querySelector(`.outcome-card-${type} .outcome-description`).textContent).toBe(texts.outcomes[type]);
+        });
+        expect(summary.textContent).toContain(`${texts.results.medianWealth} of $90`);
+        const lastCall = (chart) => react.mock.calls.filter(([target]) => target === chart).at(-1);
+        const [, , histogramLayout] = lastCall('histogramChart');
+        expect(histogramLayout.title).toContain(texts.results.histogramTitle);
+        expect(histogramLayout.xaxis.title).toContain(texts.results.histogramAxis);
+        const [, averageTraces, averagesLayout] = lastCall('securitiesDebtChart');
+        expect(averageTraces.at(-1).name).toBe(texts.results.depositsLine);
+        expect(averagesLayout.yaxis.title).toBe(texts.results.averagesAxis);
     });
 
     it('keeps an active range slider at its viewport position through DOM changes', async () => {

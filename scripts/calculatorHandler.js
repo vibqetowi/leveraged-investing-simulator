@@ -157,6 +157,25 @@ function setMode(mode) {
             setInputLocked(loanAmountInput, false);
         }
     }
+    updateAmountTexts();
+}
+
+/**
+ * Fill the page's texts about amounts, nominal or real, from the inflation input. The results'
+ * own labels follow the rate they were run at instead (loanDetails.inflationRate).
+ */
+function updateAmountTexts() {
+    const inflationRate = parseFloat(document.getElementById('inflationRate').value);
+    const setText = (id, text) => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = text;
+    };
+    Object.entries(CopywritingHelpers.getAmountTexts(inflationRate).page).forEach(([id, text]) => setText(id, text));
+    // Outputs defines each outcome with the same words as the result cards. 💀 isn't
+    // announced there: it first appears in the results (docs/DEVELOPMENT.md, Copy).
+    ['ruin', 'sucker', 'profit'].forEach((type) => {
+        setText(`outcome-${type}`, CopywritingHelpers.getOutcomeDescription(type, inflationRate));
+    });
 }
 
 /**
@@ -349,9 +368,10 @@ function updateSummary(strategyIndex) {
     const benchmarkMedian = plainDca?.medianWealth ?? medianRealWealth;
     const delta = medianRealWealth - benchmarkMedian;
     const totalDeposits = strategy.totalDeposits ?? 0;
+    const inflationRate = simulationResults.loanDetails.inflationRate;
 
     // Get narrative text from copywriting helpers
-    const narrative = CopywritingHelpers.getStrategySummaryNarrative(strategy.targetLTV ?? 0, survivalRate, medianRealWealth, benchmarkMedian, delta, totalDeposits);
+    const narrative = CopywritingHelpers.getStrategySummaryNarrative(strategy.targetLTV ?? 0, survivalRate, medianRealWealth, benchmarkMedian, delta, totalDeposits, inflationRate);
 
     // One card per outcome, worst first; 💀's only for a level that has 💀 outcomes.
     const outcomeCard = (type, comparisonHtml = '') => `
@@ -359,7 +379,7 @@ function updateSummary(strategyIndex) {
                 <div class="outcome-percent outcome-percent-${type}">${trinaryStats[`${type}Percent`].toFixed(1)}%</div>
                 ${comparisonHtml}
                 <div class="outcome-label">${CopywritingHelpers.getOutcomeLabel(type)}</div>
-                <div class="outcome-description">${CopywritingHelpers.getOutcomeDescription(type)}</div>
+                <div class="outcome-description">${CopywritingHelpers.getOutcomeDescription(type, inflationRate)}</div>
             </div>`;
     const showSkull = hasSkullOutcomes(strategy);
     const ruinComparison = plainDca
@@ -398,7 +418,8 @@ function renderSecuritiesDebtChart(strategyIndex) {
 
     const months = loanDetails.months ?? Math.round((loanDetails.years ?? 0) * 12);
     const timePoints = Array.from({ length: months + 1 }, (_, month) => month / 12);
-    const realDeposits = Array.from(
+    const resultTexts = CopywritingHelpers.getAmountTexts(loanDetails.inflationRate).results;
+    const totalDeposits = Array.from(
         { length: months + 1 },
         (_, month) => loanDetails.initialEquity + loanDetails.monthlyBudget * month
     );
@@ -430,10 +451,10 @@ function renderSecuritiesDebtChart(strategyIndex) {
         },
         {
             x: timePoints,
-            y: realDeposits,
+            y: totalDeposits,
             type: 'scatter',
             mode: 'lines',
-            name: 'Real Deposits',
+            name: resultTexts.depositsLine,
             line: { color: styles.getPropertyValue('--md-text-muted').trim(), width: 2, dash: 'dot' }
         }
     ];
@@ -441,7 +462,7 @@ function renderSecuritiesDebtChart(strategyIndex) {
     return Plotly.react('securitiesDebtChart', traces, {
         title: 'Average Wealth Values',
         xaxis: { title: 'Years' },
-        yaxis: { title: 'Real value ($)' },
+        yaxis: { title: resultTexts.averagesAxis },
         hovermode: 'x unified',
         margin: { t: 48, r: 24, b: 48, l: 64 },
         autosize: true
@@ -625,11 +646,9 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     Object.entries(copy).forEach(([id, text]) => setText(id, text));
 
-    // Outputs defines each outcome with the same words as the result cards. 💀 isn't
-    // announced there: it first appears in the results (docs/DEVELOPMENT.md, Copy).
+    // The definitions beside these labels depend on the inflation rate: updateAmountTexts.
     ['ruin', 'sucker', 'profit'].forEach((type) => {
         setText(`outcome-label-${type}`, `${CopywritingHelpers.getOutcomeLabel(type)}:`);
-        setText(`outcome-${type}`, CopywritingHelpers.getOutcomeDescription(type));
     });
 
     const constantPreamble = document.getElementById('constant-leverage-dca-copy');
@@ -694,6 +713,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('assetValue')?.addEventListener('input', updateLoanFromCollateral);
     document.getElementById('ltvSlider')?.addEventListener('input', updateLoanFromSlider);
     document.getElementById('loanAmount')?.addEventListener('input', updateLoanFromDirectInput);
+    document.getElementById('inflationRate')?.addEventListener('input', updateAmountTexts);
 
     // Initialize input values from config
     document.getElementById('loanPeriod').value = DEFAULT_INPUTS.LOAN_PERIOD;
@@ -780,15 +800,16 @@ function renderHistogram(strategyIndex) {
             { x: binCentres, y: dcaShares, type: 'scatter', mode: 'lines', name: 'DCA Benchmark', line: { shape: 'hvh', color: chartColors.dcaOverlay, width: 2 } }
         ];
 
+    const resultTexts = CopywritingHelpers.getAmountTexts(simulationResults.loanDetails.inflationRate).results;
     return Plotly.react('histogramChart', traces, {
-        title: `Final Real Wealth (Strategy ${strategyIndex + 1})`,
+        title: `${resultTexts.histogramTitle} (Strategy ${strategyIndex + 1})`,
         barmode: 'stack',
         bargap: 0,
         // The same view and scale at every level, so plain DCA's outline never moves: dragging
         // sideways scrolls to the bins beyond it. 5% of headroom above the tallest bar.
         dragmode: 'pan',
         xaxis: {
-            title: 'Final Real Wealth (Today\'s Purchasing Power), drag sideways to scroll',
+            title: `${resultTexts.histogramAxis}, drag sideways to scroll`,
             tickformat: '$,.0f',
             range: [binStart, viewEnd]
         },

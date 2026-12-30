@@ -9,14 +9,16 @@ as more of each purchase is borrowed (`index.html:61-65`)? A **simulated
 market** is one made-up history of monthly market moves over the whole
 period, 360 of them at 30 years.
 
-State, checked 2026-12-30: `dev` at `ffd0172`, pushed (equal to
-`origin/dev`), 36 commits ahead of `origin/main` and 0 behind. The
-release's pull request, #27, now says `v1.0.0`; both its jobs, `test`
-and `performance`, passed. Uncommitted: AD, written (`package.json`,
-`package-lock.json`, `.npmrc`, `tests/helpers/loadApp.js`, docs), the docs
-review (README, `docs/`) and `CLAUDE.md` as the setup wrote it; message in
-`temp/commit-message.txt`. AD's test fix hasn't been run. J's three
-source files (the survival report, Wu's and Hanson & Westman's PDFs) are no
+State, checked 2026-12-30: `dev` at `4b91663` (the dev dependencies
+pinned, #32), one commit ahead of `origin/dev` (`ffd0172`): not pushed.
+Uncommitted: AF (`index.html`, `scripts/calculatorHandler.js`,
+`tests/unit/copywritingHelpers.test.js`) and this plan; message in
+`temp/commit-message.txt`. The tests have run on neither: CI's run on the
+push is the first on `jsdom` 31.3.0 with the new
+`tests/helpers/loadApp.js`, whose `window.eval` inside `beforeParse` is
+unverified until then. The release's pull request, #27, passed both its
+jobs, `test` and `performance`, at `ffd0172`; its text covers #30 and #32.
+J's three source files (the survival report, Wu's and Hanson & Westman's PDFs) are no
 longer in `temp/`; what J uses of them is written out in J.
 
 **The wait at 200,000 markets, measured:** 28 to 61 s at 30 years and 46
@@ -25,15 +27,10 @@ to 100 s at 50, depending on CI's machine
 
 ## Commits
 
-- **AD. Pin the dev dependencies to exact, audited versions** (AD.1 to
-  AD.6), #32: written, uncommitted; `npm audit` finds nothing. CI's run on
-  the push is the first test of AD.6.
 - **AF. Fill in the borrowing rate in the page's assumptions** (AF.1,
-  AF.2), #30: next, before the release; signed off; waiting for
-  `/go AF`. The line reads "Prime rate  plus lender spread  equals
-  annual cost", without its three figures.
-- **Pull request `dev` into `main`, release `v1.0.0`**: #27, once its
-  text is replaced, its checks pass and your page checks are done.
+  AF.2), #30: written, uncommitted, untested until CI runs on the push.
+- **Pull request `dev` into `main`, release `v1.0.0`**: #27, next, once
+  AF is pushed, its checks pass and your page checks are done.
 
 After the release:
 
@@ -61,10 +58,9 @@ Nothing.
 
 ### Now
 
-- Commit and push AD, the docs review with it. CI runs the tests.
-- Type `/go AF`. If CI fails on AD, its fix comes first.
-- Type `/gh` once AF has landed: #27's text gets the lines closing #32
-  (written in `temp/gh/pr-release.md`) and #30.
+- Commit AF and push: the push takes the dependency commit (`4b91663`)
+  with it, and CI runs the tests on both. A failure is the next fix,
+  before the release.
 - In `.claude/agent-profile.json`, which only you may write, replace
   `commands` and `interpreters`, which the hooks no longer read, with
   `"checks": ["npm test"]`. A `/test` then runs the suite; today it has
@@ -73,6 +69,8 @@ Nothing.
 Checks of what has landed, on the page (`npm run dev`), before the
 release; tell me which fail:
 
+- The borrowing rate (#30): under Standard Mode Assumptions, the line
+  reads "Prime rate 6% plus lender spread 1% equals 7% annual cost".
 - The chart width: reload, Calculate, and both charts are as wide as the
   boxes above them, before touching the slider or the window.
 - The histogram (#19, #28), at the defaults, at 0% and at a leveraged
@@ -119,12 +117,6 @@ release; tell me which fail:
 | Count | The release keeps 200,000 markets per Calculate. | [x] | Your answer: keep it. You gave it on a figure of 35 s at 30 years; other CI runs of the same code took up to 61 s (above). Lowering it is one line of `config.js` (`SIMULATION_COUNT`); the wait scales with it. | |
 | Scope | The release holds what is on `dev`; AC, H, J, D and I come after it. | [x] | Your instructions: only the critical path goes in a release. J.1's bug (crash risk counted twice) is in the live v0.3.0 too, so releasing without it makes nothing worse. | |
 | Version | The release is `v1.0.0`, not `v0.4.0`. | [x] | The simulator now tests a different strategy (borrowing a share of each purchase, instead of holding the portfolio at a set LTV), so its results can't be compared with 0.x's. J, after the release, moves every number on the page again, so the release text keeps its Known limitation. | |
-| AD.1 | `package.json` names each dev dependency's exact version: the one `npm audit fix` installed, and for `jsdom` AD.6's. | [x] | Your instruction. | |
-| AD.2 | `package-lock.json`'s root entry names the same exact versions. | [x] | Follows from AD.1: `npm ci` refuses a lock whose root disagrees with `package.json`. | |
-| AD.3 | `.npmrc` with `save-exact=true`, so a later `npm install <pkg>` saves an exact version. | [x] | Your answer. Without it the next install writes a `^` range again. | |
-| AD.4 | No `overrides` block; `package-lock.json` alone pins the transitive packages. | [x] | Your answer. `npm ci` installs the lock exactly; overrides would be a second copy. | |
-| AD.5 | AD lands before the release. | [x] | Your instruction ("you must"). The lock change is already on `dev`'s worktree, and the release's pull request takes whatever `dev` holds; its check is the same `npm test`. | |
-| AD.6 | `jsdom` goes from 25.0.1 to 31.3.0, which clears the 2 high-severity findings left. | [x] | Your answer, "run npm audit fix": only its `--force` form fixes them, and it installs this version. | |
 | AF.1 | The Standard Mode "Borrowing Rate" line shows its prime rate, spread and total. | [x] | Bug fix (AF in full). | |
 | AF.2 | AF lands before the release. | [x] | Your answer. The live page has had the blanks since v0.2.0; the fix is small and rebuilds no WASM. | |
 | AG | Dead code goes, and tests, tools and `CLAUDE.md` leave the deployed site, right after the release. | [x] | Your answer. Before H, which rebuilds `build/`: without `math.*` there is less to rebuild. No number on the page changes. | |
@@ -147,93 +139,19 @@ release; tell me which fail:
 
 ## The items in full
 
-### AD. Pin the dev dependencies to exact, audited versions (AD.1 to AD.6)
-
-**Result of the install** (your runs of 2026-12-30, 16:16): `npm audit`
-finds 0 vulnerabilities; `npm test` on `jsdom` 31.3.0, before AD.6, failed
-59 of 135 tests, all in the unit tests that load the page (AD.6 below).
-
-**What `npm audit` found before it:** 2 high-severity findings, one cause. `jsdom` 25.0.1 brings in `parse5`
-7.3.0, which throws on two consecutive low surrogates; patched in 8.1.1
-(https://github.com/advisories/GHSA-wp8c-jm64-5g84, read 2026-12-30). Only
-the unit tests use it, on this repo's own `index.html`
-(`tests/helpers/loadApp.js`), so nothing outside can trigger it here.
-
-`jsdom` 31.3.0 asks for `parse5` `^8.1.1` and Node `^22.22.2 || ^24.15.0
-|| >=26.0.0` (https://registry.npmjs.org/jsdom/31.3.0, read 2026-12-30);
-this machine and CI run 26.
-
-What `npm audit fix` changed in the lock, before the `jsdom` install:
-
-| Package | Before | After | Pulled in by |
-| --- | --- | --- | --- |
-| `vite` | 8.3.6 | 8.4.5 | `package.json` (dev server) |
-| `rolldown` and its 15 platform bindings | 1.2.16 | 1.5.1 | `vite` (`~1.5.1`) |
-| `@rolldown/binding-wasm32-wasi` (new, optional) | none | 1.5.1 | `rolldown` |
-| `@oxc-project/types` | 0.156.0 | 0.163.0 | `rolldown` |
-| `@rolldown/pluginutils` | 1.0.1 | 1.1.2 | `rolldown` |
-| `postcss` | 8.5.32 | 8.5.35 | `vite` |
-| `source-map-js` | 1.2.2 | 1.3.0 | `postcss` |
-| `napi-windows-process-start-time` (new, optional, Windows) | none | 0.1.0 | `vite` |
-| `ws` | 8.21.3 | 8.23.4 | `jsdom` (tests) |
-
-Unchanged: `assemblyscript` 0.27.37, `vitest` 5.1.0. `jsdom` 31.3.0 (AD.6)
-no longer depends on `ws`.
-
-**Downstream, checked against the lock:** `vitest` and `@vitest/mocker`
-accept `vite` `^8.0.0`; `vitest` accepts any `jsdom`; `vite` 8.4.5 asks for
-Node `^20.19.0 || >=22.12.0`, as 8.3.6 did. The repo has no
-`vite.config.js`.
-None of these packages reaches the live site: the Pages deploy runs
-`npm ci` but uses only `asc` (`assemblyscript`, unchanged), and serves
-static files. Untested until your run, and CI's on the push.
-
-**Diagram AD-pin, where each version is fixed:**
-
-```mermaid
-flowchart LR
-    P["package.json: exact direct versions (AD.1)"] --> L["package-lock.json: every version, transitive included"]
-    L --> C["npm ci (CI, Pages, README): installs the lock exactly"]
-    N[".npmrc save-exact (AD.3, recommended)"] --> P
-    O["overrides (AD.4, not recommended):<br/>a second copy of the lock's transitive versions"] -.-> L
-```
-
-- AD.1 `package.json`: `devDependencies` become `"assemblyscript":
-  "0.27.37"`, `"jsdom": "31.3.0"`, `"vite": "8.4.5"`, `"vitest": "5.1.0"`: your
-  install writes them.
-- AD.2 `package-lock.json`: `packages[""].devDependencies`, the same four
-  strings, and `jsdom`'s new packages: the same install.
-- AD.3 `.npmrc`: `save-exact=true`.
-- AD.4 No `overrides` block.
-- AD.5 Docs: `docs/DEVELOPMENT.md`, Environments, Dependencies: the exact
-  versions, that `package.json` pins the direct ones and the lock every
-  other, and that a version moves only in a commit that changes both.
-  README, Requirements: the tests' Node minimum becomes `jsdom`'s.
-  #27's text gets a line closing #32.
-- AD.6 `tests/helpers/loadApp.js`: the stubs and the app's scripts load in
-  `beforeParse`, which `jsdom` runs before it parses the page
-  (https://raw.githubusercontent.com/jsdom/jsdom/main/lib/api.js, read
-  2026-12-30). Loaded after the constructor, they missed
-  `DOMContentLoaded`: every failure shows a page whose start-up code
-  never ran (`loanPeriod` blank, buttons without listeners). Unverified
-  until a run: that `window.eval` works inside `beforeParse`; the docs
-  don't say.
-
 ### AF. Fill in the borrowing rate in the page's assumptions (AF.1, AF.2)
 
-`index.html:448` reuses the ids `prime-rate-tooltip`,
-`spread-rate-tooltip` and `interest-rate-tooltip` of the input tooltips
-(`index.html:238`, `:245`). The page fills each id with `getElementById`
-(`scripts/calculatorHandler.js:600-610`), which returns the first element
-only, so the three figures at `:448` stay empty. Found by reading the
-code; not looked at in a browser.
+Written, uncommitted. `index.html:448` reused the ids of the input
+tooltips (`index.html:238`, `:245`), and the page fills only the first
+element of an id (`getElementById`), so the line's three figures stayed
+empty. Found by reading the code; not looked at in a browser. No other id
+repeats in `index.html` or the copy the scripts insert.
 
-- AF.1 `index.html:448`: the ids become `prime-rate-assumptions`,
-  `spread-rate-assumptions` and `interest-rate-assumptions`, as the lines
-  below it are named; `scripts/calculatorHandler.js`: three entries fill
-  them. No wording changes. Tests: `tests/unit/copywritingHelpers.test.js`:
-  no id appears twice in the page, and the three figures are filled in
-  from the defaults (6, 1 and 7%).
+- AF.1 `index.html:448`: the ids are `prime-rate-assumptions`,
+  `spread-rate-assumptions` and `interest-rate-assumptions`;
+  `scripts/calculatorHandler.js:619-621` fills them. No wording changed.
+  Tests: `tests/unit/copywritingHelpers.test.js`: no id appears twice in
+  the page, and the three figures are 6%, 1% and 7%.
 
 ### AG. Remove dead code and trim the deployed site (AG.1 to AG.3)
 

@@ -37,6 +37,23 @@ describe('CopywritingHelpers', () => {
         }
     });
 
+    // getElementById fills only the first element of an id: a second one would stay blank.
+    it('uses every id once', () => {
+        const ids = [...document.querySelectorAll('[id]')].map((element) => element.id);
+        expect(ids.length).toBeGreaterThan(0);
+        expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
+    });
+
+    // Standard Mode borrows at prime 6% plus a 1% spread: 7%.
+    it.each([
+        ['prime-rate', '6%'],
+        ['spread-rate', '1%'],
+        ['interest-rate', '7%']
+    ])('fills in the %s in its tooltip and in the Standard Mode assumptions', (name, text) => {
+        expect(document.getElementById(`${name}-tooltip`).textContent).toBe(text);
+        expect(document.getElementById(`${name}-assumptions`).textContent).toBe(text);
+    });
+
     // 💀 first appears in the results: Outputs has no line for it.
     it('leaves 💀 out of Outputs', () => {
         expect(document.getElementById('outcome-label-skull')).toBeNull();

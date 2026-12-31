@@ -250,7 +250,7 @@
             <div class="label-wrapper">
                 <label>Initial Expected Return (%) <div class="tooltip-icon">?</div>
 </label>
-                <div class="tooltip-popup">Diffusion drift for the underlying portfolio: the expected return carried by routine (non-crash) monthly movements only. When the Merton jump overlay is active, expected return is the sum of this drift and the jump component's negative drag. Calibrated jump-diffusion estimates for the S&P 500 place the diffusion drift near ~12.6% annually (with jumps handled separately), versus the ~10% realized total return including crashes. The S&amp;P 500 has averaged ~<span id="growth-tooltip"></span> historically in total return terms.</div>
+                <div class="tooltip-popup">The market's expected return per year, crashes included. With the Merton tail model on, the simulator raises the routine months' drift by what the jumps cost on average, so the whole keeps this return. <span id="growth-tooltip"></span> is a fit to the S&amp;P 500, 1962 to 1997 (Wu, 2003).</div>
             </div>
             <input type="number" id="growth" step="0.1">
         </div>
@@ -258,7 +258,7 @@
             <div class="label-wrapper">
                 <label>Initial Volatility (Annual %)  <div class="tooltip-icon">?</div></label>
                   
-                <div class="tooltip-popup">The initial conditional volatility used by the model; more advanced specifications can update it each period. This captures routine fluctuation only when the Merton overlay handles crashes separately. <span id="volatility-tooltip"></span> reflects a typical S&amp;P 500 baseline.</div>
+                <div class="tooltip-popup">The initial conditional volatility used by the model; more advanced specifications can update it each period. It includes the jumps: with the Merton tail model on, the simulator takes their share out of the routine months. <span id="volatility-tooltip"></span> reflects a typical S&amp;P 500 baseline.</div>
             </div>
             <input type="number" id="vol" step="0.1">
         </div>
@@ -401,15 +401,15 @@
     <ul class="compact-list">
         <li>Each month, a jump arrives with probability 1 − e<sup>−λ/12</sup>, where λ is the expected number of jumps per year (<span id="jump-lambda-method"></span> in Standard Mode, about one every <span id="jump-years-method"></span> years).</li>
         <li>When one arrives, securities are multiplied by e<sup>μ + σZ</sup>, with Z a standard normal draw: the jump's log-return is normal with mean μ and standard deviation σ, as in Merton's model (<span id="jump-mu-method"></span> and <span id="jump-sigma-method"></span> in Standard Mode, a typical drop of about <span id="jump-drop-method"></span>).</li>
-        <li>If it does not fire, the month proceeds with the oscillator alone.</li>
+        <li>Without a jump, the month proceeds with the oscillator alone.</li>
     </ul>
 
     <p>
-        This approximates the empirical expectation of a major market correction occurring approximately once per decade.
+        Standard Mode's jumps are a fit to the S&amp;P 500, 1962 to 1997 (Wu, 2003). Most are mild: according to the model, one that costs <span id="jump-big-drop-method"></span> or more comes about every <span id="jump-big-years-method"></span> years. Deeper falls build up over several bad months.
     </p>
 
     <p>
-        <strong>Important:</strong> because crashes are modeled by the jump overlay, the oscillator's drift input must represent the routine (jump-free) component of returns, not the realized total return. Calibrated jump-diffusion fits to S&amp;P 500 data assign the diffusion a higher drift (~12.6% annually) and let the negative-mean jump component pull the total expected return down to its realized historical level (~10% including crashes). Pairing a realized-total drift with an active jump overlay understates expected returns.
+        <strong>Important:</strong> the expected return and volatility inputs describe the whole market, crashes included. Jumps cost money on average and add swings of their own, so the simulator raises the oscillator's drift and lowers its volatility to make room for them. Jumps added on top of those inputs would count crash risk twice.
     </p>
 
     <p style="font-size: 0.85rem; color: #666; margin-top: 12px;">
@@ -444,11 +444,11 @@
         </p>
         <ul class="compact-list" id="standard-assumptions-list">
             <li><strong>Borrowing Rate:</strong> Prime rate <span id="prime-rate-assumptions"></span> plus lender spread <span id="spread-rate-assumptions"></span> equals <span id="interest-rate-assumptions"></span> annual cost. Higher than early-2026 rates to account for potential rate increases over <span id="loan-period-assumptions"></span>-year period.</li>
-            <li><strong>Market Growth (Diffusion Drift):</strong> <span id="growth-assumptions"></span> per year — The diffusion-component drift from calibrated S&amp;P 500 jump-diffusion models (~12.6% annually in empirical fits). Because the Merton overlay carries the crash component separately, this drift is higher than the ~10% realized total return; the two together net out to historical expectations. See the jump-diffusion calibration reference below.</li>
-            <li><strong>Volatility:</strong> <span id="volatility-assumptions"></span> per year — Diffusion-component volatility consistent with the same jump-diffusion calibration; it captures routine monthly fluctuation, while the jump overlay carries the crash risk separately. Annual returns distribute around the mean with this volatility, capturing observed market cycle behavior.</li>
+            <li><strong>Market Growth:</strong> <span id="growth-assumptions"></span> per year — Expected return of the S&amp;P 500, crashes included, from a jump-diffusion fit to 1962 to 1997. See the jump-diffusion calibration reference below.</li>
+            <li><strong>Volatility:</strong> <span id="volatility-assumptions"></span> per year — From the same fit, jumps included. Annual returns distribute around the mean with this volatility, capturing observed market cycle behavior.</li>
             <li><strong>Margin Call Threshold:</strong> <span id="margin-assumptions"></span> LTV — This is what Wealthsimple uses.</li>
             <li><strong>Inflation:</strong> <span id="inflation-assumptions"></span> per year — Long-term U.S. average. Deposits grow with inflation so contributions remain constant in today's purchasing power. All final wealth converts to today's purchasing power using this rate.</li>
-            <li><strong>Black Swan Frequency:</strong> <span id="jump-lambda-assumptions"></span> per year — Approximates the expectation of a drop of about <span id="jump-drop-assumptions"></span> every <span id="jump-years-assumptions"></span> years.</li>
+            <li><strong>Jump Frequency:</strong> <span id="jump-lambda-assumptions"></span> per year — From the same fit: a jump about every <span id="jump-years-assumptions"></span> years, with a typical drop of about <span id="jump-drop-assumptions"></span>.</li>
             <li><strong>Cash Earnings:</strong> 0% — Idle cash earns no return. Conservative assumption that overstates opportunity cost and allows reduction of state variables.</li>
         </ul>
         <p style="font-size: 0.9rem; color: #666;">
@@ -493,7 +493,7 @@
         </div>
 
         <div class="reference">
-            <strong><a href="https://www.researchgate.net/publication/237335508_Jump-Diffusion_Stock_Return_Models_in_Finance_Stochastic_Process_Density_with_Uniform-Jump_Amplitude" target="_blank">S&amp;P 500 Jump-Diffusion Calibration</a>:</strong> The Standard Mode diffusion drift (~12.6%) derives from empirical jump-diffusion fits to S&amp;P 500 returns (e.g., Hanson &amp; Westman, 2002, and related calibrations). When jumps are ignored, the same calibration consolidates volatility to ~13.8% while the drift remains at ~12.6%. The diffusion parameters exclude crash effects; the Merton overlay captures jumps separately. This prevents understating expected returns while preserving realistic crash behavior.
+            <strong><a href="https://research.library.fordham.edu/crif_working_papers/28/" target="_blank">S&amp;P 500 Jump-Diffusion Calibration</a>:</strong> Standard Mode's return, volatility and jumps come from Liuren Wu's fit to daily S&amp;P 500 returns, 1962 to 1997 (Jumps and Dynamic Asset Allocation, 2003). The <span id="growth-reference-2"></span> return includes the jumps, and <span id="volatility-reference-1"></span> is the volatility of routine months and jumps together.
         </div>
 
         <div class="reference">

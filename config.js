@@ -42,8 +42,10 @@ const STANDARD_MODE_DEFAULTS = {
     PRIME_RATE: 6.0,          // Benchmark prime rate (%)
     SPREAD_RATE: 1.0,         // Lender spread above prime (%)
     INTEREST_RATE: 7.0,       // Effective borrowing rate = prime + spread (%)
-    GROWTH_RATE: 12.64,         // Historical S&P 500 return (%)
-    VOLATILITY: 13.75,         // Standard deviation of annual returns (%)
+    // The whole market's, jumps included: Liuren Wu's fit to daily S&P 500 returns, 1962 to 1997
+    // ("Jumps and Dynamic Asset Allocation", 2003, https://research.library.fordham.edu/crif_working_papers/28/).
+    GROWTH_RATE: 12.64,       // Expected annual return (%): Table II, Panel A
+    VOLATILITY: 13.75,        // Annual volatility (%): section V.A
     MARGIN_CALL_LTV: 60.0,    // Conservative liquidation threshold (%)
     MAX_LTV: 40             // Max purchasing LTV, locked in Standard Mode (%)
 };
@@ -67,12 +69,13 @@ const HESTON_PARAMS_DEFAULTS = {
     RHO: -0.7         // correlation between asset and variance shocks
 };
 
-// Merton's jumps (assembly/math.ts, simulateMertonJumpFactor): Standard Mode always runs with these;
-// Custom Mode starts from them.
+// Merton's jumps (assembly/math.ts, prepare_gbm_merton): Standard Mode always runs with these;
+// Custom Mode starts from them. From the same fit as GROWTH_RATE and VOLATILITY above (Wu, Table II,
+// Panel A), which include them.
 const MERTON_PARAMS_DEFAULTS = {
-    JUMP_LAMBDA: 0.125, // expected jumps per year (about one every 8 years)
-    JUMP_MU: -0.225,    // mean of a jump's log-return (a typical drop of about 20%)
-    JUMP_SIGMA: 0.075   // standard deviation of a jump's log-return
+    JUMP_LAMBDA: 0.2029, // expected jumps per year (about one every 5 years)
+    JUMP_MU: -0.0560,    // mean of a jump's log-return (a typical drop of about 5%)
+    JUMP_SIGMA: 0.0886   // standard deviation of a jump's log-return
 };
 
 // UI Constants. The market count can be changed at any time: the buffers are sized to the run,

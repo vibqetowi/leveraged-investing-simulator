@@ -128,20 +128,36 @@ describe('orchestrator to worker to WASM integration', () => {
         expect(other.benchmark.medianWealth).not.toBe(one.benchmark.medianWealth);
     });
 
-    it('runs Merton\'s jumps from the inputs: none at λ = 0, and the size asked for', async () => {
+    it('runs Merton\'s jumps from the inputs, inside the growth and volatility asked for', async () => {
         const finals = async (inputs) => {
-            const { strategies } = await run({ volatility: 0, simulationCount: 5, ...inputs });
+            const { strategies } = await run({ simulationCount: 5, ...inputs }, { seed: 0.25 });
             return strategies.map(({ medianWealth }) => medianWealth);
         };
-        // With no volatility, no jump leaves the market of the model without jumps.
-        expect(await finals({ providerId: 1, jumpLambda: 0 })).toEqual(await finals({ providerId: 0 }));
+        // With no volatility, λ = 0 leaves the market of the model without jumps.
+        const withoutJumps = await finals({ providerId: 0, volatility: 0 });
+        expect(withoutJumps).toHaveLength(21);
+        expect(await finals({ providerId: 1, volatility: 0, jumpLambda: 0 })).toEqual(withoutJumps);
 
-        // λ = 1,200 a year puts a jump in every month (1 − e^−100 rounds to 1). With no spread and no
-        // growth, each multiplies the market by e^−0.01: a growth of −12% a year without jumps.
-        const jumping = await finals({ providerId: 1, growth: 0, jumpLambda: 1200, jumpMu: -0.01, jumpSigma: 0 });
-        const falling = await finals({ providerId: 0, growth: -0.12 });
-        expect(jumping).toHaveLength(21);
-        jumping.forEach((wealth, level) => expect(wealth).toBeCloseTo(falling[level], 6));
+        // λ = 1,200 a year puts a jump in every month (1 − e^−100 rounds to 1), and σ = 0 makes each
+        // e^−0.01 exactly: jumps with no spread, which the other months' growth makes up for in full.
+        const jumping = await finals({ providerId: 1, volatility: 0, jumpLambda: 1200, jumpMu: -0.01, jumpSigma: 0 });
+        jumping.forEach((wealth, level) => expect(wealth).toBeCloseTo(withoutJumps[level], 6));
+
+        // On the same draws, each of the three inputs changes the results.
+        const base = await finals({ providerId: 1 });
+        for (const change of [{ jumpLambda: 0.2 }, { jumpMu: -0.1 }, { jumpSigma: 0.05 }]) {
+            expect(await finals({ providerId: 1, ...change })).not.toEqual(base);
+        }
+    });
+
+    it('reports a volatility at or below the jumps\' own, and returns no results', async () => {
+        // λ = 1, μ = −0.225, σ = 0.075: p = 1 − e^(−1/12) = 0.0800, so the jumps' own variance is
+        // 12 × (0.0800 × 0.05625 − 0.0180²) = 0.0501 a year: 22.4%, above the 16.5% asked for.
+        const alert = vi.fn();
+        const result = await run({ providerId: 1, jumpLambda: 1, simulationCount: 1 }, { globals: { alert } });
+        expect(result).toBeNull();
+        expect(alert).toHaveBeenCalledTimes(1);
+        expect(alert.mock.calls[0][0]).toContain('The volatility must be above the jumps\' own');
     });
 
     // The worker raises rather than run the engine on a missing value; the orchestrator reports

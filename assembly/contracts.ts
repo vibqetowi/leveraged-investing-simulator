@@ -5,6 +5,7 @@
 // Sim config slots (getInputPtr in index.ts). The deposits and the purchasing LTVs are NOT here:
 // they vary per month and come in the schedules (getDepositsPtr, getLtvSchedulesPtr).
 // spread and prime_rate stay distinct so interest = (prime + spread) / 12 is computed in wasm.
+// Growth and volatility are the whole market's, a year, jumps included.
 export const CONFIG_EQUITY: i32 = 0;
 export const CONFIG_SPREAD: i32 = 1;
 export const CONFIG_PRIME_RATE: i32 = 2;
@@ -24,6 +25,11 @@ export const CONFIG_MIN_EQUITY_TO_BORROW: i32 = 10;
 export const CONFIG_JUMP_LAMBDA: i32 = 11;
 export const CONFIG_JUMP_MU: i32 = 12;
 export const CONFIG_JUMP_SIGMA: i32 = 13;
+// Computed from the slots above by math.ts's prepareMarketModel, never by a caller: the mean and
+// standard deviation of a month's log-return without its jump, and a month's chance of a jump.
+export const CONFIG_DIFFUSION_MEAN: i32 = 14;
+export const CONFIG_DIFFUSION_SD: i32 = 15;
+export const CONFIG_JUMP_PROBABILITY: i32 = 16;
 export const CONFIG_SIZE: i32 = 20;
 
 // Stats header slots (getInputPtr in stats.ts).

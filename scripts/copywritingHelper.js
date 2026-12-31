@@ -43,6 +43,17 @@ function formatPercentage(value) {
     return `${percentageFormatter.format(numberOr(value))}%`;
 }
 
+// The share of a standard normal at or below z, to within 1e-7: Abramowitz & Stegun, 26.2.17.
+function normalShareBelow(z) {
+    const t = 1 / (1 + 0.2316419 * Math.abs(z));
+    const series = t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+    const tail = Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI) * series;
+    return z < 0 ? tail : 1 - tail;
+}
+
+// The drop the page calls a big jump.
+const BIG_JUMP_DROP = 0.15;
+
 // Every text that depends on whether amounts are nominal (inflation at 0) or real (above it):
 // `page` by the id of the element it fills, `outcomes` by outcome, `results` for the summary and
 // the charts. getAmountTexts picks the set.
@@ -175,14 +186,14 @@ const CopywritingHelpers = {
     },
 
     /**
-     * The years between two jumps on average, 1 / λ, to the nearest year: λ 0.125 → "8"
+     * The years between two jumps on average, 1 / λ, to the nearest year: λ 0.2029 → "5"
      */
     getYearsPerJumpText() {
         return `${Math.round(1 / MERTON_PARAMS_DEFAULTS.JUMP_LAMBDA)}`;
     },
 
     /**
-     * μ, the mean of a jump's log-return: "−0.225"
+     * μ, the mean of a jump's log-return: "−0.056"
      */
     getJumpMuText() {
         return `${MERTON_PARAMS_DEFAULTS.JUMP_MU}`.replace('-', '−');
@@ -196,10 +207,27 @@ const CopywritingHelpers = {
     },
 
     /**
-     * The drop of a jump at the mean log-return, 1 − e^μ, to the nearest percent: μ −0.225 → "20%"
+     * The drop of a jump at the mean log-return, 1 − e^μ, to the nearest percent: μ −0.056 → "5%"
      */
     getTypicalJumpDropText() {
         return `${Math.round((1 - Math.exp(MERTON_PARAMS_DEFAULTS.JUMP_MU)) * 100)}%`;
+    },
+
+    /**
+     * The drop the page calls a big jump: "15%"
+     */
+    getBigJumpDropText() {
+        return `${Math.round(BIG_JUMP_DROP * 100)}%`;
+    },
+
+    /**
+     * The years between two jumps that cost BIG_JUMP_DROP or more, on average, to the nearest year:
+     * 1 / (λ × the share of jumps whose log-return is at or below ln(1 − BIG_JUMP_DROP))
+     */
+    getYearsPerBigJumpText() {
+        const { JUMP_LAMBDA, JUMP_MU, JUMP_SIGMA } = MERTON_PARAMS_DEFAULTS;
+        const shareOfJumps = normalShareBelow((Math.log(1 - BIG_JUMP_DROP) - JUMP_MU) / JUMP_SIGMA);
+        return `${Math.round(1 / (JUMP_LAMBDA * shareOfJumps))}`;
     },
 
     /**

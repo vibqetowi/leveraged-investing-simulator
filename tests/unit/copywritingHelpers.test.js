@@ -62,18 +62,24 @@ describe('CopywritingHelpers', () => {
         expect(document.getElementById(`${name}-assumptions`).textContent).toBe(text);
     });
 
-    // Standard Mode's jumps: λ 0.125 a year is one every 1 / 0.125 = 8 years; μ −0.225 is a drop of
-    // 1 − e^−0.225 = 20.1%; σ 0.075.
+    // Standard Mode's market: 12.64% and 13.75%. Its jumps: λ 0.2029 a year is one every
+    // 1 / 0.2029 = 4.9 years; μ −0.056 is a drop of 1 − e^−0.056 = 5.4%; σ 0.0886. A drop of 15% or
+    // more is a log-return at or below ln 0.85 = −0.1625, (−0.1625 + 0.056) / 0.0886 = −1.202
+    // standard deviations: 11.46% of jumps, one every 1 / (0.2029 × 0.1146) = 43 years.
     it.each([
-        ['jump-lambda-method', '0.125'],
-        ['jump-years-method', '8'],
-        ['jump-mu-method', '−0.225'],
-        ['jump-sigma-method', '0.075'],
-        ['jump-drop-method', '20%'],
-        ['jump-lambda-assumptions', '0.125'],
-        ['jump-drop-assumptions', '20%'],
-        ['jump-years-assumptions', '8']
-    ])('fills in the jump figure %s', (id, text) => {
+        ['jump-lambda-method', '0.2029'],
+        ['jump-years-method', '5'],
+        ['jump-mu-method', '−0.056'],
+        ['jump-sigma-method', '0.0886'],
+        ['jump-drop-method', '5%'],
+        ['jump-big-drop-method', '15%'],
+        ['jump-big-years-method', '43'],
+        ['jump-lambda-assumptions', '0.2029'],
+        ['jump-drop-assumptions', '5%'],
+        ['jump-years-assumptions', '5'],
+        ['growth-reference-2', '12.64%'],
+        ['volatility-reference-1', '13.75%']
+    ])('fills in the market figure %s', (id, text) => {
         expect(document.getElementById(id).textContent).toBe(text);
     });
 

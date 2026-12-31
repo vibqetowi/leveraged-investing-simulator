@@ -57,7 +57,7 @@ describe('Custom Mode provider selection', () => {
 describe('Merton\'s jump inputs', () => {
     const IDS = ['mertonJumpLambda', 'mertonJumpMu', 'mertonJumpSigma'];
     // config.js, MERTON_PARAMS_DEFAULTS.
-    const DEFAULTS = { jumpLambda: 0.125, jumpMu: -0.225, jumpSigma: 0.075 };
+    const DEFAULTS = { jumpLambda: 0.2029, jumpMu: -0.056, jumpSigma: 0.0886 };
     let app;
 
     beforeEach(async () => {

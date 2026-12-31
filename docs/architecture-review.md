@@ -47,7 +47,8 @@ prime rate, inflation) and a `Config` struct with GARCH, Heston and Merton
 fields, laid out in C.
 
 **Code:** flat `f64` buffers indexed by named constants in
-`assembly/contracts.ts`: the config at `CONFIG_*` (14 fields), and one
+`assembly/contracts.ts`: the config at `CONFIG_*` (14 fields the
+worker writes, 3 that `math.ts` computes from them), and one
 array each for the accounts' securities and debts, a value per level. Drift
 and volatility are config, not state; no GARCH/Heston/regime fields exist,
 because no such model exists yet.

@@ -205,9 +205,8 @@ There is no linter or formatter. The benchmark (`npm run perf`, [README](../READ
 check: it is slow and its numbers depend on the machine.
 
 The agent runs the suite only under a `/test`, which runs what
-`.claude/agent-profile.json` lists as `checks`. It lists none yet, so the
-suite runs in CI and locally by the user. `npm run asbuild` stays out of
-it, because it rewrites the committed `build/` files: after an
+`.claude/agent-profile.json` lists as `checks`: `npm test`.
+`npm run asbuild` stays out of it, because it rewrites the committed `build/` files: after an
 `assembly/` change it is a step for the user.
 
 ## Branches and releases
@@ -249,9 +248,9 @@ flowchart LR
    rebuilt `build/` files with the source. The tests and CI's test job
    load the committed files; only the Pages deploy rebuilds them.
 3. A new oscillator or tail model: follow DataFlow.md, Future Extensibility
-   (a composite function in `assembly/math.ts`, its `PROVIDERS` entry, its
-   `PROVIDER_ID_MAP` entry in `config.js`, the dropdown option in
-   `index.html`).
+   (a composite function and its preparation in `assembly/math.ts`, their
+   `PROVIDERS` and `PREPARATIONS` entries, its `PROVIDER_ID_MAP` entry in
+   `config.js`, the dropdown option in `index.html`).
 4. Tests: a unit test in `tests/unit/` for UI and JS logic, an integration
    test in `tests/integration/` for the orchestrator, worker and WASM
    pipeline. Run `npm test`.

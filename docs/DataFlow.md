@@ -76,7 +76,7 @@ index.html (Custom Mode)          orchestrator.js                  sim.wasm     
     │                        |    │                                     ◀──────── return the batch's results
 ```
 
-New combos ship as new precompiled market models appended to `PROVIDERS`, plus a new entry in `PROVIDER_ID_MAP`. `sim.wasm` never changes.
+New combos ship as new precompiled market models appended to `PROVIDERS`, with their preparation in `PREPARATIONS`, plus a new entry in `PROVIDER_ID_MAP`. `sim.wasm` never changes.
 
 ## State Vector
 
@@ -182,17 +182,17 @@ Merton is a jump-diffusion overlay on an oscillator, not a standalone oscillator
 
 **Responsibilities:**
 
-- Export one precompiled market model per valid (oscillator, tailModel) combination, registered in a static `PROVIDERS` array indexed by `providerId`.
+- Export one precompiled market model per valid (oscillator, tailModel) combination, registered in a static `PROVIDERS` array indexed by `providerId`, and its preparation, in `PREPARATIONS` at the same index: what every month shares, computed once per batch.
 - Stochastic innovations and returns (steps 1 and 2 of the Monthly Step Order).
 - Model-specific state evolution (drift, vol, regime, prev_return).
 - The account step (steps 3 to 6: interest, deposit, margin check, recurring investment), one function for every market model and every level.
 
 **Configuration:**
 
-- Drift and volatility (initial conditions).
+- Growth and volatility: the whole market's, a year, jumps included. Before a batch's first draw, `prepareMarketModel` works out what every month shares and writes it into the config's computed slots (`CONFIG_DIFFUSION_MEAN`, `CONFIG_DIFFUSION_SD`, `CONFIG_JUMP_PROBABILITY`). The diffusion, GBM's part of the month, gets what the jumps leave: its growth is the input's less the log of a month's mean jump factor, and its variance the input's less the variance of a month's jump log-return. So jumps change the shape of the paths, and the whole market keeps the mean and the volatility asked for. With no jumps the diffusion is the whole market. A volatility at or below the jumps' own is an error, shown on the page.
 - GARCH parameters (ω, α, β).
 - MS-GARCH regime transition matrix and per-regime parameters.
-- Merton's jumps: λ, the expected number per year, and the mean μ and standard deviation σ of a jump's log-return (`CONFIG_JUMP_LAMBDA`, `CONFIG_JUMP_MU`, `CONFIG_JUMP_SIGMA`). A month has a jump with probability `1 − e^(−λ/12)`, one at most, and its factor is `e^(μ + σZ)`, Z standard normal. Standard Mode runs at `MERTON_PARAMS_DEFAULTS` (`config.js`).
+- Merton's jumps: λ, the expected number per year, and the mean μ and standard deviation σ of a jump's log-return (`CONFIG_JUMP_LAMBDA`, `CONFIG_JUMP_MU`, `CONFIG_JUMP_SIGMA`). A month has a jump with probability `1 − e^(−λ/12)`, one at most, and its factor is `e^(μ + σZ)`, Z standard normal. With `p` that probability and `κ = e^(μ + σ²/2) − 1`, a month's mean jump factor is `1 + pκ`, and its jump log-return's variance `p(μ² + σ²) − (pμ)²`. Standard Mode runs at `MERTON_PARAMS_DEFAULTS` (`config.js`), from the same fit as its growth and volatility.
 - Spread (fixed; prime_rate is state).
 - Inflation rate.
 - Margin call LTV threshold.
@@ -344,8 +344,8 @@ Arrays (`securities[]` and `debt[]`, one value per level; `deposits[]`; `ltv_sch
 
 Adding a new oscillator, tail model, or combo requires no changes to sim.wasm, the account step or the dispatch mechanism:
 
-1. Write the new market model in math.ts.
-2. Append it to the `PROVIDERS` array with the next `providerId`.
+1. Write the new market model and its preparation in math.ts.
+2. Append them to the `PROVIDERS` and `PREPARATIONS` arrays, both at the next `providerId`.
 3. Add the corresponding entry to `PROVIDER_ID_MAP` and enable the dropdown option(s) in Custom Mode.
 
 | Feature | State Var | Config Item | Notes |

@@ -159,10 +159,11 @@ of the user's is named with its reason.
 
 ## Commits and messages
 
-Two agent sessions may work on different commits of the plan at once, so
-each commit's message is `temp/commit-message-<commit>.txt`, and its
-commit steps name its paths in `git add`, never `-A`. Two open commits
-that change one file land one after the other.
+A commit's message is `temp/commit-message.txt`. When a second commit is
+open at the same time, in this session or another, the one that lands first
+has its own, `temp/commit-message-<commit>.txt`. Commit steps name their
+paths in `git add`, never `-A`. Two open commits that change one file land
+one after the other.
 
 **Only clean work reaches git.** The user's notes (a draft line, a
 comment to the agent, left in a tracked file such as the copy) never
@@ -247,10 +248,8 @@ flowchart LR
 2. A change to `assembly/`: rebuild with `npm run asbuild`, and commit the
    rebuilt `build/` files with the source. The tests and CI's test job
    load the committed files; only the Pages deploy rebuilds them.
-3. A new oscillator or tail model: follow DataFlow.md, Future Extensibility
-   (a composite function and its preparation in `assembly/math.ts`, their
-   `PROVIDERS` and `PREPARATIONS` entries, its `PROVIDER_ID_MAP` entry in
-   `config.js`, the dropdown option in `index.html`).
+3. A new oscillator or tail model: follow
+   [DataFlow.md, Future Extensibility](DataFlow.md#future-extensibility).
 4. Tests: a unit test in `tests/unit/` for UI and JS logic, an integration
    test in `tests/integration/` for the orchestrator, worker and WASM
    pipeline. Run `npm test`.
@@ -318,8 +317,8 @@ Both workflows are in `.github/workflows/`:
   `docs/` and the sources), a check that the site has `index.html`,
   `config.js`, `styles.css` and `build/sim.wasm`, then the deploy. A
   failed Tests run deploys nothing. GitHub runs a `workflow_run` trigger
-  only from the workflow file on the default branch, `main`, so the
-  change takes effect at the release that brings it.
+  only from the workflow file on the default branch, `main`, so a change
+  to it takes effect at the release that brings it.
 
 The repo is public, on the personal account `vibqetowi`. `main` has no
 branch protection or required checks, by choice (Branches and releases).

@@ -282,19 +282,16 @@ Each location is set in the tool's own config file, never with a flag on the
 command line. The one exception is `build/`: the compiled WASM is the
 deployed product, committed on purpose.
 
-What each tool writes today, and where it should go. Rows marked
-**pending** are moved under `temp/` by
-[docs/long_term_plan.md](long_term_plan.md), project 1.
+| Kind | Tool | Location | Configured in |
+| --- | --- | --- | --- |
+| Compiled WASM and bindings | AssemblyScript `asc` | `build/` (committed) | `asconfig.json` targets; `package.json` `asbuild:*` scripts |
+| Test runner's cache | Vitest | `temp/cache/vitest/` | `vitest.config.js` `cacheDir` |
+| Dev server's dependency cache | Vite | `temp/cache/vite/` | `vite.config.js` `cacheDir` (Vitest doesn't read that file) |
+| Benchmark times | Vitest `bench` (`npm run perf`) | `temp/test-results/benchmark/<configuration>.json` | `RESULTS_DIR` in `tests/perf/pipeline.bench.js` (Vitest takes the path per benchmark); the upload path in `.github/workflows/test.yml` |
 
-| Kind | Tool | Location today | Target | Configured in |
-| --- | --- | --- | --- | --- |
-| Compiled WASM and bindings | AssemblyScript `asc` | `build/` (committed) | `build/`, by design | `asconfig.json` targets; `package.json` `asbuild:*` scripts |
-| Test runner's cache | Vitest | `node_modules/.vite/vitest/` (Vitest default) | `temp/cache/vitest/` | **pending**: `vitest.config.js` `cacheDir` |
-| Dev server's dependency cache | Vite | `node_modules/.vite/` (Vite default) | `temp/cache/vite/` | **pending**: no `vite.config.js` yet |
-| Test results | Vitest JSON reporter | `vitest-report.json`, `vitest-summary.json` at the root, committed; nothing in the repo's config writes them | `temp/test-results/` | **pending**: `vitest.config.js` `outputFile` |
-| Benchmark times | Vitest `bench` (`npm run perf`) | `temp/test-results/benchmark/<configuration>.json` | the same | `RESULTS_DIR` in `tests/perf/pipeline.bench.js` (Vitest takes the path per benchmark); the upload path in `.github/workflows/test.yml` |
-
-No coverage is configured, and the code writes no logs to disk.
+No test report or coverage is configured, and the code writes no logs to
+disk. `tests/unit/generatedFiles.test.js` fails when a tool's output turns up
+at its default place outside `temp/`.
 
 ## CI
 

@@ -10,9 +10,8 @@ exclude:
   - docs/
   - tests/
   - tools/
+  - vite.config.js
   - vitest.config.js
-  - vitest-report.json
-  - vitest-summary.json
   - CLAUDE.md
   - LICENCE
   - README.md

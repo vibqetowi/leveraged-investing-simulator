@@ -80,14 +80,10 @@ describe('orchestrator to worker to WASM integration', () => {
         result.strategies.slice(1).forEach((strategy) => {
             expect(strategy.trinaryStats).toMatchObject({ ruinCount: 0, suckerCount: 0, profitCount: 10, skullCount: 0 });
             expect(oneBin(strategy.histogram.shares.profit)).toBeGreaterThanOrEqual(dcaBin);
-            // One market's difference is every market's, so it is their average, Profit's average
-            // and the two medians' difference.
-            const { mean, outcomeMeans, binStart, shares } = strategy.differences;
-            expect(mean).toBeGreaterThan(0);
-            expect(mean).toBeCloseTo(strategy.medianWealth - result.benchmark.medianWealth, 6);
-            expect(outcomeMeans).toEqual({ ruin: 0, sucker: 0, profit: mean, skull: 0 });
-            expect(binStart).toBeGreaterThanOrEqual(0);
-            oneBin(shares.profit);
+            // One market's difference is every market's, so it is their average and the two medians'
+            // difference.
+            expect(strategy.meanDifference).toBeGreaterThan(0);
+            expect(strategy.meanDifference).toBeCloseTo(strategy.medianWealth - result.benchmark.medianWealth, 6);
         });
     });
 
@@ -157,7 +153,7 @@ describe('orchestrator to worker to WASM integration', () => {
         const result = await run({ providerId: 1, jumpLambda: 1, simulationCount: 1 }, { globals: { alert } });
         expect(result).toBeNull();
         expect(alert).toHaveBeenCalledTimes(1);
-        expect(alert.mock.calls[0][0]).toContain('The volatility must be above the jumps\' own');
+        expect(alert.mock.calls[0][0]).toContain('The volatility must be above the crashes\' own');
     });
 
     // The worker raises rather than run the engine on a missing value; the orchestrator reports

@@ -46,7 +46,7 @@ function prepareDiffusion(config: StaticArray<f64>, jumpGrowth: f64, jumpVarianc
     const variance = volatility * volatility / 12.0 - jumpVariance;
     if (jumpVariance > 0.0 && variance <= 0.0) {
         throw new Error(
-            'The volatility must be above the jumps\' own: raise it, or lower the jump intensity, mean size or volatility'
+            'The volatility must be above the crashes\' own: raise it, or make crashes rarer or smaller'
         );
     }
     config[CONFIG_DIFFUSION_MEAN] = config[CONFIG_GROWTH] / 12.0 - jumpGrowth - 0.5 * variance;

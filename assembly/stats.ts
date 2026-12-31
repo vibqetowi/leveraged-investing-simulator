@@ -11,17 +11,13 @@
 // Output: [numBins, binStart, binWidth, viewEnd, tallestShare,
 //          dcaShares[numBins],
 //          then for each level:
-//            survivalRate (%), median,
+//            survivalRate (%), median, meanDifference,
 //            ruinCount, suckerCount, profitCount, skullCount (OUTCOME_* order),
 //            ruinShares[numBins], suckerShares[numBins], profitShares[numBins],
 //            skullShares[numBins] (OUTCOME_* order),
-//            meanSecurities[months + 1], meanDebt[months + 1],
-//            the differences from plain DCA: mean, ruinMean, suckerMean, profitMean, skullMean
-//            (OUTCOME_* order), bins, binStart, binWidth, viewStart, viewEnd (DIFFERENCE_* order),
-//            then ruinShares[bins], suckerShares[bins], profitShares[bins], skullShares[bins]
-//            (OUTCOME_* order)]
-// Money is in real dollars; shares are of all the level's runs. A level's size depends on its own
-// number of difference bins: read the output in order.
+//            meanSecurities[months + 1], meanDebt[months + 1]]
+// Money is in real dollars; shares are of all the level's runs. meanDifference is the average, over
+// all the level's runs, of final wealth minus plain DCA's (level 0's) in the same market.
 //
 // Outcomes, mutually exclusive: 💀 at or below zero final net worth; Ruin above zero and at or
 // below total real deposits; otherwise Profit when the run ends above plain DCA's (level 0's) in
@@ -35,16 +31,6 @@
 // lowest run of any level to the highest retained percentile of any level; a run above them is
 // counted in none. The chart opens on binStart to viewEnd, the end of the bin holding plain DCA's
 // retained percentile; tallestShare is the tallest bar, all outcomes stacked, of any level.
-//
-// Differences: a run's final wealth minus plain DCA's (level 0's) in the same market. Each level
-// has its own bins, since they spread with leverage. Bin k holds (k·w, (k + 1)·w], so $0 is an
-// edge, no bin mixes Sucker with Profit, and a run equal to plain DCA's is not above $0. The chart
-// opens on the runs between the retained percentile and its mirror (95th and 5th), and always on a
-// bin on each side of $0; w is that range, $0 included, over the bin count asked for. The bins go
-// on down to the lowest run; a run above the retained percentile's bin is counted in none.
-// The means are over every run, those above the bins included: the level's, and each outcome's over
-// its own runs, 0 for an outcome with none. So each outcome's share times its mean adds up to the
-// level's mean.
 import {
     STATS_MARKET_COUNT,
     STATS_LEVEL_COUNT,
@@ -68,17 +54,7 @@ import {
 } from './contracts';
 
 const OUTPUT_HEADER_SIZE: i32 = 5;
-const LEVEL_FIGURES: i32 = 2 + OUTCOME_COUNT; // survivalRate, median, the counts
-
-const DIFFERENCE_MEANS: i32 = 1 + OUTCOME_COUNT; // the level's mean difference, each outcome's
-
-// The figures between a level's mean differences and its difference shares, in the output's order.
-const DIFFERENCE_BINS: i32 = 0;
-const DIFFERENCE_BIN_START: i32 = 1;
-const DIFFERENCE_BIN_WIDTH: i32 = 2;
-const DIFFERENCE_VIEW_START: i32 = 3;
-const DIFFERENCE_VIEW_END: i32 = 4;
-const DIFFERENCE_FIGURES: i32 = 5;
+const LEVEL_FIGURES: i32 = 3 + OUTCOME_COUNT; // survivalRate, median, meanDifference, the counts
 
 const inputBuffer: StaticArray<f64> = new StaticArray<f64>(STATS_HEADER_SIZE);
 let batchBuffer: StaticArray<f64> = new StaticArray<f64>(0);
@@ -166,20 +142,9 @@ function outcomeOf(wealth: f64, plainDcaWealth: f64, totalRealDeposits: f64): i3
     return wealth > plainDcaWealth ? OUTCOME_PROFIT : OUTCOME_SUCKER;
 }
 
-// The k of the bin (edge + k·w, edge + (k + 1)·w] that holds a value.
-function binOf(value: f64, edge: f64, binWidth: f64): i64 {
-    return i64(Math.ceil((value - edge) / binWidth)) - 1;
-}
-
-// A run's final real wealth minus plain DCA's in the same market.
-function differenceOf(level: i32, market: i32, marketCount: i32): f64 {
-    return realWealth[level * marketCount + market] - realWealth[market];
-}
-
-// Writes counts as shares of all the runs, from `position` on; returns the position after them.
-function writeShares(counts: StaticArray<i32>, runs: f64, position: i32): i32 {
-    for (let i = 0; i < counts.length; i++) outputBuffer[position + i] = f64(counts[i]) / runs;
-    return position + counts.length;
+// The k of the bin (D + k·w, D + (k + 1)·w] that holds a value.
+function binOf(value: f64, totalRealDeposits: f64, binWidth: f64): i64 {
+    return i64(Math.ceil((value - totalRealDeposits) / binWidth)) - 1;
 }
 
 export function runStats(): i32 {
@@ -231,73 +196,33 @@ export function runStats(): i32 {
     const viewBins = binOf(plainDcaRetained, totalRealDeposits, binWidth) - firstBin + 1;
     const binStart = totalRealDeposits + f64(firstBin) * binWidth;
 
-    // 3. Each level's differences from plain DCA: their bins and opening view.
-    const differenceFigures = new StaticArray<f64>(levelCount * DIFFERENCE_FIGURES);
-    const differenceFirstBins = new StaticArray<i64>(levelCount);
-    let differenceBinsTotal = 0;
-    for (let level = 0; level < levelCount; level++) {
-        let lowestDifference = Infinity;
-        for (let market = 0; market < marketCount; market++) {
-            const difference = differenceOf(level, market, marketCount);
-            reordered[market] = difference;
-            if (difference < lowestDifference) lowestDifference = difference;
-        }
-        const low = selectValue(reordered, marketCount - 1 - retainedIndex);
-        const high = selectValue(reordered, retainedIndex);
-
-        // The width grows, as in 2, when the lowest run is too far to draw. Plain DCA's own
-        // differences are all $0: any width does.
-        let width = (Math.max(high, 0.0) - Math.min(low, 0.0)) / histogramBins;
-        width = Math.max(width, (high - lowestDifference) / inputBuffer[STATS_MAX_HISTOGRAM_BINS]);
-        if (width <= 0.0) width = 1.0;
-        const first = binOf(lowestDifference, 0.0, width);
-        const last = binOf(high, 0.0, width);
-        const bins = i32(last - first) + 1;
-
-        const figures = level * DIFFERENCE_FIGURES;
-        differenceFigures[figures + DIFFERENCE_BINS] = f64(bins);
-        differenceFigures[figures + DIFFERENCE_BIN_START] = f64(first) * width;
-        differenceFigures[figures + DIFFERENCE_BIN_WIDTH] = width;
-        differenceFigures[figures + DIFFERENCE_VIEW_START] = Math.min(f64(binOf(low, 0.0, width)) * width, -width);
-        differenceFigures[figures + DIFFERENCE_VIEW_END] = Math.max(f64(last + 1) * width, width);
-        differenceFirstBins[level] = first;
-        differenceBinsTotal += bins;
-    }
-
-    // 4. Outcomes, bins and averages, level by level.
+    // 3. Outcomes, bins and averages, level by level.
     const points = months + 1;
-    const levelSize = LEVEL_FIGURES + OUTCOME_COUNT * numBins + 2 * points + DIFFERENCE_MEANS + DIFFERENCE_FIGURES;
-    const size = OUTPUT_HEADER_SIZE + numBins + levelCount * levelSize + OUTCOME_COUNT * differenceBinsTotal;
+    const levelSize = LEVEL_FIGURES + OUTCOME_COUNT * numBins + 2 * points;
+    const size = OUTPUT_HEADER_SIZE + numBins + levelCount * levelSize;
     outputBuffer = new StaticArray<f64>(size);
     let tallestCount = 0;
     let position = OUTPUT_HEADER_SIZE + numBins;
 
     for (let level = 0; level < levelCount; level++) {
-        const figures = level * DIFFERENCE_FIGURES;
-        const differenceBins = i32(differenceFigures[figures + DIFFERENCE_BINS]);
-        const differenceWidth = differenceFigures[figures + DIFFERENCE_BIN_WIDTH];
-        const differenceFirstBin = differenceFirstBins[level];
         const outcomeCounts = new StaticArray<i32>(OUTCOME_COUNT);
         const binCounts = new StaticArray<i32>(OUTCOME_COUNT * numBins);
-        const differenceCounts = new StaticArray<i32>(OUTCOME_COUNT * differenceBins);
-        const differenceSums = new StaticArray<f64>(OUTCOME_COUNT);
+        let differenceSum = 0.0;
         for (let market = 0; market < marketCount; market++) {
             const wealth = realWealth[level * marketCount + market];
             const outcome = outcomeOf(wealth, realWealth[market], totalRealDeposits);
             outcomeCounts[outcome]++;
             const bin = binOf(wealth, totalRealDeposits, binWidth) - firstBin;
             if (bin < i64(numBins)) binCounts[outcome * numBins + i32(bin)]++;
-            const difference = differenceOf(level, market, marketCount);
-            differenceSums[outcome] += difference;
-            const differenceBin = binOf(difference, 0.0, differenceWidth) - differenceFirstBin;
-            if (differenceBin < i64(differenceBins)) differenceCounts[outcome * differenceBins + i32(differenceBin)]++;
+            differenceSum += wealth - realWealth[market];
         }
 
         const survivors = outcomeCounts[OUTCOME_SUCKER] + outcomeCounts[OUTCOME_PROFIT];
         outputBuffer[position++] = f64(survivors) / runs * 100.0;
         outputBuffer[position++] = medians[level];
+        outputBuffer[position++] = differenceSum / runs;
         for (let outcome = 0; outcome < OUTCOME_COUNT; outcome++) outputBuffer[position++] = f64(outcomeCounts[outcome]);
-        position = writeShares(binCounts, runs, position);
+        for (let i = 0; i < binCounts.length; i++) outputBuffer[position++] = f64(binCounts[i]) / runs;
 
         for (let bin = 0; bin < numBins; bin++) {
             let count = 0;
@@ -313,16 +238,6 @@ export function runStats(): i32 {
             outputBuffer[position + points + month] = monthlyTotals[totals + 1] * perRun;
         }
         position += 2 * points;
-
-        let differenceSum = 0.0;
-        for (let outcome = 0; outcome < OUTCOME_COUNT; outcome++) differenceSum += differenceSums[outcome];
-        outputBuffer[position++] = differenceSum / runs;
-        for (let outcome = 0; outcome < OUTCOME_COUNT; outcome++) {
-            const count = outcomeCounts[outcome];
-            outputBuffer[position++] = count > 0 ? differenceSums[outcome] / f64(count) : 0.0;
-        }
-        for (let i = 0; i < DIFFERENCE_FIGURES; i++) outputBuffer[position++] = differenceFigures[figures + i];
-        position = writeShares(differenceCounts, runs, position);
     }
 
     outputBuffer[0] = f64(numBins);

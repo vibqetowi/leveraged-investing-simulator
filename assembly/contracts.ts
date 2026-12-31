@@ -40,8 +40,8 @@ export const STATS_TOTAL_REAL_DEPOSITS: i32 = 3;
 export const STATS_INFLATION: i32 = 4;
 export const STATS_RETAINED_PERCENTILE: i32 = 5;
 export const STATS_MEDIAN_PERCENTILE: i32 = 6;
-export const STATS_HISTOGRAM_BINS: i32 = 7; // across plain DCA's range, and each level's differences from it
-export const STATS_MAX_HISTOGRAM_BINS: i32 = 8; // across every level's, and down to the lowest difference
+export const STATS_HISTOGRAM_BINS: i32 = 7; // across plain DCA's range
+export const STATS_MAX_HISTOGRAM_BINS: i32 = 8; // across every level's
 export const STATS_BATCH_SIZE: i32 = 9; // the most markets a batch holds
 export const STATS_HEADER_SIZE: i32 = 10;
 

@@ -73,8 +73,8 @@ function getStandardDefaults() {
 
 function setInputLocked(element, isLocked) {
     if (!element) return;
-    // readOnly has no effect on <select>, so selects must lock via disabled instead.
-    if (element.tagName === 'SELECT') {
+    // readOnly has no effect on a dropdown or a slider, so they must lock via disabled instead.
+    if (element.tagName === 'SELECT' || element.type === 'range') {
         element.disabled = isLocked;
         element.classList.toggle('input-readonly', isLocked);
         return;
@@ -104,7 +104,7 @@ function setMode(mode) {
         'oscillatorSelect', 'tailModelSelect',
         'garchOmega', 'garchAlpha', 'garchBeta',
         'hestonKappa', 'hestonTheta', 'hestonSigmaV', 'hestonRho',
-        'mertonJumpLambda', 'mertonJumpMu', 'mertonJumpSigma']
+        ...Object.keys(CRASH_INPUT_DEFAULTS)]
         .forEach(id => setInputLocked(document.getElementById(id), isStandard));
     
     // Show LTV input in both modes; the loan derivation stays hidden to the user
@@ -141,10 +141,6 @@ function setMode(mode) {
         document.getElementById('oscillatorSelect').value = 'gbm';
         document.getElementById('tailModelSelect').value = 'merton';
         
-        if (ltvSlider) {
-            ltvSlider.classList.remove('strategy-slider--danger', 'strategy-slider--warning', 'strategy-slider--default');
-        }
-        
         // Calculate loan amount from LTV and collateral
         updateLoanFromSlider();
     } else {
@@ -157,27 +153,51 @@ function setMode(mode) {
             setInputLocked(loanAmountInput, false);
         }
     }
-    updateMertonInputs();
+    updateCrashInputs();
     updateAmountTexts();
 }
 
-// Merton's jump inputs, each with its default.
-const MERTON_INPUTS = {
-    mertonJumpLambda: MERTON_PARAMS_DEFAULTS.JUMP_LAMBDA,
-    mertonJumpMu: MERTON_PARAMS_DEFAULTS.JUMP_MU,
-    mertonJumpSigma: MERTON_PARAMS_DEFAULTS.JUMP_SIGMA
-};
+// The crash inputs by element id, each with its default (scripts/crashInputs.js).
+const CRASH_INPUT_DEFAULTS = getCrashInputs(MERTON_PARAMS_DEFAULTS);
+
+// Only in Custom Mode with the Merton tail model.
+function areCrashInputsShown() {
+    return currentMode === 'custom' && document.getElementById('tailModelSelect').value === 'merton';
+}
 
 /**
- * Show Merton's inputs only in Custom Mode with the Merton tail model. Hidden, they go back to
- * their defaults, so a run never uses a value the page doesn't show.
+ * Show or hide the crash inputs. Hidden, they go back to their defaults, so a value typed and then
+ * hidden never comes back unseen.
  */
-function updateMertonInputs() {
-    const isShown = currentMode === 'custom' && document.getElementById('tailModelSelect').value === 'merton';
-    Object.entries(MERTON_INPUTS).forEach(([id, defaultValue]) => {
-        document.getElementById(`${id}Group`).classList.toggle('is-hidden', !isShown);
-        if (!isShown) document.getElementById(id).value = defaultValue;
+function updateCrashInputs() {
+    const isShown = areCrashInputsShown();
+    ['crashFrequencyGroup', 'typicalCrashGroup', 'severeCrashGroup'].forEach((id) => {
+        document.getElementById(id).classList.toggle('is-hidden', !isShown);
     });
+    if (isShown) return;
+    Object.entries(CRASH_INPUT_DEFAULTS).forEach(([id, defaultValue]) => {
+        document.getElementById(id).value = defaultValue;
+    });
+}
+
+function readCrashInputs() {
+    const readNumber = (id) => parseFloat(document.getElementById(id).value);
+    return {
+        crashFrequency: readNumber('crashFrequency'),
+        crashFrequencyUnit: document.getElementById('crashFrequencyUnit').value,
+        typicalCrash: readNumber('typicalCrash'),
+        severeCrash: readNumber('severeCrash')
+    };
+}
+
+/**
+ * Merton's parameters for a run: from the crash inputs while the page shows them, else exactly
+ * config.js's, which the inputs' defaults round.
+ */
+function getJumpParams() {
+    if (areCrashInputsShown()) return getMertonParams(readCrashInputs());
+    const { JUMP_LAMBDA, JUMP_MU, JUMP_SIGMA } = MERTON_PARAMS_DEFAULTS;
+    return { jumpLambda: JUMP_LAMBDA, jumpMu: JUMP_MU, jumpSigma: JUMP_SIGMA };
 }
 
 /**
@@ -316,9 +336,6 @@ function getSimulationInputs() {
     const inflation = parseFloat(document.getElementById('inflationRate').value) / 100;
     const marginCallLTV = parseFloat(document.getElementById('marginCall').value) / 100;
     const minEquityToBorrow = parseFloat(document.getElementById('minEquityToBorrow').value);
-    const jumpLambda = parseFloat(document.getElementById('mertonJumpLambda').value);
-    const jumpMu = parseFloat(document.getElementById('mertonJumpMu').value);
-    const jumpSigma = parseFloat(document.getElementById('mertonJumpSigma').value);
     const maxLTV = parseFloat(document.getElementById('ltvSlider').value) / 100;
     const months = years * 12;
     return {
@@ -334,9 +351,7 @@ function getSimulationInputs() {
         inflation,
         marginCallLTV,
         minEquityToBorrow,
-        jumpLambda,
-        jumpMu,
-        jumpSigma,
+        ...getJumpParams(),
         maxLTV,
         simulationCount: UI_CONSTANTS.SIMULATION_COUNT,
         marketsPerBatch: UI_CONSTANTS.MARKETS_PER_BATCH,
@@ -393,19 +408,13 @@ function updateSummary(strategyIndex) {
     const inflationRate = simulationResults.loanDetails.inflationRate;
 
     // Get narrative text from copywriting helpers
-    const narrative = CopywritingHelpers.getStrategySummaryNarrative(strategy.targetLTV ?? 0, medianRealWealth, strategy.differences.mean, totalDeposits, inflationRate);
-
-    // An outcome's average difference from plain DCA; one with no run has none.
-    const averageDifference = (type) => (trinaryStats[`${type}Percent`] > 0
-        ? `<div class="outcome-average">${CopywritingHelpers.getAverageDifference(strategy.differences.outcomeMeans[type])}</div>`
-        : '');
+    const narrative = CopywritingHelpers.getStrategySummaryNarrative(strategy.targetLTV ?? 0, medianRealWealth, strategy.meanDifference, totalDeposits, inflationRate);
 
     // One card per outcome, worst first; 💀's only for a level that has 💀 outcomes.
     const outcomeCard = (type, comparisonHtml = '') => `
             <div class="outcome-card outcome-card-${type}">
                 <div class="outcome-percent outcome-percent-${type}">${trinaryStats[`${type}Percent`].toFixed(1)}%</div>
                 ${comparisonHtml}
-                ${averageDifference(type)}
                 <div class="outcome-label">${CopywritingHelpers.getOutcomeLabel(type)}</div>
                 <div class="outcome-description">${CopywritingHelpers.getOutcomeDescription(type, inflationRate)}</div>
             </div>`;
@@ -530,7 +539,6 @@ function displayResults(results) {
     // Then render histogram with proper sizing
     console.log('[DisplayResults] Rendering histogram for strategy index:', targetIndex);
     renderHistogram(targetIndex);
-    renderDifferenceChart(targetIndex);
     renderSecuritiesDebtChart(targetIndex);
 }
 
@@ -541,7 +549,6 @@ function handleSliderChange(event) {
     const strategyIndex = parseInt(event.target.value);
     updateSliderPills(strategyIndex);
     renderHistogram(strategyIndex);
-    renderDifferenceChart(strategyIndex);
     renderSecuritiesDebtChart(strategyIndex);
     updateSummary(strategyIndex);
 }
@@ -611,22 +618,38 @@ function updateSliderPills(activeIndex) {
 }
 
 /**
+ * What is wrong with the crash inputs, each a number at or above 0; null when nothing is.
+ */
+function getCrashInputsError() {
+    const crashInputs = readCrashInputs();
+    // The engine draws one crash a month at most.
+    if (getMertonParams(crashInputs).jumpLambda > 12) {
+        return 'A crash can hit once a month at most: A Crash Hits Once Every must be 1 month or more.';
+    }
+    if (crashInputs.typicalCrash >= 100 || crashInputs.severeCrash >= 100) {
+        return 'A crash must be smaller than 100%.';
+    }
+    if (crashInputs.severeCrash < crashInputs.typicalCrash) {
+        return 'The Severe Crash Size can\'t be smaller than the Typical Crash Size.';
+    }
+    return null;
+}
+
+/**
  * Input Validation
  */
 function validateInputs() {
     const inputs = ['loanPeriod', 'assetValue', 'monthlyBudget', 'primeRate', 'spreadRate', 'growth', 'vol', 'marginCall', 'minEquityToBorrow', 'inflationRate',
-        'mertonJumpLambda', 'mertonJumpMu', 'mertonJumpSigma'];
+        'crashFrequency', 'typicalCrash', 'severeCrash'];
 
     for (const id of inputs) {
         const element = document.getElementById(id);
         if (element && !element.disabled) {
             const value = parseFloat(element.value);
-            // A jump's mean log-return: a crash's is below zero.
-            const canBeNegative = id === 'mertonJumpMu';
-            if (isNaN(value) || (value < 0 && !canBeNegative)) {
+            if (isNaN(value) || value < 0) {
                 const label = element.closest('.input-group')?.querySelector('label');
                 const labelText = label ? label.textContent : id;
-                alert(`Please enter a valid ${canBeNegative ? '' : 'non-negative '}number for ${labelText}`);
+                alert(`Please enter a valid non-negative number for ${labelText}`);
                 return false;
             }
         }
@@ -635,6 +658,12 @@ function validateInputs() {
     const years = parseFloat(document.getElementById('loanPeriod')?.value);
     if (years > DEFAULT_INPUTS.MAX_LOAN_PERIOD) {
         alert(`The Simulation Period can be at most ${DEFAULT_INPUTS.MAX_LOAN_PERIOD} years.`);
+        return false;
+    }
+
+    const crashInputsError = getCrashInputsError();
+    if (crashInputsError) {
+        alert(crashInputsError);
         return false;
     }
 
@@ -679,6 +708,8 @@ document.addEventListener('DOMContentLoaded', () => {
         'jump-drop-method': CopywritingHelpers.getTypicalJumpDropText(),
         'jump-big-drop-method': CopywritingHelpers.getBigJumpDropText(),
         'jump-big-years-method': CopywritingHelpers.getYearsPerBigJumpText(),
+        'severe-crash-tooltip': CopywritingHelpers.getSevereCrashText(),
+        'severe-crash-years-tooltip': CopywritingHelpers.getYearsPerSevereCrashText(),
         'growth-reference-2': CopywritingHelpers.getGrowthRateText(),
         'volatility-reference-1': CopywritingHelpers.getVolatilityText(),
         'jump-lambda-assumptions': CopywritingHelpers.getJumpLambdaText(),
@@ -758,7 +789,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('ltvSlider')?.addEventListener('input', updateLoanFromSlider);
     document.getElementById('loanAmount')?.addEventListener('input', updateLoanFromDirectInput);
     document.getElementById('inflationRate')?.addEventListener('input', updateAmountTexts);
-    document.getElementById('tailModelSelect')?.addEventListener('change', updateMertonInputs);
+    document.getElementById('tailModelSelect')?.addEventListener('change', updateCrashInputs);
 
     // Initialize input values from config
     document.getElementById('loanPeriod').value = DEFAULT_INPUTS.LOAN_PERIOD;
@@ -814,25 +845,18 @@ function getBinCentres({ numBins, binStart, binWidth }) {
     return Array.from({ length: numBins }, (_, bin) => binStart + (bin + 0.5) * binWidth);
 }
 
-// One outcome's shares as bars over stats.wasm's bins ({ numBins, binStart, binWidth, shares }).
-function getOutcomeBar(bins, outcome, name = CopywritingHelpers.getOutcomeLabel(outcome), color = OUTCOME_BARS[outcome].color) {
+// One outcome's shares as bars over the histogram's bins.
+function getOutcomeBar(histogram, outcome, name = CopywritingHelpers.getOutcomeLabel(outcome), color = OUTCOME_BARS[outcome].color) {
     const { opacity } = OUTCOME_BARS[outcome];
     return {
-        x: getBinCentres(bins),
-        y: bins.shares[outcome],
+        x: getBinCentres(histogram),
+        y: histogram.shares[outcome],
         type: 'bar',
         name,
         opacity: opacity ? Number(getStyleProperty(opacity)) : 1,
         marker: { color: getStyleProperty(color) },
-        width: bins.binWidth
+        width: histogram.binWidth
     };
-}
-
-// A leveraged level's outcomes, stacked; 💀, in black, only for a level that has 💀 outcomes.
-function getOutcomeBars(strategy, bins) {
-    return Object.keys(OUTCOME_BARS)
-        .filter((outcome) => outcome !== 'skull' || hasSkullOutcomes(strategy))
-        .map((outcome) => getOutcomeBar(bins, outcome));
 }
 
 // stats.wasm bins and classifies (strategy.histogram: each outcome's share of all runs per
@@ -853,7 +877,10 @@ function renderHistogram(strategyIndex) {
             getOutcomeBar(histogram, 'sucker', 'DCA above deposits', '--md-chart-dca-survival')
         ]
         : [
-            ...getOutcomeBars(strategy, histogram),
+            // The outcomes, stacked; 💀, in black, only for a level that has 💀 outcomes.
+            ...Object.keys(OUTCOME_BARS)
+                .filter((outcome) => outcome !== 'skull' || hasSkullOutcomes(strategy))
+                .map((outcome) => getOutcomeBar(histogram, outcome)),
             // Plain DCA on the same paths, an outline over the stacked bars.
             {
                 x: getBinCentres(histogram),
@@ -879,47 +906,6 @@ function renderHistogram(strategyIndex) {
             range: [binStart, viewEnd]
         },
         yaxis: { title: 'Probability', tickformat: '.1%', range: [0, tallestShare * 1.05], fixedrange: true },
-        margin: { t: 64, b: 72, l: 72, r: 24 },
-        autosize: true
-    }, { responsive: true, displaylogo: false });
-}
-
-// Each run's final wealth minus plain DCA's in the same market (strategy.differences, binned by
-// stats.wasm with an edge at $0). Plain DCA has none: the chart is absent at 0%.
-function renderDifferenceChart(strategyIndex) {
-    if (!simulationResults || typeof Plotly === 'undefined') return;
-    const strategy = simulationResults.strategies[strategyIndex];
-    if (!strategy) return;
-
-    const isBaseline = strategyIndex === 0 || Number(strategy.targetLTV ?? 0) === 0;
-    // Shown before it is drawn: Plotly measures the div.
-    document.getElementById('differenceChart').hidden = isBaseline;
-    if (isBaseline) return;
-
-    const { differences } = strategy;
-    const resultTexts = CopywritingHelpers.getAmountTexts(simulationResults.loanDetails.inflationRate).results;
-    return Plotly.react('differenceChart', getOutcomeBars(strategy, differences), {
-        title: CopywritingHelpers.getDifferenceChartTitle(),
-        barmode: 'stack',
-        bargap: 0,
-        // The differences spread with leverage, so each level has its own bins, view and scale.
-        dragmode: 'pan',
-        xaxis: {
-            title: `${resultTexts.differenceAxis}, drag sideways to scroll`,
-            tickformat: '$,.0f',
-            range: [differences.viewStart, differences.viewEnd]
-        },
-        yaxis: { title: 'Probability', tickformat: '.1%', fixedrange: true },
-        // $0, over the bars: leverage added wealth to its right and cost wealth to its left.
-        shapes: [{
-            type: 'line',
-            x0: 0,
-            x1: 0,
-            yref: 'paper',
-            y0: 0,
-            y1: 1,
-            line: { color: getStyleProperty('--md-text-primary'), width: 2, dash: 'dash' }
-        }],
         margin: { t: 64, b: 72, l: 72, r: 24 },
         autosize: true
     }, { responsive: true, displaylogo: false });

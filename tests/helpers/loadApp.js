@@ -7,7 +7,7 @@ import { vi } from 'vitest';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
 
-const APP_SCRIPTS = ['config.js', 'scripts/copywritingHelper.js', 'scripts/calculatorHandler.js'];
+const APP_SCRIPTS = ['config.js', 'scripts/crashInputs.js', 'scripts/copywritingHelper.js', 'scripts/calculatorHandler.js'];
 
 function extractBody(html) {
     const match = html.match(/<body[^>]*>([\s\S]*)<\/body>/i);

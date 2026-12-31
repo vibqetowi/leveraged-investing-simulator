@@ -54,11 +54,17 @@ describe('Custom Mode provider selection', () => {
     });
 });
 
-describe('Merton\'s jump inputs', () => {
-    const IDS = ['mertonJumpLambda', 'mertonJumpMu', 'mertonJumpSigma'];
+describe('The crash inputs', () => {
+    const IDS = ['crashFrequency', 'typicalCrash', 'severeCrash'];
     // config.js, MERTON_PARAMS_DEFAULTS.
     const DEFAULTS = { jumpLambda: 0.2029, jumpMu: -0.056, jumpSigma: 0.0886 };
     let app;
+
+    const expectJumps = (inputs, { jumpLambda, jumpMu, jumpSigma }) => {
+        expect(inputs.jumpLambda).toBeCloseTo(jumpLambda, 4);
+        expect(inputs.jumpMu).toBeCloseTo(jumpMu, 4);
+        expect(inputs.jumpSigma).toBeCloseTo(jumpSigma, 4);
+    };
 
     beforeEach(async () => {
         app = await loadApp();
@@ -83,14 +89,37 @@ describe('Merton\'s jump inputs', () => {
             expect(isShown(id), id).toBe(true);
             expect(document.getElementById(id).readOnly, id).toBe(false);
         });
-        type(['0.5', '-0.1', '0.02']);
-        expect(await runAndReadInputs(app)).toMatchObject({ jumpLambda: 0.5, jumpMu: -0.1, jumpSigma: 0.02 });
+        expect(document.getElementById('crashFrequencyUnit').disabled).toBe(false);
+        // Worked out in crashInputs.test.js.
+        type(['2', '20', '50']);
+        expectJumps(await runAndReadInputs(app), { jumpLambda: 0.5, jumpMu: -0.223144, jumpSigma: 0.366746 });
+    });
+
+    // 1 / 4.9 = 0.2041; ln(1 − 0.054) = −0.0555; (−0.0555 − ln(1 − 0.156)) / 1.2816 = 0.0890.
+    it('open in Custom Mode at 4.9 years, 5.4% and 15.6%, and run at those', async () => {
+        fillValidInputs();
+        expect(IDS.map((id) => document.getElementById(id).value)).toEqual(['4.9', '5.4', '15.6']);
+        expect(document.getElementById('crashFrequencyUnit').value).toBe('years');
+        expectJumps(await runAndReadInputs(app), { jumpLambda: 0.20408, jumpMu: -0.05551, jumpSigma: 0.08903 });
+    });
+
+    // Once every 6 months is twice a year.
+    it('keep the number typed when the unit becomes months, and run at it', async () => {
+        fillValidInputs();
+        type(['6', '20', '50']);
+        const unit = document.getElementById('crashFrequencyUnit');
+        unit.value = 'months';
+        unit.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(document.getElementById('crashFrequency').value).toBe('6');
+        expectJumps(await runAndReadInputs(app), { jumpLambda: 2, jumpMu: -0.223144, jumpSigma: 0.366746 });
     });
 
     it('go back to the defaults in Standard Mode after a visit to Custom Mode', async () => {
         fillValidInputs();
-        type(['0.5', '-0.1', '0.02']);
+        type(['2', '20', '50']);
+        document.getElementById('crashFrequencyUnit').value = 'months';
         document.getElementById('standardMode').click();
+        expect(document.getElementById('crashFrequencyUnit').value).toBe('years');
         expect(IDS.map(isShown)).toEqual([false, false, false]);
         expect(await runAndReadInputs(app)).toMatchObject(DEFAULTS);
     });

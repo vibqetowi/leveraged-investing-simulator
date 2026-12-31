@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
     <link rel="stylesheet" href="styles.css">
     <script src="config.js"></script>
+    <script src="scripts/crashInputs.js"></script>
     <script src="scripts/copywritingHelper.js"></script>
     <script defer src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
 </head>
@@ -76,7 +77,6 @@
                 <ul class="compact-list">
                 <li><strong>Survival probability:</strong> <span id="amounts-survival"></span></li>
                 <li><strong>Wealth distribution:</strong> <span id="amounts-wealth"></span></li>
-                <li><strong>Difference from plain DCA:</strong> Final wealth of each leveraged scenario minus plain DCA's in the same simulated market, up to the 95th percentile, with $0 marked. Above $0, leverage added wealth; below it, leverage cost wealth.</li>
                 <li><strong>Outcome Probability Distribution:</strong>
                     <p>
                         Every scenario is classified into mutually exclusive categories at the end of the simulation period; the Ruin share is shown beside plain DCA's, with the difference in percentage points:
@@ -104,23 +104,23 @@
         <!-- Values resolve to a precompiled simulator provider; future options remain disabled until implemented. -->
         <div class="input-group" id="oscillatorGroup">
             <div class="label-wrapper">
-                <label>Market Oscillator <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Selects the routine-return generator. Combined with the Tail/Shock Model below to pick a precompiled simulation provider.</div>
+                <label>Everyday Market Moves <div class="tooltip-icon">?</div></label>
+                <div class="tooltip-popup">How the market moves in an ordinary month.</div>
             </div>
             <select id="oscillatorSelect">
-                <option value="gbm">Geometric Brownian Motion (GBM)</option>
+                <option value="gbm">Random walk (Geometric Brownian Motion)</option>
                 <option value="garch" disabled>GARCH (not yet implemented)</option>
                 <option value="msgarch" disabled>MS-GARCH (not yet implemented)</option>
             </select>
         </div>
         <div class="input-group" id="tailModelGroup">
             <div class="label-wrapper">
-                <label>Tail/Shock Model <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Selects the crash/jump overlay applied on top of the chosen oscillator. "None" runs the oscillator alone.</div>
+                <label>Crashes <div class="tooltip-icon">?</div></label>
+                <div class="tooltip-popup">Whether crashes hit on top of the everyday moves. "None" leaves the everyday moves alone.</div>
             </div>
             <select id="tailModelSelect">
                 <option value="none">None</option>
-                <option value="merton">Merton Jump-Diffusion</option>
+                <option value="merton">Random crashes (Merton Jump-Diffusion)</option>
             </select>
         </div>
 
@@ -177,27 +177,33 @@
             <input type="number" id="hestonRho" step="0.01">
         </div>
 
-        <!-- Merton's jumps: shown in Custom Mode with the Merton tail model (updateMertonInputs, calculatorHandler.js). -->
-        <div class="input-group is-hidden" id="mertonJumpLambdaGroup">
+        <!-- The crash inputs, which crashInputs.js turns into Merton's parameters: shown in Custom Mode with the Merton tail model (updateCrashInputs, calculatorHandler.js). -->
+        <div class="input-group is-hidden" id="crashFrequencyGroup">
             <div class="label-wrapper">
-                <label>Merton Jump Lambda <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Expected number of jumps per year.</div>
+                <label>A Crash Hits Once Every <div class="tooltip-icon">?</div></label>
+                <div class="tooltip-popup">How often a crash hits, on average. Each one comes at random: two can land close together, and a decade can pass without any. The methodology below calls them jumps. The default is a fit to the S&amp;P 500, 1962 to 1997 (Wu, 2003).</div>
             </div>
-            <input type="number" id="mertonJumpLambda" step="0.01">
+            <div class="input-row">
+                <input type="number" id="crashFrequency" step="0.1" min="0">
+                <select id="crashFrequencyUnit" aria-label="Years or months">
+                    <option value="years">years</option>
+                    <option value="months">months</option>
+                </select>
+            </div>
         </div>
-        <div class="input-group is-hidden" id="mertonJumpMuGroup">
+        <div class="input-group is-hidden" id="typicalCrashGroup">
             <div class="label-wrapper">
-                <label>Merton Jump Mu <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Mean jump size (log-return).</div>
+                <label>Typical Crash Size (%) <div class="tooltip-icon">?</div></label>
+                <div class="tooltip-popup">What the market loses in the middle crash: half are bigger, half are smaller.</div>
             </div>
-            <input type="number" id="mertonJumpMu" step="0.01">
+            <input type="number" id="typicalCrash" step="0.1" min="0">
         </div>
-        <div class="input-group is-hidden" id="mertonJumpSigmaGroup">
+        <div class="input-group is-hidden" id="severeCrashGroup">
             <div class="label-wrapper">
-                <label>Merton Jump Sigma <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Jump size volatility.</div>
+                <label>Severe Crash Size: Black Swan Event (%) <div class="tooltip-icon">?</div></label>
+                <div class="tooltip-popup">A black swan is an event that is rare, extreme, and obvious only in hindsight. Here it is the size that 1 crash in 10 reaches or exceeds. At the defaults, one of <span id="severe-crash-tooltip"></span> or more comes about every <span id="severe-crash-years-tooltip"></span> years, according to the model. The further it is from the typical crash, the more crashes differ in size, and some are even sudden rises: about 1 in 4 at the defaults.</div>
             </div>
-            <input type="number" id="mertonJumpSigma" step="0.01">
+            <input type="number" id="severeCrash" step="0.1" min="0">
         </div>
 
         <div class="input-group">
@@ -228,8 +234,10 @@
                 <label>Max Purchasing LTV (%) <div class="tooltip-icon">?</div></label>
                 <div class="tooltip-popup">The simulator automatically tests a full spectrum of strategies from <strong>0%</strong> (DCA baseline) up to this maximum LTV, using roughly 20 pretty steps so the range is smooth and readable. In Standard Mode this value is locked at <span id="max-ltv-tooltip"></span>. In Custom Mode it is unlocked for custom exploration.</div>
             </div>
-            <input type="number" id="ltvSlider" step="0.1" value="40" min="0" max="99">
-            <span id="ltvDisplay" class="ltv-display"></span>
+            <div class="input-row">
+                <input type="range" id="ltvSlider" class="strategy-slider" min="0" max="99" step="0.1" value="40" aria-label="Max Purchasing LTV (%)">
+                <span id="ltvDisplay" class="ltv-display"></span>
+            </div>
         </div>
         <input type="hidden" id="loanAmount" value="0">
         <div class="input-group" id="interestRateGroup">
@@ -250,7 +258,7 @@
             <div class="label-wrapper">
                 <label>Initial Expected Return (%) <div class="tooltip-icon">?</div>
 </label>
-                <div class="tooltip-popup">The market's expected return per year, crashes included. With the Merton tail model on, the simulator raises the routine months' drift by what the jumps cost on average, so the whole keeps this return. <span id="growth-tooltip"></span> is a fit to the S&amp;P 500, 1962 to 1997 (Wu, 2003).</div>
+                <div class="tooltip-popup">The market's expected return per year, crashes included. With crashes on, the simulator raises the routine months' drift by what the jumps cost on average, so the whole keeps this return. <span id="growth-tooltip"></span> is a fit to the S&amp;P 500, 1962 to 1997 (Wu, 2003).</div>
             </div>
             <input type="number" id="growth" step="0.1">
         </div>
@@ -258,7 +266,7 @@
             <div class="label-wrapper">
                 <label>Initial Volatility (Annual %)  <div class="tooltip-icon">?</div></label>
                   
-                <div class="tooltip-popup">The initial conditional volatility used by the model; more advanced specifications can update it each period. It includes the jumps: with the Merton tail model on, the simulator takes their share out of the routine months. <span id="volatility-tooltip"></span> reflects a typical S&amp;P 500 baseline.</div>
+                <div class="tooltip-popup">The initial conditional volatility used by the model; more advanced specifications can update it each period. It includes the jumps: with crashes on, the simulator takes their share out of the routine months. <span id="volatility-tooltip"></span> reflects a typical S&amp;P 500 baseline.</div>
             </div>
             <input type="number" id="vol" step="0.1">
         </div>
@@ -310,9 +318,6 @@
         <div id="dynamicSummary" class="strategy-summary"></div>
 
         <div id="histogramChart" class="chart-container"></div>
-
-        <!-- Absent at 0%: plain DCA has no difference from itself. -->
-        <div id="differenceChart" class="chart-container" hidden></div>
 
         <div id="securitiesDebtChart" class="chart-container"></div>
     </div>

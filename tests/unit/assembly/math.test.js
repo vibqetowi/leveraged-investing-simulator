@@ -412,8 +412,8 @@ describe('markets', () => {
         const run = (volatility, providerId = GBM_WITH_MERTON_JUMPS) => () => runOneScenario({
             equity: 1000, budget: 0, ltv: 0, volatility, providerId, jumpLambda: 6, jumpMu: -0.1, jumpSigma: 0.05
         });
-        expect(run(0)).toThrow('The volatility must be above the jumps\' own');
-        expect(run(jumpVolatility * 0.999)).toThrow('The volatility must be above the jumps\' own');
+        expect(run(0)).toThrow('The volatility must be above the crashes\' own');
+        expect(run(jumpVolatility * 0.999)).toThrow('The volatility must be above the crashes\' own');
         expect(run(jumpVolatility * 1.001)).not.toThrow();
         // Without the jumps, the same inputs are no error.
         expect(run(0, GBM_WITHOUT_JUMPS)).not.toThrow();

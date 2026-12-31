@@ -192,7 +192,7 @@ Merton is a jump-diffusion overlay on an oscillator, not a standalone oscillator
 - Growth and volatility: the whole market's, a year, jumps included. Before a batch's first draw, `prepareMarketModel` works out what every month shares and writes it into the config's computed slots (`CONFIG_DIFFUSION_MEAN`, `CONFIG_DIFFUSION_SD`, `CONFIG_JUMP_PROBABILITY`). The diffusion, GBM's part of the month, gets what the jumps leave: its growth is the input's less the log of a month's mean jump factor, and its variance the input's less the variance of a month's jump log-return. So jumps change the shape of the paths, and the whole market keeps the mean and the volatility asked for. With no jumps the diffusion is the whole market. A volatility at or below the jumps' own is an error, shown on the page.
 - GARCH parameters (ω, α, β).
 - MS-GARCH regime transition matrix and per-regime parameters.
-- Merton's jumps: λ, the expected number per year, and the mean μ and standard deviation σ of a jump's log-return (`CONFIG_JUMP_LAMBDA`, `CONFIG_JUMP_MU`, `CONFIG_JUMP_SIGMA`). A month has a jump with probability `1 − e^(−λ/12)`, one at most, and its factor is `e^(μ + σZ)`, Z standard normal. With `p` that probability and `κ = e^(μ + σ²/2) − 1`, a month's mean jump factor is `1 + pκ`, and its jump log-return's variance `p(μ² + σ²) − (pμ)²`. Standard Mode runs at `MERTON_PARAMS_DEFAULTS` (`config.js`), from the same fit as its growth and volatility.
+- Merton's jumps: λ, the expected number per year, and the mean μ and standard deviation σ of a jump's log-return (`CONFIG_JUMP_LAMBDA`, `CONFIG_JUMP_MU`, `CONFIG_JUMP_SIGMA`). A month has a jump with probability `1 − e^(−λ/12)`, one at most, and its factor is `e^(μ + σZ)`, Z standard normal. With `p` that probability and `κ = e^(μ + σ²/2) − 1`, a month's mean jump factor is `1 + pκ`, and its jump log-return's variance `p(μ² + σ²) − (pμ)²`. Standard Mode runs at `MERTON_PARAMS_DEFAULTS` (`config.js`), from the same fit as its growth and volatility. Custom Mode asks for them as three crash inputs (calculatorHandler.js, below).
 - Spread (fixed; prime_rate is state).
 - Inflation rate.
 - Margin call LTV threshold.
@@ -208,7 +208,7 @@ Computes every level's results in one pass over every batch's output.
 - Nominal-to-real conversion (at 0% inflation, the two are the same).
 - Final real wealth for every run.
 - For each level: the median final real wealth, survival, the outcome counts, and the histogram's shares.
-- For each level: its differences from plain DCA, market by market: their average, each outcome's average, and the binned shares (Differences, below).
+- For each level: its average difference from plain DCA, market by market (Difference, below).
 - For each level and month: average real securities and debt.
 - Plain DCA's figures, which are level 0's, beside each level's, and the difference in percentage points.
 - Chart-ready arrays.
@@ -231,14 +231,7 @@ that place each block. The percentiles and the bin count are defined in
 
 The chart stacks the shares as they are; it neither bins nor classifies. It opens on the same view at every level: from the lowest bin to the one holding plain DCA's retained percentile, with a probability axis that fits the tallest bar or outline of any level. Dragging it sideways scrolls to what lies beyond.
 
-**Differences:** a run's final real wealth minus level 0's in the same market, so what leverage did to the same investor in the same market. Each outcome card gives the average over its outcome's runs, and the line under the cards the average over all of them. The chart under the histogram draws their distribution, with $0 marked; it is absent at level 0, whose differences are all $0.
-
-- **Averages:** over every run, those the chart leaves out included, so each outcome's share times its average adds up to the level's average. An outcome with no run has none, and its card no line. Ruin's can be above $0: a run can beat plain DCA in its market and still end at or below its deposits. Sucker's never is, and Profit's always is.
-- **Bins:** each level has its own, since the differences spread with leverage. One edge is at $0 and a bin holds its upper edge, so no bin mixes Sucker with Profit, and a run equal to plain DCA's is not above $0.
-- **View:** the chart opens on the runs from the retained percentile's mirror (the 5th, for the 95th) to the retained percentile, and always on at least one bin on each side of $0.
-- **Width:** that range, $0 included, over the bin count; wider when reaching the lowest run would need more than `MAX_HISTOGRAM_BINS`.
-- **Extent:** down to the level's lowest run, which dragging the chart reaches. A run above the retained percentile's bin is counted in none.
-- **Values:** per bin, each outcome's share of all the level's runs.
+**Difference:** a run's final real wealth minus level 0's in the same market, so what leverage did to the same investor in the same market. The line under the outcome cards gives its average over every run of the level, those the histogram leaves out included; at level 0, whose average is $0, the page shows no such line.
 
 ### simulationWorker.js
 
@@ -288,10 +281,20 @@ Charts consume arrays returned by stats.wasm directly.
 
 Custom Mode exposes two independent selectors instead of a single hardcoded model:
 
-- **Market Oscillator:** GBM (implemented); GARCH, MS-GARCH shown disabled as future options.
-- **Tail/Shock Model:** None (implemented), Merton (implemented); other jump/tail models future.
+- **Oscillator**, "Everyday Market Moves" on the page: GBM (implemented); GARCH, MS-GARCH shown disabled as future options.
+- **Tail model**, "Crashes" on the page: None (implemented), Merton (implemented); other jump/tail models future.
 
-A model's own inputs show only in Custom Mode, and only while that model is selected. Hidden, they go back to their defaults, so no run uses a value the page doesn't show.
+A model's own inputs show only in Custom Mode, and only while that model is selected. Hidden, they go back to their defaults, so no run uses a value typed earlier.
+
+Merton's are asked as crashes a person can picture, and `scripts/crashInputs.js` converts them to the engine's λ, μ and σ, and the defaults back:
+
+| Input | Meaning | Engine |
+|-------|---------|--------|
+| A crash hits once every `N` years or months | the average time between two crashes, 1 month or more | `λ = 1 / N` in years, `12 / N` in months |
+| Typical crash size `T` | the median crash | `μ = ln(1 − T)` |
+| Severe crash size `S`, at least `T` | the size 1 crash in 10 reaches or exceeds | `σ = (ln(1 − T) − ln(1 − S)) / 1.2816`, the standard normal's 90th percentile |
+
+The inputs open on the defaults rounded to one decimal (4.9 years, 5.4% and 15.6%), so Custom Mode left untouched runs at λ 0.2041, μ −0.0555 and σ 0.0890. Standard Mode, which doesn't show them, runs at `MERTON_PARAMS_DEFAULTS` exactly.
 
 calculatorHandler.js combines the two selections into a single `providerId` using a flat lookup table, e.g.:
 

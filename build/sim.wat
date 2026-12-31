@@ -38,7 +38,7 @@
  (global $assembly/index/ltvSchedulesBuffer (mut i32) (i32.const 0))
  (global $assembly/index/securities (mut i32) (i32.const 0))
  (global $assembly/index/debts (mut i32) (i32.const 0))
- (global $~lib/memory/__stack_pointer (mut i32) (i32.const 41800))
+ (global $~lib/memory/__stack_pointer (mut i32) (i32.const 41768))
  (memory $0 1)
  (data $0 (i32.const 1036) "<")
  (data $0.1 (i32.const 1048) "\02\00\00\00$\00\00\00I\00n\00d\00e\00x\00 \00o\00u\00t\00 \00o\00f\00 \00r\00a\00n\00g\00e")
@@ -56,39 +56,39 @@
  (data $8.1 (i32.const 7592) "\01\00\00\00\08\00\00\00p\1d\00\00\90\1d")
  (data $9 (i32.const 7612) ",")
  (data $9.1 (i32.const 7624) "\05\00\00\00\10\00\00\00\b0\1d\00\00\b0\1d\00\00\08\00\00\00\02")
- (data $10 (i32.const 7660) "\ec")
- (data $10.1 (i32.const 7672) "\02\00\00\00\d6\00\00\00T\00h\00e\00 \00v\00o\00l\00a\00t\00i\00l\00i\00t\00y\00 \00m\00u\00s\00t\00 \00b\00e\00 \00a\00b\00o\00v\00e\00 \00t\00h\00e\00 \00j\00u\00m\00p\00s\00\'\00 \00o\00w\00n\00:\00 \00r\00a\00i\00s\00e\00 \00i\00t\00,\00 \00o\00r\00 \00l\00o\00w\00e\00r\00 \00t\00h\00e\00 \00j\00u\00m\00p\00 \00i\00n\00t\00e\00n\00s\00i\00t\00y\00,\00 \00m\00e\00a\00n\00 \00s\00i\00z\00e\00 \00o\00r\00 \00v\00o\00l\00a\00t\00i\00l\00i\00t\00y")
- (data $11 (i32.const 7900) "<")
- (data $11.1 (i32.const 7912) "\02\00\00\00 \00\00\00a\00s\00s\00e\00m\00b\00l\00y\00/\00m\00a\00t\00h\00.\00t\00s")
- (data $12 (i32.const 7964) "\1c")
- (data $12.1 (i32.const 7976) "\08\00\00\00\08\00\00\00\03")
- (data $13 (i32.const 7996) "\1c")
- (data $13.1 (i32.const 8008) "\08\00\00\00\08\00\00\00\04")
- (data $14 (i32.const 8028) "\1c")
- (data $14.1 (i32.const 8040) "\01\00\00\00\08\00\00\000\1f\00\00P\1f")
- (data $15 (i32.const 8060) ",")
- (data $15.1 (i32.const 8072) "\07\00\00\00\10\00\00\00p\1f\00\00p\1f\00\00\08\00\00\00\02")
- (data $16 (i32.const 8108) ",")
- (data $16.1 (i32.const 8120) "\02\00\00\00\1c\00\00\00I\00n\00v\00a\00l\00i\00d\00 \00l\00e\00n\00g\00t\00h")
- (data $17 (i32.const 8156) "<")
- (data $17.1 (i32.const 8168) "\02\00\00\00(\00\00\00A\00l\00l\00o\00c\00a\00t\00i\00o\00n\00 \00t\00o\00o\00 \00l\00a\00r\00g\00e")
- (data $18 (i32.const 8220) "<")
- (data $18.1 (i32.const 8232) "\02\00\00\00 \00\00\00~\00l\00i\00b\00/\00r\00t\00/\00i\00t\00c\00m\00s\00.\00t\00s")
- (data $21 (i32.const 8348) ",")
- (data $21.1 (i32.const 8360) "\02\00\00\00\14\00\00\00~\00l\00i\00b\00/\00r\00t\00.\00t\00s")
- (data $23 (i32.const 8428) "<")
- (data $23.1 (i32.const 8440) "\02\00\00\00\1e\00\00\00~\00l\00i\00b\00/\00r\00t\00/\00t\00l\00s\00f\00.\00t\00s")
- (data $24 (i32.const 8492) "\ac")
- (data $24.1 (i32.const 8504) "\02\00\00\00\8e\00\00\00A\00 \00b\00a\00t\00c\00h\00 \00n\00e\00e\00d\00s\00 \00a\00t\00 \00l\00e\00a\00s\00t\00 \00o\00n\00e\00 \00m\00a\00r\00k\00e\00t\00 \00a\00n\00d\00 \00o\00n\00e\00 \00l\00e\00v\00e\00l\00,\00 \00a\00n\00d\00 \00n\00o\00 \00n\00e\00g\00a\00t\00i\00v\00e\00 \00p\00e\00r\00i\00o\00d")
- (data $25 (i32.const 8668) "<")
- (data $25.1 (i32.const 8680) "\02\00\00\00\"\00\00\00a\00s\00s\00e\00m\00b\00l\00y\00/\00i\00n\00d\00e\00x\00.\00t\00s")
- (data $26 (i32.const 8732) "L")
- (data $26.1 (i32.const 8744) "\02\00\00\00<\00\00\00I\00n\00v\00a\00l\00i\00d\00 \00s\00i\00m\00u\00l\00a\00t\00i\00o\00n\00 \00p\00r\00o\00v\00i\00d\00e\00r\00 \00I\00D")
- (data $27 (i32.const 8812) ",")
- (data $27.1 (i32.const 8824) "\02\00\00\00\1a\00\00\00~\00l\00i\00b\00/\00a\00r\00r\00a\00y\00.\00t\00s")
- (data $28 (i32.const 8860) "|")
- (data $28.1 (i32.const 8872) "\02\00\00\00^\00\00\00E\00l\00e\00m\00e\00n\00t\00 \00t\00y\00p\00e\00 \00m\00u\00s\00t\00 \00b\00e\00 \00n\00u\00l\00l\00a\00b\00l\00e\00 \00i\00f\00 \00a\00r\00r\00a\00y\00 \00i\00s\00 \00h\00o\00l\00e\00y")
- (data $29 (i32.const 8992) "\t\00\00\00 \00\00\00 \00\00\00 \00\00\00\00\00\00\00$\1a\00\00\02A\00\00\00\00\00\00\02A")
+ (data $10 (i32.const 7660) "\cc")
+ (data $10.1 (i32.const 7672) "\02\00\00\00\b2\00\00\00T\00h\00e\00 \00v\00o\00l\00a\00t\00i\00l\00i\00t\00y\00 \00m\00u\00s\00t\00 \00b\00e\00 \00a\00b\00o\00v\00e\00 \00t\00h\00e\00 \00c\00r\00a\00s\00h\00e\00s\00\'\00 \00o\00w\00n\00:\00 \00r\00a\00i\00s\00e\00 \00i\00t\00,\00 \00o\00r\00 \00m\00a\00k\00e\00 \00c\00r\00a\00s\00h\00e\00s\00 \00r\00a\00r\00e\00r\00 \00o\00r\00 \00s\00m\00a\00l\00l\00e\00r")
+ (data $11 (i32.const 7868) "<")
+ (data $11.1 (i32.const 7880) "\02\00\00\00 \00\00\00a\00s\00s\00e\00m\00b\00l\00y\00/\00m\00a\00t\00h\00.\00t\00s")
+ (data $12 (i32.const 7932) "\1c")
+ (data $12.1 (i32.const 7944) "\08\00\00\00\08\00\00\00\03")
+ (data $13 (i32.const 7964) "\1c")
+ (data $13.1 (i32.const 7976) "\08\00\00\00\08\00\00\00\04")
+ (data $14 (i32.const 7996) "\1c")
+ (data $14.1 (i32.const 8008) "\01\00\00\00\08\00\00\00\10\1f\00\000\1f")
+ (data $15 (i32.const 8028) ",")
+ (data $15.1 (i32.const 8040) "\07\00\00\00\10\00\00\00P\1f\00\00P\1f\00\00\08\00\00\00\02")
+ (data $16 (i32.const 8076) ",")
+ (data $16.1 (i32.const 8088) "\02\00\00\00\1c\00\00\00I\00n\00v\00a\00l\00i\00d\00 \00l\00e\00n\00g\00t\00h")
+ (data $17 (i32.const 8124) "<")
+ (data $17.1 (i32.const 8136) "\02\00\00\00(\00\00\00A\00l\00l\00o\00c\00a\00t\00i\00o\00n\00 \00t\00o\00o\00 \00l\00a\00r\00g\00e")
+ (data $18 (i32.const 8188) "<")
+ (data $18.1 (i32.const 8200) "\02\00\00\00 \00\00\00~\00l\00i\00b\00/\00r\00t\00/\00i\00t\00c\00m\00s\00.\00t\00s")
+ (data $21 (i32.const 8316) ",")
+ (data $21.1 (i32.const 8328) "\02\00\00\00\14\00\00\00~\00l\00i\00b\00/\00r\00t\00.\00t\00s")
+ (data $23 (i32.const 8396) "<")
+ (data $23.1 (i32.const 8408) "\02\00\00\00\1e\00\00\00~\00l\00i\00b\00/\00r\00t\00/\00t\00l\00s\00f\00.\00t\00s")
+ (data $24 (i32.const 8460) "\ac")
+ (data $24.1 (i32.const 8472) "\02\00\00\00\8e\00\00\00A\00 \00b\00a\00t\00c\00h\00 \00n\00e\00e\00d\00s\00 \00a\00t\00 \00l\00e\00a\00s\00t\00 \00o\00n\00e\00 \00m\00a\00r\00k\00e\00t\00 \00a\00n\00d\00 \00o\00n\00e\00 \00l\00e\00v\00e\00l\00,\00 \00a\00n\00d\00 \00n\00o\00 \00n\00e\00g\00a\00t\00i\00v\00e\00 \00p\00e\00r\00i\00o\00d")
+ (data $25 (i32.const 8636) "<")
+ (data $25.1 (i32.const 8648) "\02\00\00\00\"\00\00\00a\00s\00s\00e\00m\00b\00l\00y\00/\00i\00n\00d\00e\00x\00.\00t\00s")
+ (data $26 (i32.const 8700) "L")
+ (data $26.1 (i32.const 8712) "\02\00\00\00<\00\00\00I\00n\00v\00a\00l\00i\00d\00 \00s\00i\00m\00u\00l\00a\00t\00i\00o\00n\00 \00p\00r\00o\00v\00i\00d\00e\00r\00 \00I\00D")
+ (data $27 (i32.const 8780) ",")
+ (data $27.1 (i32.const 8792) "\02\00\00\00\1a\00\00\00~\00l\00i\00b\00/\00a\00r\00r\00a\00y\00.\00t\00s")
+ (data $28 (i32.const 8828) "|")
+ (data $28.1 (i32.const 8840) "\02\00\00\00^\00\00\00E\00l\00e\00m\00e\00n\00t\00 \00t\00y\00p\00e\00 \00m\00u\00s\00t\00 \00b\00e\00 \00n\00u\00l\00l\00a\00b\00l\00e\00 \00i\00f\00 \00a\00r\00r\00a\00y\00 \00i\00s\00 \00h\00o\00l\00e\00y")
+ (data $29 (i32.const 8960) "\t\00\00\00 \00\00\00 \00\00\00 \00\00\00\00\00\00\00$\1a\00\00\02A\00\00\00\00\00\00\02A")
  (table $0 5 5 funcref)
  (elem $0 (i32.const 1) $assembly/math/sim_gbm_none_const_const $assembly/math/sim_gbm_merton_const_const $assembly/math/prepare_gbm_none $assembly/math/prepare_gbm_merton)
  (export "getInputPtr" (func $assembly/index/getInputPtr))
@@ -1414,15 +1414,15 @@
   end
   i32.const 1056
   call $~lib/rt/itcms/__visit
-  i32.const 8128
+  i32.const 8096
   call $~lib/rt/itcms/__visit
-  i32.const 8880
+  i32.const 8848
   call $~lib/rt/itcms/__visit
-  i32.const 8176
+  i32.const 8144
   call $~lib/rt/itcms/__visit
   i32.const 7632
   call $~lib/rt/itcms/__visit
-  i32.const 8080
+  i32.const 8048
   call $~lib/rt/itcms/__visit
   global.get $~lib/rt/itcms/pinSpace
   local.tee $1
@@ -1443,7 +1443,7 @@
     i32.ne
     if
      i32.const 0
-     i32.const 8240
+     i32.const 8208
      i32.const 160
      i32.const 16
      call $~lib/builtins/abort
@@ -1491,7 +1491,7 @@
     i32.eqz
     if
      i32.const 0
-     i32.const 8240
+     i32.const 8208
      i32.const 148
      i32.const 30
      call $~lib/builtins/abort
@@ -1512,13 +1512,13 @@
      i32.load offset=8
      i32.eqz
      local.get $1
-     i32.const 41800
+     i32.const 41768
      i32.lt_u
      i32.and
      i32.eqz
      if
       i32.const 0
-      i32.const 8240
+      i32.const 8208
       i32.const 128
       i32.const 18
       call $~lib/builtins/abort
@@ -1532,7 +1532,7 @@
     i32.eqz
     if
      i32.const 0
-     i32.const 8240
+     i32.const 8208
      i32.const 132
      i32.const 16
      call $~lib/builtins/abort
@@ -1561,12 +1561,12 @@
     i32.const 1
    else
     local.get $0
-    i32.const 8992
+    i32.const 8960
     i32.load
     i32.gt_u
     if
      i32.const 1056
-     i32.const 8368
+     i32.const 8336
      i32.const 21
      i32.const 28
      call $~lib/builtins/abort
@@ -1575,7 +1575,7 @@
     local.get $0
     i32.const 2
     i32.shl
-    i32.const 8996
+    i32.const 8964
     i32.add
     i32.load
     i32.const 32
@@ -1627,7 +1627,7 @@
   i32.eqz
   if
    i32.const 0
-   i32.const 8448
+   i32.const 8416
    i32.const 268
    i32.const 14
    call $~lib/builtins/abort
@@ -1641,7 +1641,7 @@
   i32.lt_u
   if
    i32.const 0
-   i32.const 8448
+   i32.const 8416
    i32.const 270
    i32.const 14
    call $~lib/builtins/abort
@@ -1687,7 +1687,7 @@
   i32.eqz
   if
    i32.const 0
-   i32.const 8448
+   i32.const 8416
    i32.const 284
    i32.const 14
    call $~lib/builtins/abort
@@ -1770,7 +1770,7 @@
   i32.eqz
   if
    i32.const 0
-   i32.const 8448
+   i32.const 8416
    i32.const 201
    i32.const 14
    call $~lib/builtins/abort
@@ -1784,7 +1784,7 @@
   i32.eqz
   if
    i32.const 0
-   i32.const 8448
+   i32.const 8416
    i32.const 203
    i32.const 14
    call $~lib/builtins/abort
@@ -1845,7 +1845,7 @@
    i32.eqz
    if
     i32.const 0
-    i32.const 8448
+    i32.const 8416
     i32.const 221
     i32.const 16
     call $~lib/builtins/abort
@@ -1878,7 +1878,7 @@
   i32.lt_u
   if
    i32.const 0
-   i32.const 8448
+   i32.const 8416
    i32.const 233
    i32.const 14
    call $~lib/builtins/abort
@@ -1893,7 +1893,7 @@
   i32.ne
   if
    i32.const 0
-   i32.const 8448
+   i32.const 8416
    i32.const 234
    i32.const 14
    call $~lib/builtins/abort
@@ -1944,7 +1944,7 @@
   i32.eqz
   if
    i32.const 0
-   i32.const 8448
+   i32.const 8416
    i32.const 251
    i32.const 14
    call $~lib/builtins/abort
@@ -2016,7 +2016,7 @@
   i64.lt_u
   if
    i32.const 0
-   i32.const 8448
+   i32.const 8416
    i32.const 382
    i32.const 14
    call $~lib/builtins/abort
@@ -2041,7 +2041,7 @@
    i32.gt_u
    if
     i32.const 0
-    i32.const 8448
+    i32.const 8416
     i32.const 389
     i32.const 16
     call $~lib/builtins/abort
@@ -2068,7 +2068,7 @@
    i32.gt_u
    if
     i32.const 0
-    i32.const 8448
+    i32.const 8416
     i32.const 402
     i32.const 5
     call $~lib/builtins/abort
@@ -2140,10 +2140,10 @@
   if
    unreachable
   end
-  i32.const 41808
+  i32.const 41776
   i32.const 0
   i32.store
-  i32.const 43376
+  i32.const 43344
   i32.const 0
   i32.store
   loop $for-loop|0
@@ -2154,7 +2154,7 @@
     local.get $0
     i32.const 2
     i32.shl
-    i32.const 41808
+    i32.const 41776
     i32.add
     i32.const 0
     i32.store offset=4
@@ -2172,7 +2172,7 @@
       i32.add
       i32.const 2
       i32.shl
-      i32.const 41808
+      i32.const 41776
       i32.add
       i32.const 0
       i32.store offset=96
@@ -2190,14 +2190,14 @@
     br $for-loop|0
    end
   end
-  i32.const 41808
-  i32.const 43380
+  i32.const 41776
+  i32.const 43348
   memory.size
   i64.extend_i32_s
   i64.const 16
   i64.shl
   call $~lib/rt/tlsf/addMemory
-  i32.const 41808
+  i32.const 41776
   global.set $~lib/rt/tlsf/ROOT
  )
  (func $~lib/rt/itcms/step (result i32)
@@ -2282,7 +2282,7 @@
      local.set $0
      loop $while-continue|0
       local.get $0
-      i32.const 41800
+      i32.const 41768
       i32.lt_u
       if
        local.get $0
@@ -2371,14 +2371,14 @@
     i32.ne
     if
      i32.const 0
-     i32.const 8240
+     i32.const 8208
      i32.const 229
      i32.const 20
      call $~lib/builtins/abort
      unreachable
     end
     local.get $0
-    i32.const 41800
+    i32.const 41768
     i32.lt_u
     if
      local.get $0
@@ -2401,7 +2401,7 @@
      i32.const 4
      i32.add
      local.tee $0
-     i32.const 41800
+     i32.const 41768
      i32.ge_u
      if
       global.get $~lib/rt/tlsf/ROOT
@@ -2431,7 +2431,7 @@
       end
       if
        i32.const 0
-       i32.const 8448
+       i32.const 8416
        i32.const 562
        i32.const 3
        call $~lib/builtins/abort
@@ -2516,7 +2516,7 @@
   i32.eqz
   if
    i32.const 0
-   i32.const 8448
+   i32.const 8416
    i32.const 334
    i32.const 14
    call $~lib/builtins/abort
@@ -2568,7 +2568,7 @@
     i32.eqz
     if
      i32.const 0
-     i32.const 8448
+     i32.const 8416
      i32.const 347
      i32.const 18
      call $~lib/builtins/abort
@@ -2611,11 +2611,11 @@
   i32.sub
   global.set $~lib/memory/__stack_pointer
   global.get $~lib/memory/__stack_pointer
-  i32.const 9032
+  i32.const 9000
   i32.lt_s
   if
-   i32.const 41824
-   i32.const 41872
+   i32.const 41792
+   i32.const 41840
    i32.const 1
    i32.const 1
    call $~lib/builtins/abort
@@ -2676,11 +2676,11 @@
   i32.sub
   global.set $~lib/memory/__stack_pointer
   global.get $~lib/memory/__stack_pointer
-  i32.const 9032
+  i32.const 9000
   i32.lt_s
   if
-   i32.const 41824
-   i32.const 41872
+   i32.const 41792
+   i32.const 41840
    i32.const 1
    i32.const 1
    call $~lib/builtins/abort
@@ -2756,11 +2756,19 @@
   memory.size
   i32.const 16
   i32.shl
-  i32.const 41800
+  i32.const 41768
   i32.sub
   i32.const 1
   i32.shr_u
   global.set $~lib/rt/itcms/threshold
+  i32.const 8260
+  i32.const 8256
+  i32.store
+  i32.const 8264
+  i32.const 8256
+  i32.store
+  i32.const 8256
+  global.set $~lib/rt/itcms/pinSpace
   i32.const 8292
   i32.const 8288
   i32.store
@@ -2768,22 +2776,14 @@
   i32.const 8288
   i32.store
   i32.const 8288
-  global.set $~lib/rt/itcms/pinSpace
-  i32.const 8324
-  i32.const 8320
-  i32.store
-  i32.const 8328
-  i32.const 8320
-  i32.store
-  i32.const 8320
   global.set $~lib/rt/itcms/toSpace
-  i32.const 8404
-  i32.const 8400
+  i32.const 8372
+  i32.const 8368
   i32.store
-  i32.const 8408
-  i32.const 8400
+  i32.const 8376
+  i32.const 8368
   i32.store
-  i32.const 8400
+  i32.const 8368
   global.set $~lib/rt/itcms/fromSpace
   i32.const 20
   call $~lib/staticarray/StaticArray<f64>#constructor
@@ -2811,11 +2811,11 @@
   i32.sub
   global.set $~lib/memory/__stack_pointer
   global.get $~lib/memory/__stack_pointer
-  i32.const 9032
+  i32.const 9000
   i32.lt_s
   if
-   i32.const 41824
-   i32.const 41872
+   i32.const 41792
+   i32.const 41840
    i32.const 1
    i32.const 1
    call $~lib/builtins/abort
@@ -2863,11 +2863,11 @@
   i32.sub
   global.set $~lib/memory/__stack_pointer
   global.get $~lib/memory/__stack_pointer
-  i32.const 9032
+  i32.const 9000
   i32.lt_s
   if
-   i32.const 41824
-   i32.const 41872
+   i32.const 41792
+   i32.const 41840
    i32.const 1
    i32.const 1
    call $~lib/builtins/abort
@@ -2908,11 +2908,11 @@
   i32.sub
   global.set $~lib/memory/__stack_pointer
   global.get $~lib/memory/__stack_pointer
-  i32.const 9032
+  i32.const 9000
   i32.lt_s
   if
-   i32.const 41824
-   i32.const 41872
+   i32.const 41792
+   i32.const 41840
    i32.const 1
    i32.const 1
    call $~lib/builtins/abort
@@ -2942,7 +2942,7 @@
   global.set $~lib/memory/__stack_pointer
   block $folding-inner0
    global.get $~lib/memory/__stack_pointer
-   i32.const 9032
+   i32.const 9000
    i32.lt_s
    br_if $folding-inner0
    global.get $~lib/memory/__stack_pointer
@@ -2962,7 +2962,7 @@
    i32.sub
    global.set $~lib/memory/__stack_pointer
    global.get $~lib/memory/__stack_pointer
-   i32.const 9032
+   i32.const 9000
    i32.lt_s
    br_if $folding-inner0
    global.get $~lib/memory/__stack_pointer
@@ -3021,8 +3021,8 @@
    f64.mul
    return
   end
-  i32.const 41824
-  i32.const 41872
+  i32.const 41792
+  i32.const 41840
   i32.const 1
   i32.const 1
   call $~lib/builtins/abort
@@ -3034,11 +3034,11 @@
   i32.sub
   global.set $~lib/memory/__stack_pointer
   global.get $~lib/memory/__stack_pointer
-  i32.const 9032
+  i32.const 9000
   i32.lt_s
   if
-   i32.const 41824
-   i32.const 41872
+   i32.const 41792
+   i32.const 41840
    i32.const 1
    i32.const 1
    call $~lib/builtins/abort
@@ -3088,11 +3088,11 @@
   i32.sub
   global.set $~lib/memory/__stack_pointer
   global.get $~lib/memory/__stack_pointer
-  i32.const 9032
+  i32.const 9000
   i32.lt_s
   if
-   i32.const 41824
-   i32.const 41872
+   i32.const 41792
+   i32.const 41840
    i32.const 1
    i32.const 1
    call $~lib/builtins/abort
@@ -3123,7 +3123,7 @@
   i32.and
   if
    i32.const 7680
-   i32.const 7920
+   i32.const 7888
    i32.const 48
    i32.const 9
    call $~lib/builtins/abort
@@ -3168,11 +3168,11 @@
   i32.sub
   global.set $~lib/memory/__stack_pointer
   global.get $~lib/memory/__stack_pointer
-  i32.const 9032
+  i32.const 9000
   i32.lt_s
   if
-   i32.const 41824
-   i32.const 41872
+   i32.const 41792
+   i32.const 41840
    i32.const 1
    i32.const 1
    call $~lib/builtins/abort
@@ -3210,11 +3210,11 @@
   i32.sub
   global.set $~lib/memory/__stack_pointer
   global.get $~lib/memory/__stack_pointer
-  i32.const 9032
+  i32.const 9000
   i32.lt_s
   if
-   i32.const 41824
-   i32.const 41872
+   i32.const 41792
+   i32.const 41840
    i32.const 1
    i32.const 1
    call $~lib/builtins/abort
@@ -3319,11 +3319,11 @@
   i32.sub
   global.set $~lib/memory/__stack_pointer
   global.get $~lib/memory/__stack_pointer
-  i32.const 9032
+  i32.const 9000
   i32.lt_s
   if
-   i32.const 41824
-   i32.const 41872
+   i32.const 41792
+   i32.const 41840
    i32.const 1
    i32.const 1
    call $~lib/builtins/abort
@@ -3364,11 +3364,11 @@
   i32.sub
   global.set $~lib/memory/__stack_pointer
   global.get $~lib/memory/__stack_pointer
-  i32.const 9032
+  i32.const 9000
   i32.lt_s
   if
-   i32.const 41824
-   i32.const 41872
+   i32.const 41792
+   i32.const 41840
    i32.const 1
    i32.const 1
    call $~lib/builtins/abort
@@ -3415,8 +3415,8 @@
   i32.le_s
   i32.or
   if
-   i32.const 8512
-   i32.const 8688
+   i32.const 8480
+   i32.const 8656
    i32.const 47
    i32.const 9
    call $~lib/builtins/abort
@@ -3486,11 +3486,11 @@
   i32.sub
   global.set $~lib/memory/__stack_pointer
   global.get $~lib/memory/__stack_pointer
-  i32.const 9032
+  i32.const 9000
   i32.lt_s
   if
-   i32.const 41824
-   i32.const 41872
+   i32.const 41792
+   i32.const 41840
    i32.const 1
    i32.const 1
    call $~lib/builtins/abort
@@ -3508,7 +3508,7 @@
   i32.ge_u
   if
    i32.const 1056
-   i32.const 8832
+   i32.const 8800
    i32.const 114
    i32.const 42
    call $~lib/builtins/abort
@@ -3530,8 +3530,8 @@
   local.get $0
   i32.eqz
   if
-   i32.const 8880
-   i32.const 8832
+   i32.const 8848
+   i32.const 8800
    i32.const 118
    i32.const 40
    call $~lib/builtins/abort
@@ -3554,11 +3554,11 @@
   i32.sub
   global.set $~lib/memory/__stack_pointer
   global.get $~lib/memory/__stack_pointer
-  i32.const 9032
+  i32.const 9000
   i32.lt_s
   if
-   i32.const 41824
-   i32.const 41872
+   i32.const 41792
+   i32.const 41840
    i32.const 1
    i32.const 1
    call $~lib/builtins/abort
@@ -3673,7 +3673,7 @@
   global.set $~lib/memory/__stack_pointer
   block $folding-inner1
    global.get $~lib/memory/__stack_pointer
-   i32.const 9032
+   i32.const 9000
    i32.lt_s
    br_if $folding-inner1
    global.get $~lib/memory/__stack_pointer
@@ -3724,7 +3724,7 @@
    i32.sub
    global.set $~lib/memory/__stack_pointer
    global.get $~lib/memory/__stack_pointer
-   i32.const 9032
+   i32.const 9000
    i32.lt_s
    br_if $folding-inner1
    global.get $~lib/memory/__stack_pointer
@@ -3744,7 +3744,7 @@
     i32.sub
     global.set $~lib/memory/__stack_pointer
     global.get $~lib/memory/__stack_pointer
-    i32.const 9032
+    i32.const 9000
     i32.lt_s
     br_if $folding-inner1
     global.get $~lib/memory/__stack_pointer
@@ -3765,8 +3765,8 @@
     i32.ge_s
    end
    if
-    i32.const 8752
-    i32.const 7920
+    i32.const 8720
+    i32.const 7888
     i32.const 116
     i32.const 9
     call $~lib/builtins/abort
@@ -3795,17 +3795,17 @@
    i32.sub
    global.set $~lib/memory/__stack_pointer
    global.get $~lib/memory/__stack_pointer
-   i32.const 9032
+   i32.const 9000
    i32.lt_s
    br_if $folding-inner1
    global.get $~lib/memory/__stack_pointer
    i64.const 0
    i64.store
    global.get $~lib/memory/__stack_pointer
-   i32.const 8080
+   i32.const 8048
    i32.store
    global.get $~lib/memory/__stack_pointer
-   i32.const 8080
+   i32.const 8048
    local.get $0
    call $~lib/array/Array<%28~lib/staticarray/StaticArray<f64>%29=>f64>#__get
    local.tee $0
@@ -3949,7 +3949,7 @@
         i32.sub
         global.set $~lib/memory/__stack_pointer
         global.get $~lib/memory/__stack_pointer
-        i32.const 9032
+        i32.const 9000
         i32.lt_s
         br_if $folding-inner1
         global.get $~lib/memory/__stack_pointer
@@ -4094,7 +4094,7 @@
          i32.sub
          global.set $~lib/memory/__stack_pointer
          global.get $~lib/memory/__stack_pointer
-         i32.const 9032
+         i32.const 9000
          i32.lt_s
          br_if $folding-inner1
          global.get $~lib/memory/__stack_pointer
@@ -4342,8 +4342,8 @@
    local.get $5
    return
   end
-  i32.const 41824
-  i32.const 41872
+  i32.const 41792
+  i32.const 41840
   i32.const 1
   i32.const 1
   call $~lib/builtins/abort
@@ -4361,11 +4361,11 @@
   i32.sub
   global.set $~lib/memory/__stack_pointer
   global.get $~lib/memory/__stack_pointer
-  i32.const 9032
+  i32.const 9000
   i32.lt_s
   if
-   i32.const 41824
-   i32.const 41872
+   i32.const 41792
+   i32.const 41840
    i32.const 1
    i32.const 1
    call $~lib/builtins/abort
@@ -4378,7 +4378,7 @@
   i32.const 134217727
   i32.gt_u
   if
-   i32.const 8128
+   i32.const 8096
    i32.const 1120
    i32.const 51
    i32.const 60
@@ -4394,8 +4394,8 @@
   i32.const 1073741804
   i32.ge_u
   if
-   i32.const 8176
-   i32.const 8240
+   i32.const 8144
+   i32.const 8208
    i32.const 261
    i32.const 31
    call $~lib/builtins/abort
@@ -4459,8 +4459,8 @@
   i32.const 1073741820
   i32.gt_u
   if
-   i32.const 8176
-   i32.const 8448
+   i32.const 8144
+   i32.const 8416
    i32.const 461
    i32.const 29
    call $~lib/builtins/abort
@@ -4562,7 +4562,7 @@
    i32.eqz
    if
     i32.const 0
-    i32.const 8448
+    i32.const 8416
     i32.const 499
     i32.const 16
     call $~lib/builtins/abort
@@ -4577,7 +4577,7 @@
   i32.gt_u
   if
    i32.const 0
-   i32.const 8448
+   i32.const 8416
    i32.const 501
    i32.const 14
    call $~lib/builtins/abort
@@ -4596,7 +4596,7 @@
   i32.and
   if
    i32.const 0
-   i32.const 8448
+   i32.const 8416
    i32.const 361
    i32.const 14
    call $~lib/builtins/abort

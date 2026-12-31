@@ -80,7 +80,6 @@ const AMOUNT_TEXTS = {
             medianWealth: 'median wealth',
             histogramTitle: 'Final Nominal Wealth',
             histogramAxis: 'Final Nominal Wealth (Not Adjusted for Inflation)',
-            differenceAxis: 'Difference in Final Nominal Wealth (Not Adjusted for Inflation)',
             depositsLine: 'Deposits',
             averagesAxis: 'Nominal value ($)'
         }
@@ -107,7 +106,6 @@ const AMOUNT_TEXTS = {
             medianWealth: 'median real wealth',
             histogramTitle: 'Final Real Wealth',
             histogramAxis: 'Final Real Wealth (Today\'s Purchasing Power)',
-            differenceAxis: 'Difference in Final Real Wealth (Today\'s Purchasing Power)',
             depositsLine: 'Real Deposits',
             averagesAxis: 'Real value ($)'
         }
@@ -228,6 +226,20 @@ const CopywritingHelpers = {
         const { JUMP_LAMBDA, JUMP_MU, JUMP_SIGMA } = MERTON_PARAMS_DEFAULTS;
         const shareOfJumps = normalShareBelow((Math.log(1 - BIG_JUMP_DROP) - JUMP_MU) / JUMP_SIGMA);
         return `${Math.round(1 / (JUMP_LAMBDA * shareOfJumps))}`;
+    },
+
+    /**
+     * The severe crash's default size, as its input shows it: "15.6%"
+     */
+    getSevereCrashText() {
+        return `${getCrashInputs(MERTON_PARAMS_DEFAULTS).severeCrash}%`;
+    },
+
+    /**
+     * The years between two crashes at least that big, on average, to the nearest year
+     */
+    getYearsPerSevereCrashText() {
+        return `${Math.round(1 / (MERTON_PARAMS_DEFAULTS.JUMP_LAMBDA * SEVERE_CRASH_SHARE))}`;
     },
 
     /**
@@ -516,13 +528,6 @@ const CopywritingHelpers = {
     },
 
     /**
-     * The title of the chart of each run's final wealth minus plain DCA's in the same market
-     */
-    getDifferenceChartTitle() {
-        return 'Leveraged Minus Plain DCA, in the Same Simulated Market';
-    },
-
-    /**
      * Format strategy summary narrative with current values. meanDifference is the average, over
      * every run, of its final wealth minus plain DCA's in the same market.
      */
@@ -534,14 +539,6 @@ const CopywritingHelpers = {
             outcomes: `Across these simulated outcomes, this allocation has a <strong>${this.getAmountTexts(inflationRate).results.medianWealth} of ${formatMoney(median)} against ${formatMoney(totalDeposits)} in deposits</strong>.`,
             leverageImpact: `<strong>The expected wealth impact of leverage is ${formatSignedMoney(meanDifference)}</strong>: the average difference from plain DCA across all simulated markets.`
         };
-    },
-
-    /**
-     * An outcome card's line: the average, over the outcome's runs, of final wealth minus plain
-     * DCA's in the same market
-     */
-    getAverageDifference(meanDifference) {
-        return `On average ${formatSignedMoney(meanDifference)} against plain DCA in the same simulated market`;
     },
 
     /**

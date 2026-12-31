@@ -270,7 +270,7 @@ describe('CopywritingHelpers', () => {
         ['ruin', 'sucker', 'profit'].forEach((type) => {
             expect(summary.querySelector(`.outcome-card-${type} .outcome-description`).textContent).toBe(texts.outcomes[type]);
         });
-        expect(summary.textContent).toContain(`above a ${texts.results.wealth} of $90`);
+        expect(summary.textContent).toContain(`${texts.results.medianWealth} of $90`);
         const lastCall = (chart) => react.mock.calls.filter(([target]) => target === chart).at(-1);
         const [, , histogramLayout] = lastCall('histogramChart');
         expect(histogramLayout.title).toContain(texts.results.histogramTitle);

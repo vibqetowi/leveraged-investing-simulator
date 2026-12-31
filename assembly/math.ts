@@ -4,8 +4,9 @@
  * - A market model is picked by its provider ID. prepareMarketModel (PREPARATIONS) works out once
  *   per batch what every month shares; the model (PROVIDERS) then draws one month's move: the
  *   factor every account's securities are multiplied by. It knows nothing of the accounts.
- * - The growth and volatility inputs are the whole market's. With jumps on, the diffusion (the
- *   market without its jumps) gets what the jumps leave of them, so crash risk is counted once.
+ * - The growth and volatility inputs describe the ordinary months, those without a jump. A month
+ *   with a jump takes the jump's factor alone, so growth and volatility figures that already
+ *   include crashes would count crash risk twice.
  * - initialDebt and runAccountStep are the account's side, one function for every market model
  *   and every level (docs/DataFlow.md, Monthly Step Order).
  */
@@ -38,59 +39,31 @@ export function randn(): f64 {
     return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
 }
 
-// The diffusion's month: the whole market's growth and variance less the jumps' own. jumpGrowth is
-// the log of a month's mean jump factor, jumpVariance the variance of a month's jump log-return.
-// Its mean log-return is growth − variance / 2, as for any log-normal factor.
-function prepareDiffusion(config: StaticArray<f64>, jumpGrowth: f64, jumpVariance: f64): void {
+// An ordinary month. Growth g is a yearly return, so twelve months' mean factors make 1 + g: each
+// is e^(ln(1 + g) / 12), and the month's mean log-return is ln(1 + g) / 12 − variance / 2, as for
+// any log-normal factor.
+export function prepare_gbm_none(config: StaticArray<f64>): void {
     const volatility = config[CONFIG_VOLATILITY];
-    const variance = volatility * volatility / 12.0 - jumpVariance;
-    if (jumpVariance > 0.0 && variance <= 0.0) {
-        throw new Error(
-            'The volatility must be above the crashes\' own: raise it, or make crashes rarer or smaller'
-        );
-    }
-    config[CONFIG_DIFFUSION_MEAN] = config[CONFIG_GROWTH] / 12.0 - jumpGrowth - 0.5 * variance;
+    const variance = volatility * volatility / 12.0;
+    config[CONFIG_DIFFUSION_MEAN] = Math.log(1.0 + config[CONFIG_GROWTH]) / 12.0 - 0.5 * variance;
     config[CONFIG_DIFFUSION_SD] = Math.sqrt(variance);
 }
 
-export function prepare_gbm_none(config: StaticArray<f64>): void {
-    config[CONFIG_JUMP_PROBABILITY] = 0.0;
-    prepareDiffusion(config, 0.0, 0.0);
-}
-
 // Merton's jumps, one a month at most: jumps come at λ a year, so a month has one with probability
-// p = 1 − e^(−λ/12), and its log-return J is normal with mean μ and standard deviation σ. The
-// month's mean jump factor is 1 + pκ, with κ = e^(μ + σ²/2) − 1, and its jump log-return (J, or 0
-// without a jump) has variance p(μ² + σ²) − (pμ)².
+// 1 − e^(−λ/12).
 export function prepare_gbm_merton(config: StaticArray<f64>): void {
-    const mu = config[CONFIG_JUMP_MU];
-    const sigma = config[CONFIG_JUMP_SIGMA];
-    const probability = 1.0 - Math.exp(-config[CONFIG_JUMP_LAMBDA] / 12.0);
-    if (probability === 0.0) {
-        prepare_gbm_none(config);
-        return;
-    }
-    const kappa = Math.exp(mu + 0.5 * sigma * sigma) - 1.0;
-    const meanJump = probability * mu;
-    config[CONFIG_JUMP_PROBABILITY] = probability;
-    prepareDiffusion(
-        config,
-        Math.log(1.0 + probability * kappa),
-        probability * (mu * mu + sigma * sigma) - meanJump * meanJump
-    );
+    prepare_gbm_none(config);
+    config[CONFIG_JUMP_PROBABILITY] = 1.0 - Math.exp(-config[CONFIG_JUMP_LAMBDA] / 12.0);
 }
 
-// Geometric Brownian motion: the diffusion's factor for one month.
+// Geometric Brownian motion: the factor of an ordinary month.
 export function runOscillator_gbm(config: StaticArray<f64>): f64 {
     return Math.exp(config[CONFIG_DIFFUSION_MEAN] + config[CONFIG_DIFFUSION_SD] * randn());
 }
 
-// The month's jump factor, 1 without a jump.
+// The factor of a month with a jump: its log-return is normal with mean μ and standard deviation σ.
 export function runJump_merton(config: StaticArray<f64>): f64 {
-    if (Math.random() < config[CONFIG_JUMP_PROBABILITY]) {
-        return Math.exp(config[CONFIG_JUMP_MU] + config[CONFIG_JUMP_SIGMA] * randn());
-    }
-    return 1.0;
+    return Math.exp(config[CONFIG_JUMP_MU] + config[CONFIG_JUMP_SIGMA] * randn());
 }
 
 // A market model: draws a month's move from the prepared config and returns its factor.
@@ -102,9 +75,10 @@ export function sim_gbm_none_const_const(config: StaticArray<f64>): f64 {
     return runOscillator_gbm(config);
 }
 
+// Rolls for the jump first: a month with one is the jump's alone, any other an ordinary month.
 export function sim_gbm_merton_const_const(config: StaticArray<f64>): f64 {
-    const marketFactor = runOscillator_gbm(config);
-    return marketFactor * runJump_merton(config);
+    const hasJump = Math.random() < config[CONFIG_JUMP_PROBABILITY];
+    return hasJump ? runJump_merton(config) : runOscillator_gbm(config);
 }
 
 // Both by provider ID.

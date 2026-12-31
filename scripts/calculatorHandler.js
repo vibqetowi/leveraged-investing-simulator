@@ -682,6 +682,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const copy = {
         'growth-tooltip': CopywritingHelpers.getGrowthRateText(),
+        'return-with-crashes-tooltip': CopywritingHelpers.getReturnWithCrashesText(),
         'volatility-tooltip': CopywritingHelpers.getVolatilityText(),
         'prime-rate-tooltip': CopywritingHelpers.getPrimeRateText(),
         'spread-rate-tooltip': CopywritingHelpers.getSpreadRateText(),
@@ -690,7 +691,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'min-equity-to-borrow-tooltip': CopywritingHelpers.getMinEquityToBorrowText(),
         'max-ltv-tooltip': CopywritingHelpers.getMaxLTVText(),
         'interest-reference-1': CopywritingHelpers.getInterestRateText(),
-        'growth-reference-1': CopywritingHelpers.getGrowthRateText(),
+        'return-with-crashes-reference': CopywritingHelpers.getReturnWithCrashesText(),
         'spread-reference-1': CopywritingHelpers.getSpreadText(),
         'interest-reference-1b': CopywritingHelpers.getInterestRateText(),
         'margin-reference-4': CopywritingHelpers.getMarginCallText(),
@@ -698,6 +699,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'spread-rate-assumptions': CopywritingHelpers.getSpreadRateText(),
         'interest-rate-assumptions': CopywritingHelpers.getInterestRateText(),
         'growth-assumptions': CopywritingHelpers.getGrowthRateText(),
+        'return-with-crashes-assumptions': CopywritingHelpers.getReturnWithCrashesText(),
         'volatility-assumptions': CopywritingHelpers.getVolatilityText(),
         'margin-assumptions': CopywritingHelpers.getMarginCallText(),
         'inflation-assumptions': CopywritingHelpers.getInflationText(),
@@ -711,6 +713,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'severe-crash-tooltip': CopywritingHelpers.getSevereCrashText(),
         'severe-crash-years-tooltip': CopywritingHelpers.getYearsPerSevereCrashText(),
         'growth-reference-2': CopywritingHelpers.getGrowthRateText(),
+        'inflation-reference-1': CopywritingHelpers.getInflationText(),
         'volatility-reference-1': CopywritingHelpers.getVolatilityText(),
         'jump-lambda-assumptions': CopywritingHelpers.getJumpLambdaText(),
         'jump-drop-assumptions': CopywritingHelpers.getTypicalJumpDropText(),

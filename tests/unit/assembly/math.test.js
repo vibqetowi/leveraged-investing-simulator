@@ -6,7 +6,7 @@
  * that market's own path, month by month, which is what most tests read.
  *
  * - "leveraged DCA monthly step": one market with zero volatility and no jumps, so every
- *   month's market factor is exp(growth / 12) and every value below is worked out by hand.
+ *   month's market factor is (1 + growth)^(1/12) and every value below is worked out by hand.
  * - "markets": volatility or jumps, one market per batch. Each expected value comes from the
  *   model's formula, and its tolerance is 4 standard errors of the sample. The seed is fixed.
  * - "levels and batches": every level runs on the same markets, and a batch on its own.
@@ -99,6 +99,10 @@ function runOneScenario({ ltv, ...inputs }) {
     return runBatch({ ...inputs, ltvs: [ltv] }).levels[0];
 }
 
+// The growth input, a return per year, at which every month without volatility multiplies the market
+// by monthlyFactor.
+const growthOf = (monthlyFactor) => monthlyFactor ** 12 - 1;
+
 const mean = (values) => values.reduce((total, value) => total + value, 0) / values.length;
 
 function standardDeviation(values) {
@@ -178,7 +182,7 @@ describe('leveraged DCA monthly step', () => {
             equity: 1000,
             budget: 100,
             ltv: 0.5,
-            growth: 12 * Math.log(0.5)
+            growth: growthOf(0.5)
         });
         expect(securities[1]).toBeCloseTo(250, 6);
         expect(debt[1]).toBeCloseTo(150, 6);
@@ -192,7 +196,7 @@ describe('leveraged DCA monthly step', () => {
             equity: 1000,
             budget: 100,
             ltv: 0.5,
-            growth: 12 * Math.log(0.8)
+            growth: growthOf(0.8)
         });
         expect(securities[1]).toBeCloseTo(1600, 6);
         expect(debt[1]).toBeCloseTo(900, 6);
@@ -207,7 +211,7 @@ describe('leveraged DCA monthly step', () => {
             equity: 100,
             budget: 100,
             ltv: (month) => (month === 0 ? 0.9 : 0),
-            growth: 12 * Math.log(0.5)
+            growth: growthOf(0.5)
         });
         expect(securities[1]).toBeCloseTo(0, 6);
         expect(debt[1]).toBeCloseTo(300, 6);
@@ -230,7 +234,7 @@ describe('leveraged DCA monthly step', () => {
             equity: 1000,
             budget: 100,
             ltvs: [0, 0.5],
-            growth: 12 * Math.log(0.5)
+            growth: growthOf(0.5)
         });
         expect(fifty.securities[1]).toBeCloseTo(250, 6);
         expect(fifty.debt[1]).toBeCloseTo(150, 6);
@@ -277,7 +281,7 @@ describe('leveraged DCA monthly step', () => {
             equity: 6000,
             budget: 100,
             ltv: 0.5,
-            growth: 12 * Math.log(0.9),
+            growth: growthOf(0.9),
             minEquityToBorrow: 5000
         });
         expect(below.securities[1]).toBeCloseTo(10800, 6);
@@ -287,7 +291,7 @@ describe('leveraged DCA monthly step', () => {
 
         // With no minimum, month 1 buys on margin: A = 6,480 − 5,900 = 580, buying power
         // 1,450 ≥ C = 200: S = 11,000, D = 6,100.
-        const without = await runOneScenario({ equity: 6000, budget: 100, ltv: 0.5, growth: 12 * Math.log(0.9) });
+        const without = await runOneScenario({ equity: 6000, budget: 100, ltv: 0.5, growth: growthOf(0.9) });
         expect(without.securities[1]).toBeCloseTo(11000, 6);
         expect(without.debt[1]).toBeCloseTo(6100, 6);
     });
@@ -301,7 +305,7 @@ describe('leveraged DCA monthly step', () => {
             budget: 1000,
             ltv: 0.2,
             marginCallLTV: 0,
-            growth: 12 * Math.log(0.5),
+            growth: growthOf(0.5),
             minEquityToBorrow: 5000
         });
         expect(securities[0]).toBeCloseTo(6250, 6);
@@ -350,32 +354,36 @@ describe('leveraged DCA monthly step', () => {
 describe('markets', () => {
     it('draws GBM months with the model\'s mean and spread', async () => {
         // Growth 10%, volatility 20%: a month's log factor is normal with mean
-        // (0.10 − 0.20² / 2) / 12 = 0.08 / 12 and standard deviation 0.20 / √12.
+        // (ln 1.10 − 0.20² / 2) / 12 = 0.0753 / 12 and standard deviation 0.20 / √12.
         // 10,000 markets of 12 months are n = 120,000 independent draws. Each market is a batch of
         // its own, so this also checks that batches draw independently. The standard errors are
         // sd / √n = 0.000167 for the mean and sd / √(2n) = 0.000118 for the standard deviation.
         // 4 of the first is 0.00067, below the 0.00167 a missing −σ²/2 would shift the mean by.
         const logFactors = drawMonthlyFactors(10000, { growth: 0.10, volatility: 0.20 }).map(Math.log);
         expect(logFactors).toHaveLength(120000);
-        expectNormalSample(logFactors, 0.08 / 12, 0.20 / Math.sqrt(12));
+        expectNormalSample(logFactors, (Math.log(1.10) - 0.02) / 12, 0.20 / Math.sqrt(12));
     });
 
-    it('draws Merton\'s jumps: a month has one with probability 1 − e^(−λ/12), its log-return normal', () => {
+    it('returns the growth input over a year', () => {
+        // 14.29% a year without volatility: 1,000 becomes 1,142.90 after 12 months, and
+        // 1,142.90 × 1.1429 = 1,306.22 after 24. Read as a continuous rate it would be 1,153.61.
+        const { securities } = runOneScenario({ equity: 1000, budget: 0, ltv: 0, growth: 0.1429, months: 24 });
+        expect(securities[12]).toBeCloseTo(1142.90, 6);
+        expect(securities[24]).toBeCloseTo(1306.22041, 6);
+    });
+
+    it('draws Merton\'s jumps: a month has one with probability 1 − e^(−λ/12), its move the jump\'s alone', () => {
         // λ = 6 a year: p = 1 − e^−0.5 = 0.3935, far from the 0.5 that λ / 12 would give. The share
         // of months with a jump has a standard error of √(p(1 − p) / n) = 0.0014.
-        // Growth and volatility are chosen so that what the jumps leave the diffusion is a monthly
-        // log-return of mean 0 and standard deviation 0.01:
-        //   variance: p(μ² + σ²) − (pμ)² for the jumps, plus 0.01²;
-        //   growth:   the log of the jumps' mean factor, 1 + p(e^(μ + σ²/2) − 1), plus 0.01² / 2.
-        // So a month without a jump is within a few 0.01 of 0, and one with a jump is normal with
-        // mean μ = −1 and standard deviation √(0.05² + 0.01²): −0.5 separates them.
+        // Growth and volatility give an ordinary month a log-return of mean 0.1 and standard
+        // deviation 0.03: ln(1 + growth) / 12 = 0.1 + 0.03² / 2. A month with a jump is normal with
+        // mean μ = −1 and standard deviation σ = 0.05: −0.5 separates them. An ordinary draw on top
+        // of the jump would give −0.9 and √(0.05² + 0.03²) = 0.058.
         const p = 1 - Math.exp(-0.5);
-        const jumpVariance = p * (1 + 0.05 ** 2) - p ** 2;
-        const jumpGrowth = Math.log(1 + p * (Math.exp(-1 + 0.05 ** 2 / 2) - 1));
         const logFactors = drawMonthlyFactors(10000, {
             providerId: GBM_WITH_MERTON_JUMPS,
-            growth: 12 * (jumpGrowth + 0.01 ** 2 / 2),
-            volatility: Math.sqrt(12 * (jumpVariance + 0.01 ** 2)),
+            growth: growthOf(Math.exp(0.1 + 0.03 ** 2 / 2)),
+            volatility: 0.03 * Math.sqrt(12),
             jumpLambda: 6, jumpMu: -1, jumpSigma: 0.05
         }).map(Math.log);
         const n = 120000;
@@ -383,40 +391,8 @@ describe('markets', () => {
 
         const jumps = logFactors.filter((value) => value < -0.5);
         expect(Math.abs(jumps.length / n - p)).toBeLessThan(4 * Math.sqrt(p * (1 - p) / n));
-        expectNormalSample(jumps, -1, Math.sqrt(0.05 ** 2 + 0.01 ** 2));
-        expectNormalSample(logFactors.filter((value) => value >= -0.5), 0, 0.01);
-    });
-
-    it('keeps the whole market at the growth and volatility inputs, jumps included', () => {
-        // Standard Mode's market (Wu's fit): growth 12.64%, volatility 13.75%, λ 0.2029, μ −0.056,
-        // σ 0.0886. A month's mean factor is e^(0.1264 / 12), and its log-return's standard
-        // deviation s = 0.1375 / √12 = 0.0397, as without jumps.
-        // Jumps added on top would take 0.00086 off the mean factor and add 0.0023 to s.
-        // n = 120,000. 4 standard errors of the mean: 4s / √n = 0.00046. Of the standard deviation:
-        // 2s√((e + 2) / n) = 0.00048, with e = 2.3 the excess kurtosis the jumps give
-        // (p E[J⁴] / s⁴ = 0.01677 × 0.000342 / 0.00000248).
-        const factors = drawMonthlyFactors(10000, {
-            providerId: GBM_WITH_MERTON_JUMPS,
-            growth: 0.1264, volatility: 0.1375, jumpLambda: 0.2029, jumpMu: -0.056, jumpSigma: 0.0886
-        });
-        expect(factors).toHaveLength(120000);
-        expect(Math.abs(mean(factors) - Math.exp(0.1264 / 12))).toBeLessThan(0.00046);
-        expect(Math.abs(standardDeviation(factors.map(Math.log)) - 0.1375 / Math.sqrt(12))).toBeLessThan(0.00048);
-    });
-
-    it('refuses a volatility at or below the jumps\' own', () => {
-        // λ = 6, μ = −0.1, σ = 0.05: the jumps' own annual variance is
-        // 12 × (p(0.01 + 0.0025) − (0.1p)²), with p = 1 − e^−0.5: a volatility of 20.1%.
-        const p = 1 - Math.exp(-0.5);
-        const jumpVolatility = Math.sqrt(12 * (p * 0.0125 - (0.1 * p) ** 2));
-        const run = (volatility, providerId = GBM_WITH_MERTON_JUMPS) => () => runOneScenario({
-            equity: 1000, budget: 0, ltv: 0, volatility, providerId, jumpLambda: 6, jumpMu: -0.1, jumpSigma: 0.05
-        });
-        expect(run(0)).toThrow('The volatility must be above the crashes\' own');
-        expect(run(jumpVolatility * 0.999)).toThrow('The volatility must be above the crashes\' own');
-        expect(run(jumpVolatility * 1.001)).not.toThrow();
-        // Without the jumps, the same inputs are no error.
-        expect(run(0, GBM_WITHOUT_JUMPS)).not.toThrow();
+        expectNormalSample(jumps, -1, 0.05);
+        expectNormalSample(logFactors.filter((value) => value >= -0.5), 0.1, 0.03);
     });
 
     it('draws no jump at λ = 0', () => {

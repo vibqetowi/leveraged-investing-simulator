@@ -18,12 +18,15 @@
  *   worker in instances so the caller can terminate them.
  * - buildSimulationInputs(overrides) builds the inputs getSimulationInputs()
  *   (scripts/calculatorHandler.js) builds on the page, statsConfig included.
+ * - buildStandardModeInputs(overrides) builds the ones the page sends in Standard Mode, read from
+ *   config.js.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
+import { loadConfig } from './loadConfig.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ORCHESTRATOR_PATH = path.join(ROOT, 'scripts/simulationOrchestrator.js');
@@ -115,4 +118,37 @@ export function buildSimulationInputs(overrides = {}) {
         },
         ...overrides
     };
+}
+
+export function buildStandardModeInputs(overrides = {}) {
+    const { STANDARD_MODE_DEFAULTS, MERTON_PARAMS_DEFAULTS, DEFAULT_INPUTS, UI_CONSTANTS } = loadConfig();
+    const percent = (value) => value / 100;
+    const { retained, median } = UI_CONSTANTS.WEALTH_PERCENTILES;
+    return buildSimulationInputs({
+        years: DEFAULT_INPUTS.LOAN_PERIOD,
+        providerId: STANDARD_MODE_DEFAULTS.SIMULATOR.id,
+        initialEquity: DEFAULT_INPUTS.STARTING_DEPOSIT,
+        monthlyBudget: DEFAULT_INPUTS.MONTHLY_BUDGET,
+        minEquityToBorrow: DEFAULT_INPUTS.MIN_EQUITY_TO_BORROW,
+        jumpLambda: MERTON_PARAMS_DEFAULTS.JUMP_LAMBDA,
+        jumpMu: MERTON_PARAMS_DEFAULTS.JUMP_MU,
+        jumpSigma: MERTON_PARAMS_DEFAULTS.JUMP_SIGMA,
+        interestRate: percent(STANDARD_MODE_DEFAULTS.INTEREST_RATE),
+        primeRate: percent(STANDARD_MODE_DEFAULTS.PRIME_RATE),
+        spreadRate: percent(STANDARD_MODE_DEFAULTS.SPREAD_RATE),
+        growth: percent(STANDARD_MODE_DEFAULTS.GROWTH_RATE),
+        volatility: percent(STANDARD_MODE_DEFAULTS.VOLATILITY),
+        inflation: percent(STANDARD_MODE_DEFAULTS.INFLATION_RATE),
+        marginCallLTV: percent(STANDARD_MODE_DEFAULTS.MARGIN_CALL_LTV),
+        maxLTV: percent(STANDARD_MODE_DEFAULTS.MAX_LTV),
+        simulationCount: UI_CONSTANTS.SIMULATION_COUNT,
+        marketsPerBatch: UI_CONSTANTS.MARKETS_PER_BATCH,
+        statsConfig: {
+            retainedPercentile: retained,
+            medianPercentile: median,
+            histogramBins: UI_CONSTANTS.HISTOGRAM_BINS,
+            maxHistogramBins: UI_CONSTANTS.MAX_HISTOGRAM_BINS
+        },
+        ...overrides
+    });
 }

@@ -57,7 +57,7 @@ describe('Custom Mode provider selection', () => {
 describe('The crash inputs', () => {
     const IDS = ['crashFrequency', 'typicalCrash', 'severeCrash'];
     // config.js, MERTON_PARAMS_DEFAULTS.
-    const DEFAULTS = { jumpLambda: 0.2029, jumpMu: -0.056, jumpSigma: 0.0886 };
+    const DEFAULTS = { jumpLambda: 0.3483, jumpMu: -0.07, jumpSigma: 0.1924 };
     let app;
 
     const expectJumps = (inputs, { jumpLambda, jumpMu, jumpSigma }) => {
@@ -95,12 +95,12 @@ describe('The crash inputs', () => {
         expectJumps(await runAndReadInputs(app), { jumpLambda: 0.5, jumpMu: -0.223144, jumpSigma: 0.366746 });
     });
 
-    // 1 / 4.9 = 0.2041; ln(1 − 0.054) = −0.0555; (−0.0555 − ln(1 − 0.156)) / 1.2816 = 0.0890.
-    it('open in Custom Mode at 4.9 years, 5.4% and 15.6%, and run at those', async () => {
+    // 1 / 2.9 = 0.3448; ln(1 − 0.068) = −0.0704; (−0.0704 − ln(1 − 0.271)) / 1.2816 = 0.1917.
+    it('open in Custom Mode at 2.9 years, 6.8% and 27.1%, and run at those', async () => {
         fillValidInputs();
-        expect(IDS.map((id) => document.getElementById(id).value)).toEqual(['4.9', '5.4', '15.6']);
+        expect(IDS.map((id) => document.getElementById(id).value)).toEqual(['2.9', '6.8', '27.1']);
         expect(document.getElementById('crashFrequencyUnit').value).toBe('years');
-        expectJumps(await runAndReadInputs(app), { jumpLambda: 0.20408, jumpMu: -0.05551, jumpSigma: 0.08903 });
+        expectJumps(await runAndReadInputs(app), { jumpLambda: 0.34483, jumpMu: -0.07042, jumpSigma: 0.19169 });
     });
 
     // Once every 6 months is twice a year.

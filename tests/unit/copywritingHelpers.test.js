@@ -54,26 +54,35 @@ describe('CopywritingHelpers', () => {
         expect(document.getElementById(`${name}-assumptions`).textContent).toBe(text);
     });
 
-    // Standard Mode's market: 12.64% and 13.75%. Its jumps: λ 0.2029 a year is one every
-    // 1 / 0.2029 = 4.9 years; μ −0.056 is a drop of 1 − e^−0.056 = 5.4%; σ 0.0886. A drop of 15% or
-    // more is a log-return at or below ln 0.85 = −0.1625, (−0.1625 + 0.056) / 0.0886 = −1.202
-    // standard deviations: 11.46% of jumps, one every 1 / (0.2029 × 0.1146) = 43 years. The severe
-    // crash, 1 in 10: 15.6% (crashInputs.test.js), one every 1 / (0.2029 × 0.1) = 49 years.
+    // Standard Mode's market: 14.29% and 14.53% before crashes. Its jumps: λ 0.3483 a year is one
+    // every 1 / 0.3483 = 2.9 years; μ −0.07 is a drop of 1 − e^−0.07 = 6.8%; σ 0.1924. A drop of 15%
+    // or more is a log-return at or below ln 0.85 = −0.1625, (−0.1625 + 0.07) / 0.1924 = −0.481
+    // standard deviations: 31.5% of jumps, one every 1 / (0.3483 × 0.315) = 9 years. The severe
+    // crash, 1 in 10: 27.1% (crashInputs.test.js), one every 1 / (0.3483 × 0.1) = 29 years.
+    // With crashes: a month has one with probability 1 − e^(−0.3483 / 12) = 2.861%, of mean factor
+    // e^(−0.07 + 0.1924² / 2) = 0.9498; an ordinary month's is 1.1429^(1/12) = 1.0112. The mean month
+    // is 1.009437, 11.93% a year, which is 4.93 points above the 7% borrowing rate.
     it.each([
-        ['jump-lambda-method', '0.2029'],
-        ['jump-years-method', '5'],
-        ['jump-mu-method', '−0.056'],
-        ['jump-sigma-method', '0.0886'],
-        ['jump-drop-method', '5%'],
+        ['jump-lambda-method', '0.3483'],
+        ['jump-years-method', '3'],
+        ['jump-mu-method', '−0.07'],
+        ['jump-sigma-method', '0.1924'],
+        ['jump-drop-method', '7%'],
         ['jump-big-drop-method', '15%'],
-        ['jump-big-years-method', '43'],
-        ['severe-crash-tooltip', '15.6%'],
-        ['severe-crash-years-tooltip', '49'],
-        ['jump-lambda-assumptions', '0.2029'],
-        ['jump-drop-assumptions', '5%'],
-        ['jump-years-assumptions', '5'],
-        ['growth-reference-2', '12.64%'],
-        ['volatility-reference-1', '13.75%']
+        ['jump-big-years-method', '9'],
+        ['severe-crash-tooltip', '27.1%'],
+        ['severe-crash-years-tooltip', '29'],
+        ['jump-lambda-assumptions', '0.3483'],
+        ['jump-drop-assumptions', '7%'],
+        ['jump-years-assumptions', '3'],
+        ['growth-tooltip', '14.29%'],
+        ['growth-reference-2', '14.29%'],
+        ['volatility-reference-1', '14.53%'],
+        ['inflation-reference-1', '3.5%'],
+        ['return-with-crashes-tooltip', '11.9%'],
+        ['return-with-crashes-assumptions', '11.9%'],
+        ['return-with-crashes-reference', '11.9%'],
+        ['spread-reference-1', '4.9%']
     ])('fills in the market figure %s', (id, text) => {
         expect(document.getElementById(id).textContent).toBe(text);
     });

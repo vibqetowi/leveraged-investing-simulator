@@ -140,10 +140,10 @@ A month has two parts. The market's move is drawn once (steps 1 and 2), by the m
 
 Once per market:
 
-1. **Oscillator:** Call the bound `runOscillator_*` mechanism for its multiplicative factor.
-2. **Jump Overlay:** Call the bound `runJump_*` mechanism for its multiplicative factor.
+1. **Jump:** with a tail model, roll for a jump first. In a month with one, the bound `runJump_*` mechanism's factor is the month's whole move.
+2. **Oscillator:** in any other month, call the bound `runOscillator_*` mechanism for its multiplicative factor.
 
-Then for every level, after both factors are applied to its `securities`:
+Then for every level, after the month's factor is applied to its `securities`:
 
 3. **Apply Interest:** `debt *= (1 + (prime_rate + spread) / 12)`, when `debt` is above zero.
 4. **Deposit:** `deposits[month]` (the budget `B`) repays `debt`, as cash landing in a margin account does. What it leaves over is cash, held as `debt` below zero: it earns nothing, and it is the first part of the month's purchase. So at `L = 0` the deposit buys itself and no debt arises, and after a margin call that sold everything, deposits repay the shortfall before anything is bought.
@@ -189,10 +189,10 @@ Merton is a jump-diffusion overlay on an oscillator, not a standalone oscillator
 
 **Configuration:**
 
-- Growth and volatility: the whole market's, a year, jumps included. Before a batch's first draw, `prepareMarketModel` works out what every month shares and writes it into the config's computed slots (`CONFIG_DIFFUSION_MEAN`, `CONFIG_DIFFUSION_SD`, `CONFIG_JUMP_PROBABILITY`). The diffusion, GBM's part of the month, gets what the jumps leave: its growth is the input's less the log of a month's mean jump factor, and its variance the input's less the variance of a month's jump log-return. So jumps change the shape of the paths, and the whole market keeps the mean and the volatility asked for. With no jumps the diffusion is the whole market. A volatility at or below the jumps' own is an error, shown on the page.
+- Growth `g` and volatility `v`: a year's, for the ordinary months, those without a jump. Before a batch's first draw, `prepareMarketModel` works out what every month shares and writes it into the config's computed slots (`CONFIG_DIFFUSION_MEAN`, `CONFIG_DIFFUSION_SD`, `CONFIG_JUMP_PROBABILITY`). An ordinary month's log-return is normal with mean `ln(1 + g)/12 − v²/24` and standard deviation `v/√12`, so twelve of them return `g` on average. Nothing is adjusted for jumps: with them on, the whole market returns less and swings more than the inputs, and figures that already include crashes would count crash risk twice. Standard Mode's 14.29% and 14.53% leave them out; with its jumps the market returns about 11.9% a year (modelled, nominal).
 - GARCH parameters (ω, α, β).
 - MS-GARCH regime transition matrix and per-regime parameters.
-- Merton's jumps: λ, the expected number per year, and the mean μ and standard deviation σ of a jump's log-return (`CONFIG_JUMP_LAMBDA`, `CONFIG_JUMP_MU`, `CONFIG_JUMP_SIGMA`). A month has a jump with probability `1 − e^(−λ/12)`, one at most, and its factor is `e^(μ + σZ)`, Z standard normal. With `p` that probability and `κ = e^(μ + σ²/2) − 1`, a month's mean jump factor is `1 + pκ`, and its jump log-return's variance `p(μ² + σ²) − (pμ)²`. Standard Mode runs at `MERTON_PARAMS_DEFAULTS` (`config.js`), from the same fit as its growth and volatility. Custom Mode asks for them as three crash inputs (calculatorHandler.js, below).
+- Merton's jumps: λ, the expected number per year, and the mean μ and standard deviation σ of a jump's log-return (`CONFIG_JUMP_LAMBDA`, `CONFIG_JUMP_MU`, `CONFIG_JUMP_SIGMA`). A month has a jump with probability `1 − e^(−λ/12)`, one at most, and that month's factor is the jump's alone, `e^(μ + σZ)`, Z standard normal. Standard Mode runs at `MERTON_PARAMS_DEFAULTS` (`config.js`), from the same fit as its growth and volatility. Custom Mode asks for them as three crash inputs (calculatorHandler.js, below).
 - Spread (fixed; prime_rate is state).
 - Inflation rate.
 - Margin call LTV threshold.
@@ -294,7 +294,7 @@ Merton's are asked as crashes a person can picture, and `scripts/crashInputs.js`
 | Typical crash size `T` | the median crash | `μ = ln(1 − T)` |
 | Severe crash size `S`, at least `T` | the size 1 crash in 10 reaches or exceeds | `σ = (ln(1 − T) − ln(1 − S)) / 1.2816`, the standard normal's 90th percentile |
 
-The inputs open on the defaults rounded to one decimal (4.9 years, 5.4% and 15.6%), so Custom Mode left untouched runs at λ 0.2041, μ −0.0555 and σ 0.0890. Standard Mode, which doesn't show them, runs at `MERTON_PARAMS_DEFAULTS` exactly.
+The inputs open on the defaults rounded to one decimal (2.9 years, 6.8% and 27.1%), so Custom Mode left untouched runs at λ 0.3448, μ −0.0704 and σ 0.1917. Standard Mode, which doesn't show them, runs at `MERTON_PARAMS_DEFAULTS` exactly.
 
 calculatorHandler.js combines the two selections into a single `providerId` using a flat lookup table, e.g.:
 

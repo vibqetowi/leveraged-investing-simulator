@@ -42,10 +42,12 @@ const STANDARD_MODE_DEFAULTS = {
     PRIME_RATE: 6.0,          // Benchmark prime rate (%)
     SPREAD_RATE: 1.0,         // Lender spread above prime (%)
     INTEREST_RATE: 7.0,       // Effective borrowing rate = prime + spread (%)
-    // The whole market's, jumps included: Liuren Wu's fit to daily S&P 500 returns, 1962 to 1997
-    // ("Jumps and Dynamic Asset Allocation", 2003, https://research.library.fordham.edu/crif_working_papers/28/).
-    GROWTH_RATE: 12.64,       // Expected annual return (%): Table II, Panel A
-    VOLATILITY: 13.75,        // Annual volatility (%): section V.A
+    // The months without a crash: a jump-diffusion fit to daily returns of the US stock market, dividends
+    // included, 1926 to 2014, reported in Zhang and Dang (2023, https://arxiv.org/abs/2309.05977, Table 7.2).
+    // The fit is in real terms. Its reported drift, 8.17%, includes jumps; adding back the 1.75% they cost
+    // gives 9.92%, and with 3.5% inflation the return is e^(0.0992 + ln 1.035) − 1 = 14.29%.
+    GROWTH_RATE: 14.29,       // Expected annual return before crashes, nominal (%)
+    VOLATILITY: 14.53,        // Annual volatility between crashes (%)
     MARGIN_CALL_LTV: 60.0,    // Conservative liquidation threshold (%)
     MAX_LTV: 40             // Max purchasing LTV, locked in Standard Mode (%)
 };
@@ -70,12 +72,12 @@ const HESTON_PARAMS_DEFAULTS = {
 };
 
 // Merton's jumps (assembly/math.ts, prepare_gbm_merton): Standard Mode always runs with these;
-// Custom Mode starts from them. From the same fit as GROWTH_RATE and VOLATILITY above (Wu, Table II,
-// Panel A), which include them.
+// Custom Mode starts from them. From the same fit as GROWTH_RATE and VOLATILITY above, which leave
+// them out.
 const MERTON_PARAMS_DEFAULTS = {
-    JUMP_LAMBDA: 0.2029, // expected jumps per year (about one every 5 years)
-    JUMP_MU: -0.0560,    // mean of a jump's log-return (a typical drop of about 5%)
-    JUMP_SIGMA: 0.0886   // standard deviation of a jump's log-return
+    JUMP_LAMBDA: 0.3483, // expected jumps per year (about one every 3 years)
+    JUMP_MU: -0.0700,    // mean of a jump's log-return (a typical drop of about 7%)
+    JUMP_SIGMA: 0.1924   // standard deviation of a jump's log-return
 };
 
 // UI Constants. The market count can be changed at any time: the buffers are sized to the run,

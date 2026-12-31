@@ -54,6 +54,18 @@ function normalShareBelow(z) {
 // The drop the page calls a big jump.
 const BIG_JUMP_DROP = 0.15;
 
+// Standard Mode's expected return per year with crashes included, in %. A month has a crash with
+// probability p = 1 − e^(−λ/12), and its mean factor is then e^(μ + σ²/2); any other month's is
+// (1 + growth)^(1/12). Twelve months of the average of the two make the year.
+function getReturnWithCrashes() {
+    const { JUMP_LAMBDA, JUMP_MU, JUMP_SIGMA } = MERTON_PARAMS_DEFAULTS;
+    const crashShare = 1 - Math.exp(-JUMP_LAMBDA / 12);
+    const crashFactor = Math.exp(JUMP_MU + JUMP_SIGMA ** 2 / 2);
+    const ordinaryFactor = (1 + STANDARD_MODE_DEFAULTS.GROWTH_RATE / 100) ** (1 / 12);
+    const monthlyFactor = crashShare * crashFactor + (1 - crashShare) * ordinaryFactor;
+    return (monthlyFactor ** 12 - 1) * 100;
+}
+
 // Every text that depends on whether amounts are nominal (inflation at 0) or real (above it):
 // `page` by the id of the element it fills, `outcomes` by outcome, `results` for the summary and
 // the charts. getAmountTexts picks the set.
@@ -142,10 +154,17 @@ const CopywritingHelpers = {
     },
 
     /**
-     * Get growth rate text
+     * Get growth rate text: the return before crashes
      */
     getGrowthRateText() {
         return `${STANDARD_MODE_DEFAULTS.GROWTH_RATE}%`;
+    },
+
+    /**
+     * The return with crashes included, to one decimal: "11.9%"
+     */
+    getReturnWithCrashesText() {
+        return formatPercentage(getReturnWithCrashes());
     },
 
     /**
@@ -184,14 +203,14 @@ const CopywritingHelpers = {
     },
 
     /**
-     * The years between two jumps on average, 1 / λ, to the nearest year: λ 0.2029 → "5"
+     * The years between two jumps on average, 1 / λ, to the nearest year: λ 0.3483 → "3"
      */
     getYearsPerJumpText() {
         return `${Math.round(1 / MERTON_PARAMS_DEFAULTS.JUMP_LAMBDA)}`;
     },
 
     /**
-     * μ, the mean of a jump's log-return: "−0.056"
+     * μ, the mean of a jump's log-return: "−0.07"
      */
     getJumpMuText() {
         return `${MERTON_PARAMS_DEFAULTS.JUMP_MU}`.replace('-', '−');
@@ -205,7 +224,7 @@ const CopywritingHelpers = {
     },
 
     /**
-     * The drop of a jump at the mean log-return, 1 − e^μ, to the nearest percent: μ −0.056 → "5%"
+     * The drop of a jump at the mean log-return, 1 − e^μ, to the nearest percent: μ −0.07 → "7%"
      */
     getTypicalJumpDropText() {
         return `${Math.round((1 - Math.exp(MERTON_PARAMS_DEFAULTS.JUMP_MU)) * 100)}%`;
@@ -229,7 +248,7 @@ const CopywritingHelpers = {
     },
 
     /**
-     * The severe crash's default size, as its input shows it: "15.6%"
+     * The severe crash's default size, as its input shows it: "27.1%"
      */
     getSevereCrashText() {
         return `${getCrashInputs(MERTON_PARAMS_DEFAULTS).severeCrash}%`;
@@ -260,10 +279,10 @@ const CopywritingHelpers = {
     },
 
     /**
-     * Calculate spread between growth and effective borrowing rate
+     * The spread between the return with crashes included and the borrowing rate, to one decimal
      */
     getSpreadText() {
-        return `${STANDARD_MODE_DEFAULTS.GROWTH_RATE - getEffectiveBorrowingRate(STANDARD_MODE_DEFAULTS.PRIME_RATE, STANDARD_MODE_DEFAULTS.SPREAD_RATE)}%`;
+        return formatPercentage(getReturnWithCrashes() - getEffectiveBorrowingRate(STANDARD_MODE_DEFAULTS.PRIME_RATE, STANDARD_MODE_DEFAULTS.SPREAD_RATE));
     },
 
     /**

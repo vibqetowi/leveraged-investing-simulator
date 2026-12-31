@@ -38,11 +38,11 @@ describe('crash inputs and Merton\'s parameters', () => {
         expect(params.jumpSigma).toBe(0);
     });
 
-    // Wu's fit: 1 / 0.2029 = 4.93 years; 1 − e^−0.056 = 5.446%;
-    // 1 − e^(−0.056 − 1.281552 × 0.0886) = 15.60%.
-    it('gives the defaults to one decimal: 4.9 years, 5.4% and 15.6%', () => {
-        expect(window.getCrashInputs({ JUMP_LAMBDA: 0.2029, JUMP_MU: -0.056, JUMP_SIGMA: 0.0886 })).toEqual({
-            crashFrequency: 4.9, crashFrequencyUnit: 'years', typicalCrash: 5.4, severeCrash: 15.6
+    // Standard Mode's fit: 1 / 0.3483 = 2.87 years; 1 − e^−0.07 = 6.76%;
+    // 1 − e^(−0.07 − 1.281552 × 0.1924) = 27.14%.
+    it('gives the defaults to one decimal: 2.9 years, 6.8% and 27.1%', () => {
+        expect(window.getCrashInputs({ JUMP_LAMBDA: 0.3483, JUMP_MU: -0.07, JUMP_SIGMA: 0.1924 })).toEqual({
+            crashFrequency: 2.9, crashFrequencyUnit: 'years', typicalCrash: 6.8, severeCrash: 27.1
         });
     });
 });

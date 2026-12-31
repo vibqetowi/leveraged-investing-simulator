@@ -195,7 +195,10 @@ Besides the table of CLAUDE.md's section 3:
 
 ## Checks
 
-What a round runs before it ends (CLAUDE.md PROCEDURE-4):
+**CI tests every push, so the agent never asks the user to run the tests**,
+and no commit or push waits for a local run. After the push, the agent reads
+CI's result itself (`gh run list`), and a failed run is the next thing it
+fixes.
 
 | Check | Command | What it covers |
 | --- | --- | --- |
@@ -252,7 +255,7 @@ flowchart LR
    [DataFlow.md, Future Extensibility](DataFlow.md#future-extensibility).
 4. Tests: a unit test in `tests/unit/` for UI and JS logic, an integration
    test in `tests/integration/` for the orchestrator, worker and WASM
-   pipeline. Run `npm test`.
+   pipeline. CI runs them on the push ([Checks](#checks)).
 5. Docs: update the README, DataFlow.md, or `build/README.md`, whichever owns
    what changed.
 
@@ -270,7 +273,7 @@ flowchart LR
   version, and `package-lock.json` pins every package they bring in, with
   no `overrides`. `.npmrc` (`save-exact`) keeps a later `npm install
   <package>` exact. A version moves only in a commit that changes both
-  files, after `npm test` and `npm audit`. Plotly and Font Awesome are loaded from CDNs by `index.html`.
+  files, after `npm audit`; CI tests it. Plotly and Font Awesome are loaded from CDNs by `index.html`.
 - **Browser:** any with WebAssembly and Web Worker support.
 - **Agent profile:** `.claude/agent-profile.json` ([Checks](#checks)).
 

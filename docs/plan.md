@@ -7,24 +7,20 @@ borrowed (`index.html:62-66`)? A **simulated market** is one made-up history of
 monthly market moves over the whole period, 360 of them at 30 years.
 
 State, checked 2026-12-31: `v1.0.0` is released, tagged (`b17f45d`) and
-deployed. `dev` is at `3c27b12` (the design docs match the simulator), pushed,
-its CI tests passed (run 53037489276). `origin/main` holds nothing `dev`
-lacks, and no pull request is open. Uncommitted: AM and AN, below.
+deployed. `dev` is at `bf02a96` (the tools' caches go under `temp/`), pushed;
+its CI tests passed (run 53039556781). `origin/main` holds nothing `dev` lacks, and no pull
+request is open. Uncommitted: DEVELOPMENT.md's rule that CI is the test run,
+and this plan.
 
 ## Commits
 
-- **AM. Clean up what nothing uses** (AM.1 to AM.4): written, uncommitted,
-  `build/` rebuilt (`sim.wasm` unchanged); CI tests it on the push. No issue.
-  Message: `temp/commit-message-AM.txt`.
-- **AN. Caches go under `temp/`, and the old test reports go** (AN.1, AN.2):
-  written, uncommitted; CI tests it on the push. No issue. Message:
-  `temp/commit-message.txt`.
 - **The pull request** `dev` → `main`, the release after `v1.0.0`: next, once
-  both have landed, CI passes and the page is checked (Your steps). It holds
+  the page is checked (Your steps). It holds
   the comparison with plain DCA in the same market (`a636203`, `6773471`:
   #29), the crash inputs and the slider (`cd88e35`, `6773471`: #18, #35), the
   market (`d0a346b`, `4484bbf`: #13, #36), the "<0.1%" share (`8927f22`), the
-  docs (`3c27b12`), AM and AN. It closes those issues.
+  docs (`3c27b12`), and the cleanups (`d9c274c`, `bf02a96`). It closes those
+  issues.
 
 ## Awaiting sign-off
 
@@ -34,7 +30,6 @@ Nothing.
 
 ### Now
 
-- Commit AM, then AN, and push.
 - Close #12 (the dropped reserve) as not planned, on GitHub's web page,
   signed in as `vibqetowi`.
 
@@ -96,14 +91,7 @@ Nothing.
 
 ## Signed off
 
-| # | Item | Sign off | Recommendation & explanation | Comments |
-| --- | --- | --- | --- | --- |
-| AM.1 | The two market models' names lose the `_const` of the deposits. | [x] | Your answer: the deposit part of the names is cut. | |
-| AM.2 | The hidden GARCH and Heston inputs and their defaults are deleted. | [x] | Your answer. Neither model exists, and nothing reads the values. | |
-| AM.3 | `index.protondoc` is deleted. | [x] | Your answer. It is empty and nothing refers to it. | |
-| AM.4 | `resolveProviderId` stops refusing every ID but 0 and 1. | [x] | `PROVIDER_ID_MAP` already refuses an unknown pair, and `math.ts` an unknown ID. | |
-| AN.1 | Vitest and Vite write their caches under `temp/cache/`. | [x] | Your answer, "do now". development-shared.md, Generated files. | |
-| AN.2 | `vitest-report.json` and `vitest-summary.json` are deleted, and a test guards against output outside `temp/`. | [x] | Your answer, "do now". Nothing writes or reads them. | |
+Nothing left to build.
 
 ## The items in full
 
@@ -129,34 +117,3 @@ purchasing LTV 40%, borrowing at 7% nominal, jumps at `MERTON_PARAMS_DEFAULTS`).
 Its share isn't worked out: it depends on how many accounts sit near the
 threshold, which only a run gives. The rule stays as it is, final month only
 ([DEVELOPMENT.md, Copy](DEVELOPMENT.md#copy)), so nothing here is to be built.
-
-### AM. Clean up what nothing uses (AM.1 to AM.4)
-
-- AM.1 `assembly/math.ts`, `config.js`: `sim_gbm_none_const` and
-  `sim_gbm_merton_const`, their IDs in `SIMULATOR_IDS`, and no
-  `depositModel`. You rebuild `build/`. `docs/DataFlow.md` follows.
-- AM.2 `index.html`, `config.js`, `scripts/calculatorHandler.js`: the inputs,
-  their defaults and what filled and locked them. The two disabled dropdown
-  options stay (long-term project 6). The test that they stay hidden goes.
-- AM.3 `index.protondoc`: you delete it, with `git rm`. Its gap audit row is
-  gone.
-- AM.4 `scripts/calculatorHandler.js`, `resolveProviderId`.
-  - Tests, `tests/unit/config.test.js`: the pairs' IDs, and Standard mode's
-    own. An unknown pair and an unknown ID are already tested
-    (`providerSelection.test.js:47`, `math.test.js:349`).
-- With them, a test comment that cited a doc that no longer exists.
-
-### AN. Generated files under `temp/` (AN.1, AN.2)
-
-- AN.1 `vitest.config.js` and a new `vite.config.js`: `cacheDir`, a top-level
-  option of Vite's, relative to the project root
-  ([Vite](https://vite.dev/config/shared-options)), which Vitest uses too
-  ([Vitest](https://vitest.dev/config/cache)); with both files there, Vitest
-  reads only its own ([Vitest](https://vitest.dev/config/)). All read
-  2026-12-31. Whether Vitest adds a folder of its own inside isn't documented;
-  either way it is under `temp/`. `_config.yml` keeps the new file off the
-  site.
-- AN.2 You delete the two reports, with `git rm`, and the old
-  `node_modules/.vite`. `tests/unit/generatedFiles.test.js` checks both
-  settings and the tools' default places. Docs: DEVELOPMENT.md, Generated
-  files, and the README's layout.

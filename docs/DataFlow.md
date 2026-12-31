@@ -189,7 +189,7 @@ Computes every level's results in one pass over every batch's output.
 - Nominal-to-real conversion (at 0% inflation, the two are the same).
 - Final real wealth for every run.
 - For each level: the median final real wealth, survival, the outcome counts, and the histogram's shares.
-- For each level: its average difference from plain DCA, market by market (Difference, below).
+- For each level: its median difference from plain DCA, market by market (Difference, below).
 - For each level and month: average real securities and debt.
 - Chart-ready arrays.
 
@@ -211,9 +211,9 @@ that place each block. The percentiles and the bin count are defined in
 - **Extent:** the bins continue at that width down to the lowest run of any level, and up to the highest retained percentile of any level. A run above the last bin is counted in none.
 - **Values:** per level and bin, each outcome's share of all the level's runs (not of that outcome's runs). Plain DCA's outline is level 0's shares, added up over its outcomes.
 
-The chart stacks the shares as they are; it neither bins nor classifies. It opens on the same view at every level: from the lowest bin to the one holding plain DCA's retained percentile, with a probability axis that fits the tallest bar or outline of any level. Dragging it sideways scrolls to what lies beyond.
+The chart stacks the shares as they are; it neither bins nor classifies. It opens on the same view at every level: from the lowest bin to the one holding plain DCA's retained percentile, with a probability axis that fits the tallest bar or outline of any level. Dragging it sideways scrolls to what lies beyond. A dashed vertical line marks the level's median final wealth, the figure the line under the outcome cards gives.
 
-**Difference:** a run's final real wealth minus level 0's in the same market, so what leverage did to the same investor in the same market. The line under the outcome cards gives its average over every run of the level, those the histogram leaves out included; at level 0, whose average is $0, the page shows no such line.
+**Difference:** a run's final real wealth minus level 0's in the same market, so what leverage did to the same investor in the same market. The line under the outcome cards gives its median over every run of the level, those the histogram leaves out included; at level 0, whose difference is $0, the page shows no such line. It is the median, like the final wealth above it, because final wealth is skewed: a few very large runs pull an average up, while half the runs end above the median and half below. The median of the differences isn't the difference of the two medians, which can come from different markets.
 
 ### simulationWorker.js
 

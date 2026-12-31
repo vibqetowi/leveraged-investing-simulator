@@ -1,5 +1,5 @@
 /**
- * The histogram, outcomes, medians, average differences from plain DCA, survival and monthly averages
+ * The histogram, outcomes, medians, median differences from plain DCA, survival and monthly averages
  * stats.wasm returns (assembly/stats.ts, docs/DataFlow.md "stats.wasm"), run through the committed
  * build/stats.wasm on hand-made batches. Most cases have no month after month 0 and no inflation, so each run's
  * final real wealth is its final net worth and every share below is worked out by hand.
@@ -87,7 +87,7 @@ function runStats({
     const numBins = read();
     const result = { numBins, binStart: read(), binWidth: read(), viewEnd: read(), tallestShare: read(), dca: readArray(numBins) };
     result.levels = levels.map(() => {
-        const level = { survivalRate: read(), median: read(), meanDifference: read(), counts: {}, shares: {} };
+        const level = { survivalRate: read(), median: read(), medianDifference: read(), counts: {}, shares: {} };
         OUTCOMES.forEach((name) => { level.counts[name] = read(); });
         OUTCOMES.forEach((name) => { level.shares[name] = readArray(numBins); });
         level.securities = readArray(months + 1);
@@ -160,21 +160,24 @@ describe('stats.wasm histogram', () => {
     });
 });
 
-describe('stats.wasm average difference from plain DCA', () => {
-    it('averages leveraged minus plain DCA, market by market, over every run', () => {
+describe('stats.wasm median difference from plain DCA', () => {
+    it('takes the median of leveraged minus plain DCA, market by market, over every run', () => {
         // On the ten markets above: -45, -10, 50, -10, 0, 140, -10, 0, 100 and 1,100, the last two in
-        // markets whose runs no bin holds. They add up to 1,315. The medians' difference is another
-        // number: 140 - 120 = 20.
+        // markets whose runs no bin holds. Sorted: -45, -10, -10, -10, 0, 0, 50, 100, 140, 1,100, whose
+        // sixth is 0. Their average, 131.5, and the medians' difference, 140 - 120 = 20, are others.
         const { levels: [plainDca, leveraged] } = runStats({ levels: [PLAIN_DCA, LEVERAGED] });
-        expect(leveraged.meanDifference).toBe(131.5);
+        expect(leveraged.medianDifference).toBe(0);
         // Plain DCA has no difference from itself.
-        expect(plainDca.meanDifference).toBe(0);
+        expect(plainDca.medianDifference).toBe(0);
     });
 
-    it('is negative when leverage cost wealth on average', () => {
-        // Four of five runs equal plain DCA's; the fifth ends 2,000 below it: -2,000 / 5.
-        const { levels: [, leveraged] } = runStats({ levels: [[2100, 120, 120, 120, 120], [100, 120, 120, 120, 120]] });
-        expect(leveraged.meanDifference).toBe(-400);
+    it('is negative when leverage cost wealth in most markets, whatever it gained in one', () => {
+        // The differences are 1,000, -10, -20, 0 and -30: the third of five, sorted, is -10, and
+        // their average is +188.
+        const { levels: [, leveraged] } = runStats({
+            levels: [[120, 130, 140, 150, 160], [1120, 120, 120, 150, 130]]
+        });
+        expect(leveraged.medianDifference).toBe(-10);
     });
 });
 
@@ -204,7 +207,7 @@ describe('stats.wasm outcomes and summary', () => {
         expect(leveraged.survivalRate).toBeCloseTo(200 / 3, 9);
         expect(leveraged.median).toBe(101);
         // The differences are 50, 1 and -1 in real dollars, twice that in nominal ones.
-        expect(leveraged.meanDifference).toBeCloseTo(50 / 3, 9);
+        expect(leveraged.medianDifference).toBeCloseTo(1, 9);
     });
 
     it('takes each level\'s median and survival over every run, whatever their order', () => {

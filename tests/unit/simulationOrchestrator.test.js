@@ -12,7 +12,7 @@ import { buildSimulationInputs, loadOrchestrator } from '../helpers/orchestrator
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 // One level over month 0 only, one histogram bin, in stats.wasm's output layout: numBins, binStart,
-// binWidth, viewEnd, tallestShare, plain DCA's share; survival, median, the average difference from
+// binWidth, viewEnd, tallestShare, plain DCA's share; survival, median, the median difference from
 // plain DCA, the 4 counts, the 4 shares, the average securities and debt.
 const STATS_OUTPUT = new Float64Array([1, 0, 100, 100, 1, 1, 70, 42, 5, 3, 7, 0, 0, 0.3, 0.7, 0, 0, 10, 4]);
 
@@ -94,7 +94,7 @@ describe('orchestrator batch queue', () => {
             targetLTV: 0,
             survivalRate: 70,
             medianWealth: 42,
-            meanDifference: 5,
+            medianDifference: 5,
             trinaryStats: { ruinCount: 3, ruinPercent: 30, suckerCount: 7, suckerPercent: 70, profitCount: 0, skullCount: 0 },
             meanSecuritiesPath: [10],
             meanDebtPath: [4],

@@ -233,8 +233,8 @@ function readResults(statsOutput, request, targetLTVs) {
     const strategies = targetLTVs.map((targetLTV) => {
         const survivalRate = read();
         const medianWealth = read();
-        // The average, over every run, of its final wealth minus plain DCA's in the same market.
-        const meanDifference = read();
+        // The median, over every run, of its final wealth minus plain DCA's in the same market.
+        const medianDifference = read();
         const trinaryStats = {};
         OUTCOME_NAMES.forEach((name) => {
             const count = read();
@@ -246,7 +246,7 @@ function readResults(statsOutput, request, targetLTVs) {
             targetLTV,
             survivalRate,
             medianWealth,
-            meanDifference,
+            medianDifference,
             trinaryStats,
             histogram: { ...bins, shares, dcaShares },
             meanSecuritiesPath: readArray(request.months + 1),

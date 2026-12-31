@@ -7,15 +7,18 @@ borrowed (`index.html:62-66`)? A **simulated market** is one made-up history of
 monthly market moves over the whole period, 360 of them at 30 years.
 
 State, checked 2026-12-31: `v1.0.0` is released, tagged (`b17f45d`) and
-deployed. `dev` is at `bf02a96` (the tools' caches go under `temp/`), pushed;
-its CI tests passed (run 53039556781). `origin/main` holds nothing `dev` lacks, and no pull
-request is open. Uncommitted: DEVELOPMENT.md's rule that CI is the test run,
-and this plan.
+deployed. `dev` is at `6f257db` (CI is the test run), pushed; its CI tests
+passed (run 53040089501). `origin/main` holds nothing `dev` lacks, and no pull
+request is open. Uncommitted: AP, below.
 
 ## Commits
 
+- **AP. The results say what half the outcomes reach, and mark it on the
+  chart** (AP.1 to AP.3): written, uncommitted; `build/` is to be rebuilt with
+  it, and CI tests it on the push. No issue. Message:
+  `temp/commit-message.txt`.
 - **The pull request** `dev` → `main`, the release after `v1.0.0`: next, once
-  the page is checked (Your steps). It holds
+  AP has landed and the page is checked (Your steps). It holds AP,
   the comparison with plain DCA in the same market (`a636203`, `6773471`:
   #29), the crash inputs and the slider (`cd88e35`, `6773471`: #18, #35), the
   market (`d0a346b`, `4484bbf`: #13, #36), the "<0.1%" share (`8927f22`), the
@@ -30,11 +33,14 @@ Nothing.
 
 ### Now
 
+- Rebuild `build/` (`npm run asbuild`), commit AP and push.
 - Close #12 (the dropped reserve) as not planned, on GitHub's web page,
   signed in as `vibqetowi`.
 
 ### Before the pull request, on the page (`npm run dev`)
 
+- Under the cards, both lines say what half the outcomes reach, and the
+  histogram marks the same wealth figure (AP).
 - A level whose 💀 share is under 0.05% reads "<0.1%" on the 💀 card (AL).
 - Standard mode at the defaults: Ruin at 0% and at 40% LTV, against the hand
   estimates of about 8% and 14% (modelled, not simulated, margin calls left
@@ -42,7 +48,7 @@ Nothing.
   can).
 - At a leveraged level, the results show the histogram and the average wealth
   values, no chart between them; each card has no average, and the line on
-  leverage's expected impact is under the cards.
+  leverage's impact is under the cards.
 - Custom mode: the three crash inputs read 2.9 years, 6.8 and 27.1, and
   setting the dropdown to months keeps the number typed. A severe crash
   smaller than the typical one is refused with a message.
@@ -91,9 +97,82 @@ Nothing.
 
 ## Signed off
 
-Nothing left to build.
+| # | Item | Sign off | Recommendation & explanation | Comments |
+| --- | --- | --- | --- | --- |
+| AP.1 | Both result lines give one figure each, the outcome an investor would reasonably expect: the median, said as "half end above, half below", with no term to define. | [x] | Your answer: "show only what youd actually expect to get", in the common meaning. You found "typical" beside "most common" confusing. | |
+| AP.2 | `stats.wasm` computes the median difference from plain DCA in place of the average. | [x] | Follows from AP.1. Nothing else reads the average difference. | |
+| AP.3 | The histogram marks that figure with a vertical line, whose label explains it in place of a tooltip. | [x] | Your answer asked for the line and for an explanation; the label and the sentence give it without a hover. | |
 
 ## The items in full
+
+### AP. What half the outcomes reach (AP.1 to AP.3)
+
+The three lines under the cards, in order; the second and third change:
+
+1. "The selected strategy buys at a **purchasing LTV of 18.2%** while the
+   portfolio evolves through monthly market movements and deposits."
+2. Before: "Across these simulated outcomes, this allocation has a **median
+   real wealth of $725,155 against $190,000 in deposits**."
+   After: "Across these simulated outcomes, **half end above a real wealth of
+   $725,155, against $190,000 in deposits**, and half below." ("a wealth of"
+   when inflation is 0.)
+3. Before: "**The expected wealth impact of leverage is $Y**: the average
+   difference from plain DCA across all simulated markets."
+   After: "Against plain DCA in the same market, **leverage makes a difference
+   of more than $Z in half of the simulated markets**, and less in the other
+   half."
+
+The chart line's label: "$725,155: half end above, half below".
+
+Why, from the research (notes in `temp/research_notes/Lognormal wealth and
+leverage difference/`, report in `temp/reports/`, both untracked):
+
+- Final wealth is a sum of monthly deposits' lognormals, with crashes and
+  margin calls, so it isn't lognormal, and leveraged minus plain isn't either:
+  it can be negative. The average of the 200,000 runs is the unbiased estimate
+  of a mathematical expected value, whatever the distribution.
+- What an investor would reasonably expect is the middle outcome: as likely to
+  do better as worse. The average is pulled up by a few huge outcomes that few
+  investors get, and the peak is only the most common bar.
+- In a lognormal, mode < median < average. A peak read by eye at $500,000 and
+  a median of $725,155 put the average near $870,000 (estimate, taking wealth
+  as lognormal), so the average would sit furthest from the peak.
+- No name for the figure: "expected" means the average in finance, and
+  "typical" reads as "most common", which is the peak.
+- Known costs: the two figures don't subtract to plain DCA's median wealth, so
+  line 3 says "in the same market"; and no paper found
+  headlines the median of the difference (they use the mean, the ratio or the
+  share won, which the Profit card gives).
+
+```mermaid
+flowchart TD
+    Q["What would an investor reasonably expect?"] --> A["Average: subtracts,<br/>but few huge outcomes set it"]
+    Q --> B["Peak: only the most common bar"]
+    Q --> C["Median: as likely to do better as worse<br/>(chosen, both lines)"]
+```
+
+- §1.3.1: from a number that looks wrong beside the chart to one marked on it.
+  §1.3.2: product page, two results lines and a chart label.
+- §1.3.3: one figure per line, both meaning the same thing.
+- §1.3.4: medians of simulated outcomes, labelled "simulated". Z can be
+  negative at a level where the average is positive.
+- §1.3.5: the lines above. §1.3.6: figures and their definitions; no advice.
+
+- AP.1 `scripts/copywritingHelper.js`: `AMOUNT_TEXTS` says "(real)
+  wealth", and `getStrategySummaryNarrative` takes `medianDifference`;
+  `scripts/calculatorHandler.js`, `updateSummary`, passes it.
+- AP.2 `assembly/stats.ts`: each level's differences, market by market, go
+  through `selectValue` at the median index in place of the sum;
+  `scripts/simulationOrchestrator.js` reads `medianDifference`. The output
+  keeps its layout. You rebuild `build/` before the commit.
+  - Tests: `tests/unit/assembly/stats.test.js` (a case where the median of the
+    differences is neither their average nor the medians' difference),
+    `copywritingHelpers.test.js`, `simulationOrchestrator.test.js`, and the
+    integration test's one-market case.
+  - Docs: `docs/DataFlow.md:192`, `:216`.
+- AP.3 `scripts/calculatorHandler.js:851`, `renderHistogram`: a vertical line
+  at `medianWealth` with its label, redrawn with the slider.
+  - Tests: `copywritingHelpers.test.js`, the line's position at two levels.
 
 ### AE. 💀 in Standard mode (evidence for the page check)
 

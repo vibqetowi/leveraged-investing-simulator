@@ -401,7 +401,7 @@ function updateSummary(strategyIndex) {
     const inflationRate = simulationResults.loanDetails.inflationRate;
 
     // Get narrative text from copywriting helpers
-    const narrative = CopywritingHelpers.getStrategySummaryNarrative(strategy.targetLTV ?? 0, medianRealWealth, strategy.meanDifference, totalDeposits, inflationRate);
+    const narrative = CopywritingHelpers.getStrategySummaryNarrative(strategy.targetLTV ?? 0, medianRealWealth, strategy.medianDifference, totalDeposits, inflationRate);
 
     // One card per outcome, worst first; 💀's only for a level that has 💀 outcomes.
     const outcomeCard = (type, comparisonHtml = '') => `
@@ -893,6 +893,24 @@ function renderHistogram(strategyIndex) {
             range: [binStart, viewEnd]
         },
         yaxis: { title: 'Probability', tickformat: '.1%', range: [0, tallestShare * 1.05], fixedrange: true },
+        // The level's median, the wealth figure of the line under the cards, top to bottom.
+        shapes: [{
+            type: 'line',
+            x0: strategy.medianWealth,
+            x1: strategy.medianWealth,
+            yref: 'paper',
+            y0: 0,
+            y1: 1,
+            line: { color: getStyleProperty('--md-text-muted'), width: 2, dash: 'dash' }
+        }],
+        annotations: [{
+            x: strategy.medianWealth,
+            yref: 'paper',
+            y: 1,
+            yanchor: 'bottom',
+            text: CopywritingHelpers.getMedianLineLabel(strategy.medianWealth),
+            showarrow: false
+        }],
         margin: { t: 64, b: 72, l: 72, r: 24 },
         autosize: true
     }, { responsive: true, displaylogo: false });

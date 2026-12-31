@@ -81,10 +81,10 @@ describe('orchestrator to worker to WASM integration', () => {
         result.strategies.slice(1).forEach((strategy) => {
             expect(strategy.trinaryStats).toMatchObject({ ruinCount: 0, suckerCount: 0, profitCount: 10, skullCount: 0 });
             expect(oneBin(strategy.histogram.shares.profit)).toBeGreaterThanOrEqual(dcaBin);
-            // One market's difference is every market's, so it is their average and the two medians'
+            // One market's difference is every market's, so their median is here the two medians'
             // difference.
-            expect(strategy.meanDifference).toBeGreaterThan(0);
-            expect(strategy.meanDifference).toBeCloseTo(strategy.medianWealth - result.benchmark.medianWealth, 6);
+            expect(strategy.medianDifference).toBeGreaterThan(0);
+            expect(strategy.medianDifference).toBeCloseTo(strategy.medianWealth - result.benchmark.medianWealth, 6);
         });
     });
 

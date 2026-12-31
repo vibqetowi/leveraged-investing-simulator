@@ -151,7 +151,8 @@ describe('CopywritingHelpers', () => {
 
     it('puts the median, deposits and the leverage impact into the strategy narrative', () => {
         const gain = window.CopywritingHelpers.getStrategySummaryNarrative(0.1, 64000, 4000, 50000);
-        expect(gain.outcomes).toContain('$64,000 against $50,000 in deposits');
+        expect(gain.outcomes).toContain('$64,000');
+        expect(gain.outcomes).toContain('$50,000');
         expect(gain.leverageImpact).toContain('+$4,000');
         const loss = window.CopywritingHelpers.getStrategySummaryNarrative(0.1, 64000, -4000, 50000);
         expect(loss.leverageImpact).toContain('−$4,000');
@@ -165,7 +166,7 @@ describe('CopywritingHelpers', () => {
         [0.4, '$0'],
         [0, '$0'],
         [-0.4, '$0']
-    ])('gives an average difference of %s as %s', (difference, text) => {
+    ])('gives a median difference of %s as %s', (difference, text) => {
         const { leverageImpact } = window.CopywritingHelpers.getStrategySummaryNarrative(0.1, 64000, difference, 50000);
         expect(leverageImpact.match(/[+−]?\$[\d,]+/)[0]).toBe(text);
     });
@@ -247,7 +248,7 @@ describe('CopywritingHelpers', () => {
             trinaryStats: { ruinPercent: 100, suckerPercent: 0, profitPercent: 0, skullPercent: 0 },
             meanSecuritiesPath: [50, 90],
             meanDebtPath: [0, 0],
-            meanDifference: 0
+            medianDifference: 0
         });
         const benchmark = level(0);
         appWindow.displayResults({
@@ -269,7 +270,7 @@ describe('CopywritingHelpers', () => {
         ['ruin', 'sucker', 'profit'].forEach((type) => {
             expect(summary.querySelector(`.outcome-card-${type} .outcome-description`).textContent).toBe(texts.outcomes[type]);
         });
-        expect(summary.textContent).toContain(`${texts.results.medianWealth} of $90`);
+        expect(summary.textContent).toContain(`above a ${texts.results.wealth} of $90`);
         const lastCall = (chart) => react.mock.calls.filter(([target]) => target === chart).at(-1);
         const [, , histogramLayout] = lastCall('histogramChart');
         expect(histogramLayout.title).toContain(texts.results.histogramTitle);
@@ -318,7 +319,7 @@ describe('CopywritingHelpers', () => {
             survivalRate: 88,
             totalDeposits: 190000,
             trinaryStats: { ruinPercent: 3, suckerPercent: 20, profitPercent: 77 },
-            meanDifference: 20000,
+            medianDifference: 20000,
             meanSecuritiesPath: [0, 2, 4],
             debtPath: [0, 1, 2],
             months: 12
@@ -351,7 +352,7 @@ describe('CopywritingHelpers', () => {
         // The page compares each level with plain DCA and judges none: no verdict box.
         expect(dynamicSummary.querySelector('.result-verdict')).toBeNull();
         expect(dynamicSummary.textContent).not.toContain('Simulation results');
-        // The impact line gives stats' average of the differences, 20,000, not the difference of the
+        // The impact line gives stats' median of the differences, 20,000, not the difference of the
         // medians: 75,000 − 50,000 = 25,000.
         expect(dynamicSummary.innerHTML).toContain('+$20,000');
         expect(dynamicSummary.innerHTML).not.toContain('$25,000');
@@ -378,7 +379,7 @@ describe('CopywritingHelpers', () => {
             survivalRate: 91,
             totalDeposits: 190000,
             trinaryStats: { ruinPercent: 9, suckerPercent: 20, profitPercent: 71 },
-            meanDifference: 0,
+            medianDifference: 0,
             meanSecuritiesPath: [0, 2],
             meanDebtPath: [0, 1],
             months: 1,
@@ -444,8 +445,8 @@ describe('CopywritingHelpers', () => {
                 ...bins,
                 shares: { ruin: [0, 0.1, 0, 0], sucker: [0, 0, 0.1, 0.2], profit: [0, 0, 0.2, 0.2] }
             },
-            meanDifference: 0,
-            medianWealth: 110,
+            medianDifference: 0,
+            medianWealth: 125,
             survivalRate: 50,
             totalDeposits: 100,
             trinaryStats: { ruinPercent: 50, suckerPercent: 25, profitPercent: 25 },
@@ -489,6 +490,14 @@ describe('CopywritingHelpers', () => {
             expect(layout.yaxis.fixedrange).toBe(true);
             expect(layout.yaxis.tickformat).toBe('.1%');
         });
+        // One line at each level's own median, over the chart's full height, labelled with it.
+        [[baselineLayout, 110], [leveragedLayout, 125]].forEach(([layout, median]) => {
+            expect(layout.shapes).toHaveLength(1);
+            expect(layout.shapes[0]).toMatchObject({ type: 'line', x0: median, x1: median, yref: 'paper', y0: 0, y1: 1 });
+            expect(layout.annotations).toHaveLength(1);
+            expect(layout.annotations[0].x).toBe(median);
+            expect(layout.annotations[0].text).toContain(`$${median}`);
+        });
         expect(leveragedTraces.map((trace) => trace.name)).toEqual(['Ruin', 'Sucker', 'Profit', 'DCA Benchmark']);
         leveragedTraces.slice(0, 3).forEach((trace) => expect(trace).toMatchObject({ type: 'bar', x: binCentres, width: 20 }));
         expect(leveragedTraces[0].y).toBe(strategy.histogram.shares.ruin);
@@ -523,7 +532,7 @@ describe('CopywritingHelpers', () => {
         const level = (targetLTV, skullPercent, skullShares) => ({
             targetLTV,
             histogram: histogram(skullShares),
-            meanDifference: 0,
+            medianDifference: 0,
             medianWealth: 100,
             survivalRate: 80,
             totalDeposits: 50,
@@ -599,7 +608,7 @@ describe('CopywritingHelpers', () => {
             survivalRate: 50,
             totalDeposits: 10500,
             trinaryStats: { ruinPercent: 50, suckerPercent: 0, profitPercent: 50 },
-            meanDifference: 0,
+            medianDifference: 0,
             meanSecuritiesPath: [11000, 13000],
             meanDebtPath: [1000, 1050],
             months: 1

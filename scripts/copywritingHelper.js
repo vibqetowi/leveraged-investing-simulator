@@ -89,7 +89,7 @@ const AMOUNT_TEXTS = {
             profit: 'Ended above total deposits and above plain DCA in the same simulated market.'
         },
         results: {
-            medianWealth: 'median wealth',
+            wealth: 'wealth',
             histogramTitle: 'Final Nominal Wealth',
             histogramAxis: 'Final Nominal Wealth (Not Adjusted for Inflation)',
             depositsLine: 'Deposits',
@@ -115,7 +115,7 @@ const AMOUNT_TEXTS = {
             profit: 'Ended above total real deposits and above plain DCA in the same simulated market.'
         },
         results: {
-            medianWealth: 'median real wealth',
+            wealth: 'real wealth',
             histogramTitle: 'Final Real Wealth',
             histogramAxis: 'Final Real Wealth (Today\'s Purchasing Power)',
             depositsLine: 'Real Deposits',
@@ -547,17 +547,24 @@ const CopywritingHelpers = {
     },
 
     /**
-     * Format strategy summary narrative with current values. meanDifference is the average, over
-     * every run, of its final wealth minus plain DCA's in the same market.
+     * Format strategy summary narrative with current values. medianDifference is the median, over
+     * every run, of its final wealth minus plain DCA's in the same market. Both medians are said as
+     * "half above, half below": the text names no statistic.
      */
-    getStrategySummaryNarrative(targetLTV = 0, medianRealWealth = 0, meanDifference = 0, totalDeposits = 0, inflationRate = 0) {
+    getStrategySummaryNarrative(targetLTV = 0, medianRealWealth = 0, medianDifference = 0, totalDeposits = 0, inflationRate = 0) {
         const target = numberOr(targetLTV);
-        const median = numberOr(medianRealWealth);
         return {
             strategy: `The selected strategy buys at a <strong>purchasing LTV of ${formatPercentage(target * 100)}</strong> while the portfolio evolves through monthly market movements and deposits.`,
-            outcomes: `Across these simulated outcomes, this allocation has a <strong>${this.getAmountTexts(inflationRate).results.medianWealth} of ${formatMoney(median)} against ${formatMoney(totalDeposits)} in deposits</strong>.`,
-            leverageImpact: `<strong>The expected wealth impact of leverage is ${formatSignedMoney(meanDifference)}</strong>: the average difference from plain DCA across all simulated markets.`
+            outcomes: `Across these simulated outcomes, <strong>half end above a ${this.getAmountTexts(inflationRate).results.wealth} of ${formatMoney(medianRealWealth)}, against ${formatMoney(totalDeposits)} in deposits</strong>, and half below.`,
+            leverageImpact: `Against plain DCA in the same market, <strong>leverage makes a difference of more than ${formatSignedMoney(medianDifference)} in half of the simulated markets</strong>, and less in the other half.`
         };
+    },
+
+    /**
+     * The label of the histogram's line at the median final wealth
+     */
+    getMedianLineLabel(medianWealth) {
+        return `${formatMoney(medianWealth)}: half end above, half below`;
     },
 
     /**

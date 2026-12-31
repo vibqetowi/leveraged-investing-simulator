@@ -2650,7 +2650,7 @@
   if
    i32.const 1568
    i32.const 1744
-   i32.const 83
+   i32.const 84
    i32.const 9
    call $~lib/builtins/abort
    unreachable
@@ -2680,7 +2680,7 @@
   if
    i32.const 1808
    i32.const 1744
-   i32.const 86
+   i32.const 87
    i32.const 9
    call $~lib/builtins/abort
    unreachable
@@ -2872,7 +2872,7 @@
   if
    i32.const 1904
    i32.const 1744
-   i32.const 98
+   i32.const 99
    i32.const 52
    call $~lib/builtins/abort
    unreachable
@@ -3276,28 +3276,29 @@
   (local $4 f64)
   (local $5 i32)
   (local $6 i32)
-  (local $7 i32)
+  (local $7 f64)
   (local $8 i32)
-  (local $9 f64)
-  (local $10 f64)
-  (local $11 i32)
+  (local $9 i64)
+  (local $10 i32)
+  (local $11 i64)
   (local $12 i32)
-  (local $13 i64)
-  (local $14 i64)
+  (local $13 f64)
+  (local $14 i32)
   (local $15 i32)
   (local $16 i32)
   (local $17 i64)
   (local $18 f64)
-  (local $19 i32)
+  (local $19 f64)
   (local $20 i32)
   (local $21 i32)
-  (local $22 f64)
+  (local $22 i32)
   (local $23 f64)
-  (local $24 f64)
-  (local $25 i32)
+  (local $24 i32)
+  (local $25 f64)
   (local $26 i32)
   (local $27 i32)
   (local $28 i32)
+  (local $29 i32)
   global.get $~lib/memory/__stack_pointer
   i32.const 24
   i32.sub
@@ -3319,209 +3320,209 @@
   memory.fill
   global.get $~lib/memory/__stack_pointer
   global.get $assembly/stats/inputBuffer
-  local.tee $1
+  local.tee $2
   i32.store
-  local.get $1
+  local.get $2
   i32.const 0
   call $~lib/staticarray/StaticArray<f64>#__get
   i32.trunc_sat_f64_s
-  local.set $25
+  local.set $27
   global.get $~lib/memory/__stack_pointer
   global.get $assembly/stats/inputBuffer
-  local.tee $1
+  local.tee $2
   i32.store
-  local.get $1
+  local.get $2
   i32.const 1
   call $~lib/staticarray/StaticArray<f64>#__get
   i32.trunc_sat_f64_s
-  local.set $20
+  local.set $21
   global.get $~lib/memory/__stack_pointer
   global.get $assembly/stats/inputBuffer
-  local.tee $1
+  local.tee $2
   i32.store
-  local.get $1
+  local.get $2
   i32.const 2
   call $~lib/staticarray/StaticArray<f64>#__get
   i32.trunc_sat_f64_s
-  local.set $15
+  local.set $14
   global.get $~lib/memory/__stack_pointer
   global.get $assembly/stats/inputBuffer
-  local.tee $1
+  local.tee $2
   i32.store
-  local.get $1
+  local.get $2
   i32.const 3
   call $~lib/staticarray/StaticArray<f64>#__get
-  local.set $24
+  local.set $25
   global.get $~lib/memory/__stack_pointer
   global.get $assembly/stats/inputBuffer
-  local.tee $1
+  local.tee $2
   i32.store
-  local.get $1
+  local.get $2
   i32.const 7
   call $~lib/staticarray/StaticArray<f64>#__get
-  local.set $10
+  local.set $13
   global.get $assembly/stats/marketsAdded
-  local.get $25
+  local.get $27
   i32.ne
   if
    i32.const 8176
    i32.const 1744
-   i32.const 156
+   i32.const 157
    i32.const 38
    call $~lib/builtins/abort
    unreachable
   end
   global.get $~lib/memory/__stack_pointer
   global.get $assembly/stats/inputBuffer
-  local.tee $1
+  local.tee $2
   i32.store
-  local.get $25
+  local.get $27
   i32.const 1
   i32.sub
-  local.tee $2
-  local.get $25
+  local.tee $5
+  local.get $27
   f64.convert_i32_s
   local.tee $23
-  local.get $1
+  local.get $2
   i32.const 6
   call $~lib/staticarray/StaticArray<f64>#__get
   f64.mul
   f64.const 100
   f64.div
   i32.trunc_sat_f64_s
-  local.tee $1
-  local.get $1
+  local.tee $2
   local.get $2
+  local.get $5
   i32.gt_s
   select
-  local.set $6
+  local.set $12
   global.get $~lib/memory/__stack_pointer
   global.get $assembly/stats/inputBuffer
-  local.tee $1
+  local.tee $2
   i32.store
-  local.get $25
+  local.get $27
   i32.const 1
   local.get $23
-  local.get $1
+  local.get $2
   i32.const 5
   call $~lib/staticarray/StaticArray<f64>#__get
   f64.mul
   f64.const 100
   f64.div
   i32.trunc_sat_f64_s
-  local.tee $1
-  local.get $1
+  local.tee $2
+  local.get $2
   i32.const 0
   i32.le_s
   select
-  local.tee $1
-  local.get $1
-  local.get $25
+  local.tee $2
+  local.get $2
+  local.get $27
   i32.gt_s
   select
   i32.const 1
   i32.sub
   local.set $5
   global.get $~lib/memory/__stack_pointer
-  local.get $20
+  local.get $21
   call $~lib/staticarray/StaticArray<f64>#constructor
-  local.tee $19
+  local.tee $20
   i32.store offset=4
   global.get $~lib/memory/__stack_pointer
-  local.get $25
+  local.get $27
   call $~lib/staticarray/StaticArray<f64>#constructor
-  local.tee $2
+  local.tee $26
   i32.store offset=8
   f64.const inf
-  local.set $22
+  local.set $19
   f64.const -inf
   local.set $18
   loop $for-loop|0
-   local.get $20
-   local.get $28
-   i32.gt_s
+   local.get $1
+   local.get $21
+   i32.lt_s
    if
     f64.const inf
     local.set $4
     i32.const 0
-    local.set $26
+    local.set $29
     loop $for-loop|1
-     local.get $25
-     local.get $26
+     local.get $27
+     local.get $29
      i32.gt_s
      if
       global.get $~lib/memory/__stack_pointer
       global.get $assembly/stats/realWealth
-      local.tee $1
+      local.tee $2
       i32.store
+      local.get $2
       local.get $1
-      local.get $25
-      local.get $28
+      local.get $27
       i32.mul
-      local.get $26
+      local.get $29
       i32.add
       call $~lib/staticarray/StaticArray<f64>#__get
-      local.set $9
+      local.set $7
       global.get $~lib/memory/__stack_pointer
-      local.get $2
-      i32.store
-      local.get $2
       local.get $26
-      local.get $9
+      i32.store
+      local.get $26
+      local.get $29
+      local.get $7
       call $~lib/staticarray/StaticArray<f64>#__set
-      local.get $9
+      local.get $7
       local.get $4
       local.get $4
-      local.get $9
+      local.get $7
       f64.gt
       select
       local.set $4
-      local.get $26
+      local.get $29
       i32.const 1
       i32.add
-      local.set $26
+      local.set $29
       br $for-loop|1
      end
     end
     global.get $~lib/memory/__stack_pointer
-    local.get $19
+    local.get $20
     i32.store
     global.get $~lib/memory/__stack_pointer
-    local.get $2
+    local.get $26
     i32.store offset=12
-    local.get $19
-    local.get $28
-    local.get $2
-    local.get $6
+    local.get $20
+    local.get $1
+    local.get $26
+    local.get $12
     call $assembly/stats/selectValue
     call $~lib/staticarray/StaticArray<f64>#__set
     global.get $~lib/memory/__stack_pointer
-    local.get $2
+    local.get $26
     i32.store
-    local.get $2
+    local.get $26
     local.get $5
     call $assembly/stats/selectValue
-    local.set $9
-    local.get $28
+    local.set $7
+    local.get $1
     i32.eqz
     if
      local.get $4
      local.set $3
-     local.get $9
+     local.get $7
      local.set $0
     end
     local.get $4
-    local.get $22
+    local.get $19
     f64.min
-    local.set $22
-    local.get $9
+    local.set $19
+    local.get $7
     local.get $18
     f64.max
     local.set $18
-    local.get $28
+    local.get $1
     i32.const 1
     i32.add
-    local.set $28
+    local.set $1
     br $for-loop|0
    end
   end
@@ -3532,22 +3533,22 @@
   local.get $0
   local.get $3
   f64.sub
-  local.get $10
+  local.get $13
   f64.div
   local.tee $3
   f64.const 0
   f64.le
   if
-   local.get $24
-   local.get $10
+   local.get $25
+   local.get $13
    f64.div
    local.set $3
   end
-  local.get $22
-  local.get $24
+  local.get $19
+  local.get $25
   f64.sub
   local.get $18
-  local.get $22
+  local.get $19
   f64.sub
   local.get $1
   i32.const 8
@@ -3560,7 +3561,7 @@
   f64.le
   select
   f64.max
-  local.tee $10
+  local.tee $7
   f64.div
   f64.ceil
   i64.trunc_sat_f64_s
@@ -3568,26 +3569,26 @@
   i64.sub
   local.set $17
   local.get $0
-  local.get $24
+  local.get $25
   f64.sub
-  local.get $10
+  local.get $7
   f64.div
   f64.ceil
   i64.trunc_sat_f64_s
   local.get $17
   i64.sub
-  local.set $14
-  local.get $24
+  local.set $11
+  local.get $25
   local.get $17
   f64.convert_i64_s
-  local.get $10
+  local.get $7
   f64.mul
   f64.add
-  local.set $9
+  local.set $4
   local.get $18
-  local.get $24
+  local.get $25
   f64.sub
-  local.get $10
+  local.get $7
   f64.div
   f64.ceil
   i64.trunc_sat_f64_s
@@ -3598,31 +3599,31 @@
   i32.wrap_i64
   i32.const 1
   i32.add
-  local.tee $12
+  local.tee $24
   i32.const 5
   i32.add
   local.tee $1
-  local.get $12
+  local.get $24
   i32.const 2
   i32.shl
   i32.const 7
   i32.add
-  local.get $15
+  local.get $14
   i32.const 1
   i32.add
-  local.tee $8
+  local.tee $16
   i32.const 1
   i32.shl
   i32.add
-  local.get $20
+  local.get $21
   i32.mul
   i32.add
-  local.tee $7
+  local.tee $10
   call $~lib/staticarray/StaticArray<f64>#constructor
   global.set $assembly/stats/outputBuffer
   loop $for-loop|2
-   local.get $20
    local.get $21
+   local.get $22
    i32.gt_s
    if
     global.get $~lib/memory/__stack_pointer
@@ -3631,19 +3632,17 @@
     local.tee $6
     i32.store offset=16
     global.get $~lib/memory/__stack_pointer
-    local.get $12
+    local.get $24
     i32.const 2
     i32.shl
     call $~lib/staticarray/StaticArray<i32>#constructor
-    local.tee $11
+    local.tee $8
     i32.store offset=20
-    f64.const 0
-    local.set $0
     i32.const 0
-    local.set $27
+    local.set $28
     loop $for-loop|3
-     local.get $25
      local.get $27
+     local.get $28
      i32.gt_s
      if
       block $__inlined_func$assembly/stats/outcomeOf$95 (result i32)
@@ -3652,37 +3651,37 @@
        local.tee $2
        i32.store
        local.get $2
-       local.get $21
-       local.get $25
-       i32.mul
+       local.get $22
        local.get $27
+       i32.mul
+       local.get $28
        i32.add
        call $~lib/staticarray/StaticArray<f64>#__get
-       local.set $4
+       local.set $3
        global.get $~lib/memory/__stack_pointer
        global.get $assembly/stats/realWealth
        local.tee $2
        i32.store
        local.get $2
-       local.get $27
+       local.get $28
        call $~lib/staticarray/StaticArray<f64>#__get
-       local.set $3
+       local.set $0
        i32.const 3
-       local.get $4
+       local.get $3
        f64.const 0
        f64.le
        br_if $__inlined_func$assembly/stats/outcomeOf$95
        drop
        i32.const 0
-       local.get $4
-       local.get $24
+       local.get $3
+       local.get $25
        f64.le
        br_if $__inlined_func$assembly/stats/outcomeOf$95
        drop
        i32.const 2
        i32.const 1
+       local.get $0
        local.get $3
-       local.get $4
        f64.lt
        select
       end
@@ -3701,10 +3700,10 @@
       i32.const 1
       i32.add
       call $~lib/staticarray/StaticArray<i32>#__set
-      local.get $4
-      local.get $24
+      local.get $3
+      local.get $25
       f64.sub
-      local.get $10
+      local.get $7
       f64.div
       f64.ceil
       i64.trunc_sat_f64_s
@@ -3712,26 +3711,26 @@
       i64.sub
       local.get $17
       i64.sub
-      local.tee $13
-      local.get $12
+      local.tee $9
+      local.get $24
       i64.extend_i32_s
       i64.lt_s
       if
        global.get $~lib/memory/__stack_pointer
-       local.get $11
+       local.get $8
        i32.store
        global.get $~lib/memory/__stack_pointer
-       local.get $11
+       local.get $8
        i32.store offset=12
-       local.get $11
-       local.get $13
+       local.get $8
+       local.get $9
        i32.wrap_i64
        local.get $2
-       local.get $12
+       local.get $24
        i32.mul
        i32.add
        local.tee $2
-       local.get $11
+       local.get $8
        local.get $2
        call $~lib/staticarray/StaticArray<i32>#__get
        i32.const 1
@@ -3739,21 +3738,24 @@
        call $~lib/staticarray/StaticArray<i32>#__set
       end
       global.get $~lib/memory/__stack_pointer
+      local.get $26
+      i32.store
+      global.get $~lib/memory/__stack_pointer
       global.get $assembly/stats/realWealth
       local.tee $2
-      i32.store
-      local.get $0
-      local.get $4
+      i32.store offset=12
+      local.get $26
+      local.get $28
+      local.get $3
       local.get $2
-      local.get $27
+      local.get $28
       call $~lib/staticarray/StaticArray<f64>#__get
       f64.sub
-      f64.add
-      local.set $0
-      local.get $27
+      call $~lib/staticarray/StaticArray<f64>#__set
+      local.get $28
       i32.const 1
       i32.add
-      local.set $27
+      local.set $28
       br $for-loop|3
      end
     end
@@ -3798,12 +3800,12 @@
     i32.add
     local.set $5
     global.get $~lib/memory/__stack_pointer
-    local.get $19
+    local.get $20
     i32.store offset=12
     local.get $2
     local.get $1
-    local.get $19
-    local.get $21
+    local.get $20
+    local.get $22
     call $~lib/staticarray/StaticArray<f64>#__get
     call $~lib/staticarray/StaticArray<f64>#__set
     global.get $~lib/memory/__stack_pointer
@@ -3814,16 +3816,19 @@
     i32.const 1
     i32.add
     local.set $1
+    global.get $~lib/memory/__stack_pointer
+    local.get $26
+    i32.store offset=12
     local.get $2
     local.get $5
-    local.get $0
-    local.get $23
-    f64.div
+    local.get $26
+    local.get $12
+    call $assembly/stats/selectValue
     call $~lib/staticarray/StaticArray<f64>#__set
     i32.const 0
-    local.set $27
+    local.set $28
     loop $for-loop|4
-     local.get $27
+     local.get $28
      i32.const 4
      i32.lt_s
      if
@@ -3842,25 +3847,25 @@
       local.get $5
       local.get $2
       local.get $6
-      local.get $27
+      local.get $28
       call $~lib/staticarray/StaticArray<i32>#__get
       f64.convert_i32_s
       call $~lib/staticarray/StaticArray<f64>#__set
-      local.get $27
+      local.get $28
       i32.const 1
       i32.add
-      local.set $27
+      local.set $28
       br $for-loop|4
      end
     end
     i32.const 0
-    local.set $26
+    local.set $6
     loop $for-loop|5
      global.get $~lib/memory/__stack_pointer
-     local.get $11
+     local.get $8
      i32.store
-     local.get $26
-     local.get $11
+     local.get $6
+     local.get $8
      i32.const 20
      i32.sub
      i32.load offset=16
@@ -3878,68 +3883,68 @@
       i32.add
       local.set $1
       global.get $~lib/memory/__stack_pointer
-      local.get $11
+      local.get $8
       i32.store offset=12
       local.get $5
       local.get $2
-      local.get $11
-      local.get $26
+      local.get $8
+      local.get $6
       call $~lib/staticarray/StaticArray<i32>#__get
       f64.convert_i32_s
       local.get $23
       f64.div
       call $~lib/staticarray/StaticArray<f64>#__set
-      local.get $26
+      local.get $6
       i32.const 1
       i32.add
-      local.set $26
+      local.set $6
       br $for-loop|5
      end
     end
     i32.const 0
-    local.set $26
+    local.set $6
     loop $for-loop|6
-     local.get $12
-     local.get $26
-     i32.gt_s
+     local.get $6
+     local.get $24
+     i32.lt_s
      if
       i32.const 0
-      local.set $27
-      i32.const 0
       local.set $28
+      i32.const 0
+      local.set $29
       loop $for-loop|7
-       local.get $28
+       local.get $29
        i32.const 4
        i32.lt_s
        if
         global.get $~lib/memory/__stack_pointer
-        local.get $11
+        local.get $8
         i32.store
-        local.get $11
-        local.get $12
-        local.get $28
+        local.get $8
+        local.get $24
+        local.get $29
         i32.mul
-        local.get $26
+        local.get $6
         i32.add
         call $~lib/staticarray/StaticArray<i32>#__get
-        local.get $27
-        i32.add
-        local.set $27
         local.get $28
-        i32.const 1
         i32.add
         local.set $28
+        local.get $29
+        i32.const 1
+        i32.add
+        local.set $29
         br $for-loop|7
        end
       end
-      local.get $16
-      local.get $27
-      local.get $16
-      local.get $27
+      local.get $15
+      local.get $28
+      local.get $15
+      local.get $28
       i32.gt_s
       select
-      local.set $16
-      local.get $21
+      local.set $15
+      local.get $22
       i32.eqz
       if
        global.get $~lib/memory/__stack_pointer
@@ -3947,30 +3952,30 @@
        local.tee $2
        i32.store
        local.get $2
-       local.get $26
+       local.get $6
        i32.const 5
        i32.add
-       local.get $27
+       local.get $28
        f64.convert_i32_s
        local.get $23
        f64.div
        call $~lib/staticarray/StaticArray<f64>#__set
       end
-      local.get $26
+      local.get $6
       i32.const 1
       i32.add
-      local.set $26
+      local.set $6
       br $for-loop|6
      end
     end
     i32.const 0
-    local.set $28
+    local.set $29
     loop $for-loop|8
-     local.get $8
-     local.get $28
+     local.get $16
+     local.get $29
      i32.gt_s
      if
-      local.get $28
+      local.get $29
       call $assembly/stats/deflator
       local.get $23
       f64.div
@@ -3985,15 +3990,15 @@
       i32.store offset=12
       local.get $5
       local.get $1
-      local.get $28
+      local.get $29
       i32.add
       local.get $2
-      local.get $21
-      local.get $15
+      local.get $22
+      local.get $14
       i32.const 1
       i32.add
       i32.mul
-      local.get $28
+      local.get $29
       i32.add
       i32.const 1
       i32.shl
@@ -4012,9 +4017,9 @@
       i32.store offset=12
       local.get $5
       local.get $1
-      local.get $8
+      local.get $16
       i32.add
-      local.get $28
+      local.get $29
       i32.add
       local.get $2
       local.get $6
@@ -4024,23 +4029,23 @@
       local.get $0
       f64.mul
       call $~lib/staticarray/StaticArray<f64>#__set
-      local.get $28
+      local.get $29
       i32.const 1
       i32.add
-      local.set $28
+      local.set $29
       br $for-loop|8
      end
     end
     local.get $1
-    local.get $8
+    local.get $16
     i32.const 1
     i32.shl
     i32.add
     local.set $1
-    local.get $21
+    local.get $22
     i32.const 1
     i32.add
-    local.set $21
+    local.set $22
     br $for-loop|2
    end
   end
@@ -4050,7 +4055,7 @@
   i32.store
   local.get $1
   i32.const 0
-  local.get $12
+  local.get $24
   f64.convert_i32_s
   call $~lib/staticarray/StaticArray<f64>#__set
   global.get $~lib/memory/__stack_pointer
@@ -4059,7 +4064,7 @@
   i32.store
   local.get $1
   i32.const 1
-  local.get $9
+  local.get $4
   call $~lib/staticarray/StaticArray<f64>#__set
   global.get $~lib/memory/__stack_pointer
   global.get $assembly/stats/outputBuffer
@@ -4067,7 +4072,7 @@
   i32.store
   local.get $1
   i32.const 2
-  local.get $10
+  local.get $7
   call $~lib/staticarray/StaticArray<f64>#__set
   global.get $~lib/memory/__stack_pointer
   global.get $assembly/stats/outputBuffer
@@ -4075,10 +4080,10 @@
   i32.store
   local.get $1
   i32.const 3
-  local.get $9
-  local.get $14
+  local.get $4
+  local.get $11
   f64.convert_i64_s
-  local.get $10
+  local.get $7
   f64.mul
   f64.add
   call $~lib/staticarray/StaticArray<f64>#__set
@@ -4088,7 +4093,7 @@
   i32.store
   local.get $1
   i32.const 4
-  local.get $16
+  local.get $15
   f64.convert_i32_s
   local.get $23
   f64.div
@@ -4097,7 +4102,7 @@
   i32.const 24
   i32.add
   global.set $~lib/memory/__stack_pointer
-  local.get $7
+  local.get $10
  )
  (func $~lib/staticarray/StaticArray<f64>#constructor (param $0 i32) (result i32)
   global.get $~lib/memory/__stack_pointer

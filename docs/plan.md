@@ -2,22 +2,19 @@
 
 Goal: **release `v1.0.0`, the first version built on the new premise,
 leveraged DCA, whose results keep the page's promise.** What the release
-needs is on `dev`, but for AH; what is left is AH, CI's run, your page
+needs is on `dev`, but for AI; what is left is AI, its CI run, your page
 checks and the merge. The page asks one question: given a margin account, a monthly
 budget and a horizon, how do the odds of ruin and of beating DCA change
 as more of each purchase is borrowed (`index.html:61-65`)? A **simulated
 market** is one made-up history of monthly market moves over the whole
 period, 360 of them at 30 years.
 
-State, checked 2026-12-30: `dev` at `ed90ef5` (dead code removed, #31),
-pushed (equal to `origin/dev`), 39 commits ahead of `origin/main` and
-none behind. CI's runs on `4b91663`, `630f0c9` and `ed90ef5` were all
-still queued: they are the first on `jsdom` 31.3.0 with the new
-`tests/helpers/loadApp.js`, which is unverified until one passes (the
-last local run, before that file changed, failed 59 of 135 tests). The
-release's pull request, #27, is open; its text doesn't name #31 yet.
-Uncommitted: AH, complete, and this plan; message in
-`temp/commit-message.txt`. J's three source files (the survival report,
+State, checked 2026-12-31: `dev` at `bb28846` (nominal wording, results
+under the slider, #33), pushed (equal to `origin/dev`), 40 commits ahead
+of `origin/main` and none behind. CI passed on it: the tests, and the
+benchmark on the release's pull request, #27, which is open. Uncommitted:
+AI, complete, its tests not run; this plan and the long-term plan;
+message in `temp/commit-message-AI.txt`. J's three source files (the survival report,
 Wu's and Hanson & Westman's PDFs) are no longer in `temp/`; what J uses
 of them is written out in J.
 
@@ -27,10 +24,10 @@ to 100 s at 50, depending on CI's machine
 
 ## Commits
 
-- **AH. Standard mode in nominal dollars, results under the slider**
-  (AH.1 to AH.5): written, uncommitted, untested; no issue yet (text in
-  `temp/gh/new-nominal.md`).
-- **Pull request `dev` into `main`, release `v1.0.0`**: #27, once AH is
+- **AI. Standard mode's inflation back to 3.5%**, as before `bb28846`
+  (#33): written, uncommitted, its tests not run. The texts of #33 and
+  #27 still say Standard mode is nominal: a `/gh` corrects both.
+- **Pull request `dev` into `main`, release `v1.0.0`**: #27, once AI is
   pushed, its checks pass and your page checks are done.
 
 After the release:
@@ -57,10 +54,9 @@ Nothing.
 
 ### Now
 
-- Commit and push AH.
-- Type `/gh`: AH's issue is opened (`temp/gh/new-nominal.md`); #27's text
-  gets the lines closing it and #31 (`temp/gh/pr-release.md`); #30 and
-  #31 get a correction (`temp/gh/30.md`, `temp/gh/31.md`).
+- Type `/gh` to open the retirement income issue, drafted in
+  `temp/gh/issue-retirement-income.md`; its number then goes in
+  [the long-term plan](long_term_plan.md), project 5.
 - Wait for #27's two CI jobs. A failure is the next fix, before the
   release.
 - In `.claude/agent-profile.json`, which only you may write, replace
@@ -71,10 +67,9 @@ Nothing.
 Checks of what has landed, on the page (`npm run dev`), before the
 release; tell me which fail:
 
-- After AH: in Standard mode, nothing before or in the results says
-  "real" or "today's purchasing power" of an amount; in Custom mode,
-  Inflation at 3.5 brings those words back, and Standard mode removes
-  them again. The outcome cards are under the slider, and the slider
+- Today's dollars (AI, #33): in Standard mode, Inflation reads 3.5 and
+  the results say "real"; in Custom mode, Inflation at 0 gives nominal
+  wording, and Standard mode brings 3.5 back. The outcome cards are under the slider, and the slider
   doesn't jump as it moves.
 - The borrowing rate (#30): under Standard Mode Assumptions, the line
   reads "Prime rate 6% plus lender spread 1% equals 7% annual cost".
@@ -126,11 +121,6 @@ release; tell me which fail:
 | Count | The release keeps 200,000 markets per Calculate. | [x] | Your answer: keep it. You gave it on a figure of 35 s at 30 years; other CI runs of the same code took up to 61 s (above). Lowering it is one line of `config.js` (`SIMULATION_COUNT`); the wait scales with it. | |
 | Scope | The release holds what is on `dev`; AC, H, J, D and I come after it. | [x] | Your instructions: only the critical path goes in a release. J.1's bug (crash risk counted twice) is in the live v0.3.0 too, so releasing without it makes nothing worse. | |
 | Version | The release is `v1.0.0`, not `v0.4.0`. | [x] | The simulator now tests a different strategy (borrowing a share of each purchase, instead of holding the portfolio at a set LTV), so its results can't be compared with 0.x's. J, after the release, moves every number on the page again, so the release text keeps its Known limitation. | |
-| AH.1 | Standard mode's inflation is 0%: deposits stay at the same dollar amount and results are nominal. | [x] | Your instruction. Custom mode keeps the input. | |
-| AH.2 | One JS value, the inflation rate, picks the nominal or the real wording. | [x] | Your instruction: 0 gives nominal. | |
-| AH.3 | The nominal wording of each line, as drafted in AH in full. | [x] | Your answer: approved, all four parts (cards and summary, charts, Outputs and inputs, methodology). Your sentences stay for an inflation rate above 0%. | |
-| AH.4 | The outcome cards and the summary text go under the LTV slider. | [x] | Your instruction. Too small for an issue of its own, so it lands with AH. | |
-| AH.5 | Tests and docs of AH. | [x] | Follows from AH.1 to AH.4. | |
 | AC.1 | The results' impact line gives the median of each market's difference, leveraged minus plain DCA, instead of the difference of the two medians. | [x] | Your answer: build both. It is the one leverage figure on the page that isn't worked out market by market. The line says today that it compares two medians, so it isn't false and needn't hold the release. The wording is in AC in full. | |
 | AC.2 | A chart of each market's difference, leveraged minus plain DCA, with $0 marked. | [x] | Your answer: build both. The histogram can't show which leveraged run goes with which plain DCA run; this chart shows only that. | |
 | J.4 | Wu's fitted jumps as the Standard mode's Merton defaults (J4-A): λ 0.2029, μ −0.0560, σ 0.0886. | [x] | Your answer. H moves before J. | |
@@ -150,107 +140,12 @@ release; tell me which fail:
 
 ## The items in full
 
-### AH. Standard mode in nominal dollars, results under the slider (AH.1 to AH.5)
-
-**Nothing crashes at 0%, read at `ed90ef5`, not run:** the deposits are
-`budget × 1^(t/12)` (`scripts/simulationOrchestrator.js:91`), the
-deflator is 1 (`assembly/stats.ts:73`), and the input check refuses only
-blank and negative values (`scripts/calculatorHandler.js:573`). No
-`assembly/` change, so no WASM rebuild. No existing test pins the 3.5
-default: `modeToggle.test.js:47` and `pipeline.bench.js:68` read it from
-`config.js`, the rest pass their own rate. What would break is the
-wording, which would call nominal amounts real.
-
-**The odds change, and not only the labels.** Today the $500 grows 3.5% a
-year and results are deflated; at 0% it stays $500 and nothing is
-deflated. The deposits shown stay $190,000.
-
-- Ruin falls and survival rises: a run has to end above what went in, no
-  longer above it plus 30 years of inflation. A run that keeps its
-  dollars but loses purchasing power stops being Ruin.
-- Wealth figures rise. In a market returning exactly 7% a year, plain
-  DCA ends at about $661,000 nominal, where the page shows about
-  $336,000 today (modelled; my arithmetic, $10,000 + $500 a month, 30
-  years). The $661,000 is worth about $235,000 of today's dollars at
-  3.5% inflation.
-- The return, volatility and loan rate are nominal already, so the model
-  is consistent at 0%.
-
-**Diagram AH1, what picks the wording:**
-
-```mermaid
-flowchart LR
-    M["setMode, or typing in<br/>the inflation input"] --> I["the input's rate"]
-    I --> P["page text: Outputs, tooltips,<br/>methodology"]
-    R["the finished run's rate<br/>(loanDetails.inflationRate)"] --> C["cards, summary, both charts"]
-    P --> Q{"rate > 0?"}
-    C --> Q
-    Q -- no --> N["nominal wording"]
-    Q -- yes --> E["real wording (today's sentences)"]
-```
-
-The results read the run's own rate, so typing a new one doesn't relabel
-results already drawn.
-
-- AH.1 `config.js:41`: `INFLATION_RATE: 0`.
-- AH.2 `scripts/copywritingHelper.js`: one helper returns the nominal or
-  the real set of texts for a rate; `getOutcomeDescription` and
-  `getStrategySummaryNarrative` take the rate, nominal by default.
-  `scripts/calculatorHandler.js`: `setMode` and an `input` listener on
-  `inflationRate` fill the page text; `updateSummary`,
-  `renderHistogram` and `renderSecuritiesDebtChart` read
-  `loanDetails.inflationRate`. `index.html`: the lines below get ids.
-- AH.3 The wording at 0%. Above 0%, each line reads as it does today.
-
-  | Where | Before | At 0% |
-  | --- | --- | --- |
-  | Outputs, Survival (`index.html:77`) | "… strictly above total real deposits, shown beside plain DCA's. Deposits escalate with inflation (the monthly budget is entered in today's dollars), and all wealth values are expressed in today's purchasing power." | "… strictly above total deposits, shown beside plain DCA's. The monthly deposit stays the same for the whole period, and all amounts are nominal: not adjusted for inflation." |
-  | Outputs, Wealth (`:78`) | "Final real wealth of every scenario, … with the same real monthly budget." | "Final wealth of every scenario, … with the same monthly budget." |
-  | Budget label (`:212`) | "Inflation-Adjusted Monthly Budget ($)" | "Monthly Budget ($)" |
-  | Budget tooltip (`:214`) | "Monthly investment budget, entered in today's purchasing power. The simulator automatically escalates …" | "Monthly investment budget. The simulator deposits the same amount every month." |
-  | Initial Deposit tooltip (`:222`) | "Starting capital injected at the start, in today's purchasing power. …" | "Starting capital injected at the start. …" |
-  | Method, Deposit (`:363`) | "… Deposits escalate with the inflation rate so that the real monthly contribution remains constant in today's dollars." | "… The deposit is the same amount every month." |
-  | Step 4 heading (`:417`) | "Calculate Real Wealth (Inflation-Adjusted)" | "Calculate Final Wealth" |
-  | Step 4 text (`:419`) | "For each scenario, final net worth (securities − debt) converts to inflation-adjusted dollars …" | "For each scenario, final wealth is the final net worth (securities − debt), in nominal dollars." |
-  | Step 4 formula (`:423`) | "Real Wealth = Nominal Net Worth / (1 + Inflation Rate)^Years" | "Final Wealth = Securities − Debt" |
-  | Step 4 comparison (`:427`) | "The monthly budget input represents a constant real contribution: … real wealth against these real deposits." | "Total deposits equal the initial equity plus the monthly budget multiplied by the number of months. All survival, ruin, and outperformance comparisons use final wealth against these deposits." |
-  | Ruin card | "Ended with real net worth above zero but at or below total real deposits (lost money in real terms)." | "Ended with net worth above zero but at or below total deposits (lost money)." |
-  | Sucker and Profit cards | "Ended above total real deposits, …" | "Ended above total deposits, …" |
-  | Summary | "a median real wealth of" | "a median wealth of" |
-  | Histogram title and axis | "Final Real Wealth …"; "Final Real Wealth (Today's Purchasing Power), …" | "Final Nominal Wealth …"; "Final Nominal Wealth (Not Adjusted for Inflation), …" |
-  | Averages chart | "Real Deposits"; "Real value ($)" | "Deposits"; "Nominal value ($)" |
-
-  Three lines get one text, true at any rate:
-
-  | Where | Before | After |
-  | --- | --- | --- |
-  | Inflation tooltip (`:282`) | "Starting inflation assumption for the model. Deposits escalate with this rate each month so the real monthly contribution stays constant, and future models …" | "Starting inflation assumption for the model. At 0%, deposits stay the same and results are nominal. Above 0%, deposits escalate with this rate each month so the real monthly contribution stays constant, and results are in today's purchasing power. Future models may allow inflation to vary stochastically over time." |
-  | Standard assumptions (`:452`) | "0% per year — Long-term U.S. average. Deposits grow with inflation …" (what it would say) | "0% per year — Deposits stay the same amount, and results are nominal." |
-  | Real vs. Nominal (`:514`) | "… This calculator converts all results to current purchasing power using the specified inflation rate, and escalates deposits …" | "… Standard Mode shows nominal results. With an inflation rate above 0% in Custom Mode, this calculator converts all results to current purchasing power using that rate, and escalates deposits …" (the rest unchanged) |
-
-  WBS (brandbook §1.3): the step is from a conversion the reader has to
-  trust to amounts read as they are (§1.3.1); product page (§1.3.2);
-  every claim is a definition or what the code does (§6.2, 1-D); no
-  "you", no instruction (§5.3.4). "Nominal" is defined in Outputs, where
-  it is first used (§5.3.5). The page is read through from the top when
-  the lines are written.
-- AH.4 `index.html:293`: `#dynamicSummary` moves to after
-  `.slider-container` (`:295-309`), before the charts. No CSS change:
-  both boxes share one rule (`styles.css:580-588`).
-- AH.5 Tests, `tests/unit/copywritingHelpers.test.js`: at 0% no result
-  text calls an amount real, above 0% it does; a rate typed after a run
-  leaves its results' labels alone; Standard mode resets the page text;
-  the summary sits between the slider and the charts. Docs:
-  `docs/DataFlow.md` (Schedule Optimization, stats.wasm: the default is
-  0%, where real and nominal are the same).
-
 ### AE. Why the defaults show no 💀 (evidence for the 💀 page check)
 
 Scope: Standard mode at its defaults (`config.js`: margin call at 60%
 LTV, highest purchasing LTV 40%, borrowing at 7% nominal, growth 12.64%,
 volatility 13.75%, the 1/96 jump of −15% to −30%), checked at `ffd0172`.
-Inflation plays no part in points 1 to 3; AH's flat $500 makes point 4's
-deposits smaller in later years, not zero.
+Inflation plays no part in points 1 to 3.
 
 From the code:
 
@@ -394,7 +289,7 @@ the jump factor on top (`sim_gbm_merton_const_const`). With the defaults 12.64% 
 13.75% (`config.js`) the whole model's expected return is about
 10.3% and its volatility about 16.6%, annual, nominal (modelled:
 arithmetic on the code's parameters, not simulated).
-Plain DCA's 94% survival, at 3.5% inflation, before AH, comes from these
+Plain DCA's 94% survival, at 3.5% inflation, comes from these
 numbers (a modelled figure, the page's own run).
 
 **Where 12.64% and 13.75% come from, read 2026-12-11**

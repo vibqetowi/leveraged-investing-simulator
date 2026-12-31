@@ -38,7 +38,7 @@ const STANDARD_MODE_DEFAULTS = {
         ltvModel: 'constant'
     },
     PERIOD_YEARS: 30,
-    INFLATION_RATE: 0,        // Nominal: deposits stay the same amount, results aren't deflated (%)
+    INFLATION_RATE: 3.5,      // Long-term inflation expectation (%): deposits grow with it, results are in today's dollars
     PRIME_RATE: 6.0,          // Benchmark prime rate (%)
     SPREAD_RATE: 1.0,         // Lender spread above prime (%)
     INTEREST_RATE: 7.0,       // Effective borrowing rate = prime + spread (%)

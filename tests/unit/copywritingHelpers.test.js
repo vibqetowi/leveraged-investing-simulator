@@ -60,13 +60,14 @@ describe('CopywritingHelpers', () => {
         expect(document.getElementById('outcome-definitions').children).toHaveLength(3);
     });
 
-    // Outputs and the result cards share one definition per outcome (getOutcomeDescription).
+    // Outputs and the result cards share one definition per outcome (getOutcomeDescription). The
+    // page opens in Standard mode, at 3.5% inflation.
     it.each(['ruin', 'sucker', 'profit'])('fills Outputs\' %s definition from the outcome helpers', (type) => {
+        const description = window.CopywritingHelpers.getOutcomeDescription(type, 3.5);
         expect(document.getElementById(`outcome-label-${type}`).textContent)
             .toBe(`${window.CopywritingHelpers.getOutcomeLabel(type)}:`);
-        expect(document.getElementById(`outcome-${type}`).textContent)
-            .toBe(window.CopywritingHelpers.getOutcomeDescription(type));
-        expect(window.CopywritingHelpers.getOutcomeDescription(type)).not.toBe('');
+        expect(document.getElementById(`outcome-${type}`).textContent).toBe(description);
+        expect(description).not.toBe('');
     });
 
     it('includes the raw error message in the simulation error copy', () => {
@@ -140,7 +141,7 @@ describe('CopywritingHelpers', () => {
         expect(getAmountTexts(rate)).toBe(isReal ? getAmountTexts(1) : getAmountTexts(0));
     });
 
-    it('fills the page\'s texts about amounts from the inflation input, nominal in Standard mode', () => {
+    it('fills the page\'s texts about amounts from the inflation input, real in Standard mode', () => {
         const { getAmountTexts, getOutcomeLabel } = window.CopywritingHelpers;
         const input = document.getElementById('inflationRate');
         const expectTexts = (rate) => {
@@ -152,18 +153,18 @@ describe('CopywritingHelpers', () => {
                 expect(document.getElementById(`outcome-${type}`).textContent, getOutcomeLabel(type)).toBe(text);
             });
         };
-        expect(input.value).toBe('0');
-        expectTexts(0);
-
-        document.getElementById('customMode').click();
-        expectTexts(0);
-        input.value = '3.5';
-        input.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(input.value).toBe('3.5');
         expectTexts(0.035);
 
-        document.getElementById('standardMode').click();
-        expect(input.value).toBe('0');
+        document.getElementById('customMode').click();
+        expectTexts(0.035);
+        input.value = '0';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
         expectTexts(0);
+
+        document.getElementById('standardMode').click();
+        expect(input.value).toBe('3.5');
+        expectTexts(0.035);
     });
 
     // The run's own rate decides, whatever the input says since.

@@ -444,7 +444,7 @@
             <li><strong>Market Growth (Diffusion Drift):</strong> <span id="growth-assumptions"></span> per year — The diffusion-component drift from calibrated S&amp;P 500 jump-diffusion models (~12.6% annually in empirical fits). Because the Merton overlay carries the crash component separately, this drift is higher than the ~10% realized total return; the two together net out to historical expectations. See the jump-diffusion calibration reference below.</li>
             <li><strong>Volatility:</strong> <span id="volatility-assumptions"></span> per year — Diffusion-component volatility consistent with the same jump-diffusion calibration; it captures routine monthly fluctuation, while the jump overlay carries the crash risk separately. Annual returns distribute around the mean with this volatility, capturing observed market cycle behavior.</li>
             <li><strong>Margin Call Threshold:</strong> <span id="margin-assumptions"></span> LTV — This is what Wealthsimple uses.</li>
-            <li><strong>Inflation:</strong> <span id="inflation-assumptions"></span> per year — Deposits stay the same amount, and results are nominal.</li>
+            <li><strong>Inflation:</strong> <span id="inflation-assumptions"></span> per year — Long-term U.S. average. Deposits grow with inflation so contributions remain constant in today's purchasing power. All final wealth converts to today's purchasing power using this rate.</li>
             <li><strong>Black Swan Frequency:</strong> 1/96 per month — Approximates the expectation of a 15-30% drop every 8 years.</li>
             <li><strong>Cash Earnings:</strong> 0% — Idle cash earns no return. Conservative assumption that overstates opportunity cost and allows reduction of state variables.</li>
         </ul>
@@ -506,7 +506,7 @@
         </div>
         
         <div class="reference" id="reference-inflation">
-            <strong><a href="https://www.investopedia.com/terms/r/realinterestrate.asp" target="_blank">Real vs. Nominal Returns</a>:</strong> Future dollars have different purchasing power than current dollars. Standard Mode shows nominal results. With an inflation rate above 0% in Custom Mode, this calculator converts all results to current purchasing power using that rate, and escalates deposits with the same rate so contributions remain constant in real terms. See also <a href="https://www.khanacademy.org/economics-finance-domain/macroeconomics/aggregate-demand-supply/inflation-tutorial/v/inflation-and-real-return" target="_blank">Khan Academy</a> for a plain-language explanation.
+            <strong><a href="https://www.investopedia.com/terms/r/realinterestrate.asp" target="_blank">Real vs. Nominal Returns</a>:</strong> Future dollars have different purchasing power than current dollars. This calculator converts all results to current purchasing power using the specified inflation rate, and escalates deposits with the same rate so contributions remain constant in real terms. See also <a href="https://www.khanacademy.org/economics-finance-domain/macroeconomics/aggregate-demand-supply/inflation-tutorial/v/inflation-and-real-return" target="_blank">Khan Academy</a> for a plain-language explanation.
         </div>
 
         <div class="reference">

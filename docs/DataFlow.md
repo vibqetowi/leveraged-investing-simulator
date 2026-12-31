@@ -115,8 +115,9 @@ for (let t = 0; t < nMonths; t++) {
 }
 ```
 
-Inflation is 0% by default (`STANDARD_MODE_DEFAULTS.INFLATION_RATE`,
-`config.js`), and Custom mode can change it. At 0% every deposit is the
+Inflation is 3.5% by default (`STANDARD_MODE_DEFAULTS.INFLATION_RATE`,
+`config.js`), and Custom mode can change it. Above 0%, deposits grow with
+it and results are in today's dollars. At 0% every deposit is the
 budget and nothing is deflated, so "real" below and in stats.wasm is the
 same as nominal, and the page calls its amounts nominal. The page's text
 follows the inflation input; a run's results are labelled by the rate they

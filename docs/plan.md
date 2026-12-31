@@ -1,20 +1,18 @@
 # Plan
 
-Goal: **release `v1.0.0`, the first version built on the new premise,
-leveraged DCA, whose results keep the page's promise.** What the release
-needs is on `dev`, but for AI; what is left is AI, its CI run, your page
-checks and the merge. The page asks one question: given a margin account, a monthly
+Goal: **after release `v1.0.0`, make the results compare leveraged and
+plain DCA market by market (AC), then stop counting crash risk twice (H,
+then J).** The page asks one question: given a margin account, a monthly
 budget and a horizon, how do the odds of ruin and of beating DCA change
 as more of each purchase is borrowed (`index.html:61-65`)? A **simulated
 market** is one made-up history of monthly market moves over the whole
 period, 360 of them at 30 years.
 
-State, checked 2026-12-31: `dev` at `bb28846` (nominal wording, results
-under the slider, #33), pushed (equal to `origin/dev`), 40 commits ahead
-of `origin/main` and none behind. CI passed on it: the tests, and the
-benchmark on the release's pull request, #27, which is open. Uncommitted:
-AI, complete, its tests not run; this plan and the long-term plan;
-message in `temp/commit-message-AI.txt`. J's three source files (the survival report,
+State, checked 2026-12-31: #27 is merged into `main` (`b17f45d`), its
+tests passed there, and `v1.0.0` isn't tagged yet. `dev` is at `eee9530`,
+equal to `origin/dev`, with the same files as `main` and one commit
+behind it, the merge. Uncommitted: this plan and the long-term plan; message in
+`temp/commit-message.txt`. J's three source files (the survival report,
 Wu's and Hanson & Westman's PDFs) are no longer in `temp/`; what J uses
 of them is written out in J.
 
@@ -24,17 +22,9 @@ to 100 s at 50, depending on CI's machine
 
 ## Commits
 
-- **AI. Standard mode's inflation back to 3.5%**, as before `bb28846`
-  (#33): written, uncommitted, its tests not run. The texts of #33 and
-  #27 still say Standard mode is nominal: a `/gh` corrects both.
-- **Pull request `dev` into `main`, release `v1.0.0`**: #27, once AI is
-  pushed, its checks pass and your page checks are done.
-
-After the release:
-
 - **AC. Leveraged minus plain DCA, market by market** (AC.1, AC.2), #29:
-  signed off. AC.2's chart title and Outputs line come
-  for your sign-off before its `/go`.
+  next, waiting for `/go AC`; its two lines of copy (AC.2.1, AC.2.2)
+  await sign-off.
 - **H. Merton inputs reach the engine** (H.1 to H.3, H.5), #18: signed
   off, H.3's copy included. Before J (J4-A: J's defaults are Merton
   inputs).
@@ -48,26 +38,26 @@ After the release:
 
 ## Awaiting sign-off
 
-Nothing.
+| # | Item | Sign off | Recommendation & explanation | Comments |
+| --- | --- | --- | --- | --- |
+| AC.2.1 | The new chart's title: "Leveraged Minus Plain DCA, in the Same Simulated Market". | [ ] | It says what is subtracted from what, and that each pair shares a market. You ticked it, but said you don't remember what AC is: it stays open until you confirm, now that it is explained. | |
+| AC.2.2 | The Outputs line: "**Difference from plain DCA:** Final wealth of each leveraged scenario minus plain DCA's in the same simulated market, with $0 marked. Above $0, leverage added wealth; below it, leverage cost wealth." | [ ] | It announces the chart where Outputs lists the others. A definition, true at any inflation rate. Open for the same reason as AC.2.1. | |
 
 ## Your steps
 
 ### Now
 
-- Type `/gh` to open the retirement income issue, drafted in
-  `temp/gh/issue-retirement-income.md`; its number then goes in
-  [the long-term plan](long_term_plan.md), project 5.
-- Wait for #27's two CI jobs. A failure is the next fix, before the
-  release.
+- Bring `dev` up to `main`, commit the docs and push:
+  `git merge --ff-only origin/main` on `dev`.
+- Tag `v1.0.0` on `b17f45d`: its tests and its deploy passed.
 - In `.claude/agent-profile.json`, which only you may write, replace
   `commands` and `interpreters`, which the hooks no longer read, with
   `"checks": ["npm test"]`. A `/test` then runs the suite; today it has
   nothing to run.
 
-Checks of what has landed, on the page (`npm run dev`), before the
-release; tell me which fail:
+Checks of what was released, on the live page; tell me which fail:
 
-- Today's dollars (AI, #33): in Standard mode, Inflation reads 3.5 and
+- Today's dollars (#33): in Standard mode, Inflation reads 3.5 and
   the results say "real"; in Custom mode, Inflation at 0 gives nominal
   wording, and Standard mode brings 3.5 back. The outcome cards are under the slider, and the slider
   doesn't jump as it moves.
@@ -93,25 +83,15 @@ release; tell me which fail:
   mode an Initial Deposit below it gives every level the same results
   as 0% until net worth reaches it.
 
-### Release `v1.0.0`, after the page checks
+### After the deploy
 
-- Merge #27 with a merge commit, once both its jobs pass. `main`'s Tests
-  fail today (`GARCH_PARAMS_DEFAULTS is not defined`, run of 2026-12-21,
-  the same failure as on 2026-11-09): #4's fix, on `dev`, reaches `main`
-  with the merge. After the merge, check in Actions that "Deploy Jekyll
-  …" ran after Tests on `main`, then tag `v1.0.0`. `package.json`
-  already says 1.0.0.
-
-### After the release
-
-- Download the `performance-report` artifact of the release's pull
-  request and copy its JSON files into `tests/perf/baseline/`. They
+- Once its `performance` job ends, download the `performance-report`
+  artifact of #27's last run (52992167306) and copy its JSON files into `tests/perf/baseline/`. They
   land with the next commit. A difference of up to about 2 times against
   them can be the machine's alone ([gap audit](gap-audit.md), 3).
-- After the deploy, `/tests/helpers/loadApp.js` and `/CLAUDE.md` on the
+- `/tests/helpers/loadApp.js` and `/CLAUDE.md` on the
   live site answer 404 (#31: `_config.yml` leaves them out).
-- `/go AC`, once its wording is signed off, then H, with `npm run asbuild` after each of the
-  last two (AC changes `assembly/stats.ts`, H
+- `/go AC`, then `/go H`, with `npm run asbuild` after each (AC changes `assembly/stats.ts`, H
   `assembly/math.ts`; the tests load the committed `build/`).
 
 ## Signed off

@@ -344,7 +344,6 @@ function updateSummary(strategyIndex) {
 
     const summaryBox = document.getElementById('dynamicSummary');
     const medianRealWealth = strategy.medianWealth ?? 0;
-    const survivalRate = strategy.survivalRate ?? 0;
 
     // Plain DCA in the levels' own markets (simulationOrchestrator.js readResults):
     // every level's figures are shown beside these.
@@ -364,20 +363,23 @@ function updateSummary(strategyIndex) {
     // Leveraged Strategy (>0% LTV) Summary
     // Use pre-calculated trinary statistics from orchestrator results
     const trinaryStats = strategy.trinaryStats;
-    // The impact line compares medians: the strategy's against plain DCA's on the same paths.
-    const benchmarkMedian = plainDca?.medianWealth ?? medianRealWealth;
-    const delta = medianRealWealth - benchmarkMedian;
     const totalDeposits = strategy.totalDeposits ?? 0;
     const inflationRate = simulationResults.loanDetails.inflationRate;
 
     // Get narrative text from copywriting helpers
-    const narrative = CopywritingHelpers.getStrategySummaryNarrative(strategy.targetLTV ?? 0, survivalRate, medianRealWealth, benchmarkMedian, delta, totalDeposits, inflationRate);
+    const narrative = CopywritingHelpers.getStrategySummaryNarrative(strategy.targetLTV ?? 0, medianRealWealth, strategy.differences.mean, totalDeposits, inflationRate);
+
+    // An outcome's average difference from plain DCA; one with no run has none.
+    const averageDifference = (type) => (trinaryStats[`${type}Percent`] > 0
+        ? `<div class="outcome-average">${CopywritingHelpers.getAverageDifference(strategy.differences.outcomeMeans[type])}</div>`
+        : '');
 
     // One card per outcome, worst first; 💀's only for a level that has 💀 outcomes.
     const outcomeCard = (type, comparisonHtml = '') => `
             <div class="outcome-card outcome-card-${type}">
                 <div class="outcome-percent outcome-percent-${type}">${trinaryStats[`${type}Percent`].toFixed(1)}%</div>
                 ${comparisonHtml}
+                ${averageDifference(type)}
                 <div class="outcome-label">${CopywritingHelpers.getOutcomeLabel(type)}</div>
                 <div class="outcome-description">${CopywritingHelpers.getOutcomeDescription(type, inflationRate)}</div>
             </div>`;
@@ -502,7 +504,7 @@ function displayResults(results) {
     // Then render histogram with proper sizing
     console.log('[DisplayResults] Rendering histogram for strategy index:', targetIndex);
     renderHistogram(targetIndex);
-    
+    renderDifferenceChart(targetIndex);
     renderSecuritiesDebtChart(targetIndex);
 }
 
@@ -513,6 +515,7 @@ function handleSliderChange(event) {
     const strategyIndex = parseInt(event.target.value);
     updateSliderPills(strategyIndex);
     renderHistogram(strategyIndex);
+    renderDifferenceChart(strategyIndex);
     renderSecuritiesDebtChart(strategyIndex);
     updateSummary(strategyIndex);
 }
@@ -756,6 +759,43 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
+// The stylesheet's properties each outcome is drawn with, in stacking order, worst first.
+const OUTCOME_BARS = {
+    skull: { color: '--md-chart-skull' },
+    ruin: { color: '--md-error', opacity: '--md-chart-ruin-opacity' },
+    sucker: { color: '--md-warning-border', opacity: '--md-chart-outcome-opacity' },
+    profit: { color: '--md-success', opacity: '--md-chart-outcome-opacity' }
+};
+
+function getStyleProperty(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function getBinCentres({ numBins, binStart, binWidth }) {
+    return Array.from({ length: numBins }, (_, bin) => binStart + (bin + 0.5) * binWidth);
+}
+
+// One outcome's shares as bars over stats.wasm's bins ({ numBins, binStart, binWidth, shares }).
+function getOutcomeBar(bins, outcome, name = CopywritingHelpers.getOutcomeLabel(outcome), color = OUTCOME_BARS[outcome].color) {
+    const { opacity } = OUTCOME_BARS[outcome];
+    return {
+        x: getBinCentres(bins),
+        y: bins.shares[outcome],
+        type: 'bar',
+        name,
+        opacity: opacity ? Number(getStyleProperty(opacity)) : 1,
+        marker: { color: getStyleProperty(color) },
+        width: bins.binWidth
+    };
+}
+
+// A leveraged level's outcomes, stacked; 💀, in black, only for a level that has 💀 outcomes.
+function getOutcomeBars(strategy, bins) {
+    return Object.keys(OUTCOME_BARS)
+        .filter((outcome) => outcome !== 'skull' || hasSkullOutcomes(strategy))
+        .map((outcome) => getOutcomeBar(bins, outcome));
+}
+
 // stats.wasm bins and classifies (strategy.histogram: each outcome's share of all runs per
 // bin, and plain DCA's, on one set of bins for every level); the chart draws its arrays as they are.
 function renderHistogram(strategyIndex) {
@@ -764,40 +804,26 @@ function renderHistogram(strategyIndex) {
     if (!strategy?.histogram) return;
 
     const isBaseline = strategyIndex === 0 || Number(strategy.targetLTV ?? 0) === 0;
-    const styles = getComputedStyle(document.documentElement);
-    const chartColors = {
-        ruin: styles.getPropertyValue('--md-error').trim(),
-        sucker: styles.getPropertyValue('--md-warning-border').trim(),
-        profit: styles.getPropertyValue('--md-success').trim(),
-        skull: styles.getPropertyValue('--md-chart-skull').trim(),
-        dcaSurvival: styles.getPropertyValue('--md-chart-dca-survival').trim(),
-        dcaOverlay: styles.getPropertyValue('--md-chart-dca-overlay').trim()
-    };
-    const ruinOpacity = Number(styles.getPropertyValue('--md-chart-ruin-opacity').trim());
-    const outcomeOpacity = Number(styles.getPropertyValue('--md-chart-outcome-opacity').trim());
-
-    const { numBins, binStart, binWidth, viewEnd, tallestShare, shares, dcaShares } = strategy.histogram;
-    const binCentres = Array.from({ length: numBins }, (_, bin) => binStart + (bin + 0.5) * binWidth);
-    const bar = (y, name, opacity, color) => ({
-        x: binCentres, y, type: 'bar', name, opacity, marker: { color }, width: binWidth
-    });
+    const { histogram } = strategy;
+    const { binStart, viewEnd, tallestShare, dcaShares } = histogram;
 
     const traces = isBaseline
         // Plain DCA can't beat itself: stats calls its survivors Sucker, shown as above deposits.
         ? [
-            bar(shares.ruin, 'DCA below deposits', ruinOpacity, chartColors.ruin),
-            bar(shares.sucker, 'DCA above deposits', outcomeOpacity, chartColors.dcaSurvival)
+            getOutcomeBar(histogram, 'ruin', 'DCA below deposits'),
+            getOutcomeBar(histogram, 'sucker', 'DCA above deposits', '--md-chart-dca-survival')
         ]
         : [
-            // 💀, in black, only for a level that has 💀 outcomes.
-            ...(hasSkullOutcomes(strategy)
-                ? [bar(shares.skull, CopywritingHelpers.getOutcomeLabel('skull'), 1, chartColors.skull)]
-                : []),
-            bar(shares.ruin, CopywritingHelpers.getOutcomeLabel('ruin'), ruinOpacity, chartColors.ruin),
-            bar(shares.sucker, CopywritingHelpers.getOutcomeLabel('sucker'), outcomeOpacity, chartColors.sucker),
-            bar(shares.profit, CopywritingHelpers.getOutcomeLabel('profit'), outcomeOpacity, chartColors.profit),
+            ...getOutcomeBars(strategy, histogram),
             // Plain DCA on the same paths, an outline over the stacked bars.
-            { x: binCentres, y: dcaShares, type: 'scatter', mode: 'lines', name: 'DCA Benchmark', line: { shape: 'hvh', color: chartColors.dcaOverlay, width: 2 } }
+            {
+                x: getBinCentres(histogram),
+                y: dcaShares,
+                type: 'scatter',
+                mode: 'lines',
+                name: 'DCA Benchmark',
+                line: { shape: 'hvh', color: getStyleProperty('--md-chart-dca-overlay'), width: 2 }
+            }
         ];
 
     const resultTexts = CopywritingHelpers.getAmountTexts(simulationResults.loanDetails.inflationRate).results;
@@ -814,6 +840,47 @@ function renderHistogram(strategyIndex) {
             range: [binStart, viewEnd]
         },
         yaxis: { title: 'Probability', tickformat: '.1%', range: [0, tallestShare * 1.05], fixedrange: true },
+        margin: { t: 64, b: 72, l: 72, r: 24 },
+        autosize: true
+    }, { responsive: true, displaylogo: false });
+}
+
+// Each run's final wealth minus plain DCA's in the same market (strategy.differences, binned by
+// stats.wasm with an edge at $0). Plain DCA has none: the chart is absent at 0%.
+function renderDifferenceChart(strategyIndex) {
+    if (!simulationResults || typeof Plotly === 'undefined') return;
+    const strategy = simulationResults.strategies[strategyIndex];
+    if (!strategy) return;
+
+    const isBaseline = strategyIndex === 0 || Number(strategy.targetLTV ?? 0) === 0;
+    // Shown before it is drawn: Plotly measures the div.
+    document.getElementById('differenceChart').hidden = isBaseline;
+    if (isBaseline) return;
+
+    const { differences } = strategy;
+    const resultTexts = CopywritingHelpers.getAmountTexts(simulationResults.loanDetails.inflationRate).results;
+    return Plotly.react('differenceChart', getOutcomeBars(strategy, differences), {
+        title: CopywritingHelpers.getDifferenceChartTitle(),
+        barmode: 'stack',
+        bargap: 0,
+        // The differences spread with leverage, so each level has its own bins, view and scale.
+        dragmode: 'pan',
+        xaxis: {
+            title: `${resultTexts.differenceAxis}, drag sideways to scroll`,
+            tickformat: '$,.0f',
+            range: [differences.viewStart, differences.viewEnd]
+        },
+        yaxis: { title: 'Probability', tickformat: '.1%', fixedrange: true },
+        // $0, over the bars: leverage added wealth to its right and cost wealth to its left.
+        shapes: [{
+            type: 'line',
+            x0: 0,
+            x1: 0,
+            yref: 'paper',
+            y0: 0,
+            y1: 1,
+            line: { color: getStyleProperty('--md-text-primary'), width: 2, dash: 'dash' }
+        }],
         margin: { t: 64, b: 72, l: 72, r: 24 },
         autosize: true
     }, { responsive: true, displaylogo: false });

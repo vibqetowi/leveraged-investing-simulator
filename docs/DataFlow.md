@@ -208,6 +208,7 @@ Computes every level's results in one pass over every batch's output.
 - Nominal-to-real conversion (at 0% inflation, the two are the same).
 - Final real wealth for every run.
 - For each level: the median final real wealth, survival, the outcome counts, and the histogram's shares.
+- For each level: its differences from plain DCA, market by market: their average, each outcome's average, and the binned shares (Differences, below).
 - For each level and month: average real securities and debt.
 - Plain DCA's figures, which are level 0's, beside each level's, and the difference in percentage points.
 - Chart-ready arrays.
@@ -229,6 +230,15 @@ that place each block. The percentiles and the bin count are defined in
 - **Values:** per level and bin, each outcome's share of all the level's runs (not of that outcome's runs). Plain DCA's outline is level 0's shares, added up over its outcomes.
 
 The chart stacks the shares as they are; it neither bins nor classifies. It opens on the same view at every level: from the lowest bin to the one holding plain DCA's retained percentile, with a probability axis that fits the tallest bar or outline of any level. Dragging it sideways scrolls to what lies beyond.
+
+**Differences:** a run's final real wealth minus level 0's in the same market, so what leverage did to the same investor in the same market. Each outcome card gives the average over its outcome's runs, and the line under the cards the average over all of them. The chart under the histogram draws their distribution, with $0 marked; it is absent at level 0, whose differences are all $0.
+
+- **Averages:** over every run, those the chart leaves out included, so each outcome's share times its average adds up to the level's average. An outcome with no run has none, and its card no line. Ruin's can be above $0: a run can beat plain DCA in its market and still end at or below its deposits. Sucker's never is, and Profit's always is.
+- **Bins:** each level has its own, since the differences spread with leverage. One edge is at $0 and a bin holds its upper edge, so no bin mixes Sucker with Profit, and a run equal to plain DCA's is not above $0.
+- **View:** the chart opens on the runs from the retained percentile's mirror (the 5th, for the 95th) to the retained percentile, and always on at least one bin on each side of $0.
+- **Width:** that range, $0 included, over the bin count; wider when reaching the lowest run would need more than `MAX_HISTOGRAM_BINS`.
+- **Extent:** down to the level's lowest run, which dragging the chart reaches. A run above the retained percentile's bin is counted in none.
+- **Values:** per bin, each outcome's share of all the level's runs.
 
 ### simulationWorker.js
 
@@ -257,7 +267,7 @@ Lives for a whole Calculate. Its first message hands it the modules the orchestr
 - Hand out the batches, the next one to whichever worker is free.
 - Give every batch's output to one worker for the statistics.
 - Stop every worker on the first error or timeout, and at the end of the run.
-- Return every level's results together, each beside plain DCA's figures (level 0's): its survival, Ruin share, median final real wealth and average securities path.
+- Return every level's results together, each beside plain DCA's figures (level 0's): its survival, Ruin share and average securities path.
 
 It never sees a run's months, and computes no result itself.
 

@@ -76,6 +76,7 @@
                 <ul class="compact-list">
                 <li><strong>Survival probability:</strong> <span id="amounts-survival"></span></li>
                 <li><strong>Wealth distribution:</strong> <span id="amounts-wealth"></span></li>
+                <li><strong>Difference from plain DCA:</strong> Final wealth of each leveraged scenario minus plain DCA's in the same simulated market, up to the 95th percentile, with $0 marked. Above $0, leverage added wealth; below it, leverage cost wealth.</li>
                 <li><strong>Outcome Probability Distribution:</strong>
                     <p>
                         Every scenario is classified into mutually exclusive categories at the end of the simulation period; the Ruin share is shown beside plain DCA's, with the difference in percentage points:
@@ -310,6 +311,9 @@
         <div id="dynamicSummary" class="strategy-summary"></div>
 
         <div id="histogramChart" class="chart-container"></div>
+
+        <!-- Absent at 0%: plain DCA has no difference from itself. -->
+        <div id="differenceChart" class="chart-container" hidden></div>
 
         <div id="securitiesDebtChart" class="chart-container"></div>
     </div>

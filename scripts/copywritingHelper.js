@@ -27,6 +27,18 @@ function formatMoney(value) {
     return moneyFormatter.format(numberOr(value));
 }
 
+// The sign shown before a figure's absolute value: none at zero.
+function getSign(value) {
+    if (value > 0) return '+';
+    return value < 0 ? '−' : '';
+}
+
+// Rounded to the dollar first, so what rounds to $0 has no sign: "+$61,100", "−$41,000", "$0".
+function formatSignedMoney(value) {
+    const dollars = Math.round(numberOr(value));
+    return `${getSign(dollars)}${formatMoney(Math.abs(dollars))}`;
+}
+
 function formatPercentage(value) {
     return `${percentageFormatter.format(numberOr(value))}%`;
 }
@@ -57,6 +69,7 @@ const AMOUNT_TEXTS = {
             medianWealth: 'median wealth',
             histogramTitle: 'Final Nominal Wealth',
             histogramAxis: 'Final Nominal Wealth (Not Adjusted for Inflation)',
+            differenceAxis: 'Difference in Final Nominal Wealth (Not Adjusted for Inflation)',
             depositsLine: 'Deposits',
             averagesAxis: 'Nominal value ($)'
         }
@@ -83,6 +96,7 @@ const AMOUNT_TEXTS = {
             medianWealth: 'median real wealth',
             histogramTitle: 'Final Real Wealth',
             histogramAxis: 'Final Real Wealth (Today\'s Purchasing Power)',
+            differenceAxis: 'Difference in Final Real Wealth (Today\'s Purchasing Power)',
             depositsLine: 'Real Deposits',
             averagesAxis: 'Real value ($)'
         }
@@ -439,19 +453,32 @@ const CopywritingHelpers = {
     },
 
     /**
-     * Format strategy summary narrative with current values
+     * The title of the chart of each run's final wealth minus plain DCA's in the same market
      */
-    getStrategySummaryNarrative(targetLTV = 0, survivalRate = 0, medianRealWealth = 0, benchmarkMean = 0, delta = 0, totalDeposits = 0, inflationRate = 0) {
+    getDifferenceChartTitle() {
+        return 'Leveraged Minus Plain DCA, in the Same Simulated Market';
+    },
+
+    /**
+     * Format strategy summary narrative with current values. meanDifference is the average, over
+     * every run, of its final wealth minus plain DCA's in the same market.
+     */
+    getStrategySummaryNarrative(targetLTV = 0, medianRealWealth = 0, meanDifference = 0, totalDeposits = 0, inflationRate = 0) {
         const target = numberOr(targetLTV);
         const median = numberOr(medianRealWealth);
-        const benchmark = numberOr(benchmarkMean, median);
-        const difference = numberOr(delta, median - benchmark);
-        const differencePrefix = difference >= 0 ? '+' : '-';
         return {
             strategy: `The selected strategy buys at a <strong>purchasing LTV of ${formatPercentage(target * 100)}</strong> while the portfolio evolves through monthly market movements and deposits.`,
             outcomes: `Across these simulated outcomes, this allocation has a <strong>${this.getAmountTexts(inflationRate).results.medianWealth} of ${formatMoney(median)} against ${formatMoney(totalDeposits)} in deposits</strong>.`,
-            leverageImpact: `<strong>The median wealth impact of leverage is ${differencePrefix}${formatMoney(Math.abs(difference))} </strong> compared to the non leveraged scenario of median of ${formatMoney(benchmark)}`
+            leverageImpact: `<strong>The expected wealth impact of leverage is ${formatSignedMoney(meanDifference)}</strong>: the average difference from plain DCA across all simulated markets.`
         };
+    },
+
+    /**
+     * An outcome card's line: the average, over the outcome's runs, of final wealth minus plain
+     * DCA's in the same market
+     */
+    getAverageDifference(meanDifference) {
+        return `On average ${formatSignedMoney(meanDifference)} against plain DCA in the same simulated market`;
     },
 
     /**
@@ -488,8 +515,7 @@ const CopywritingHelpers = {
         const level = Number(numberOr(levelPercent).toFixed(1));
         const plain = Number(numberOr(plainDcaPercent).toFixed(1));
         const points = Number((level - plain).toFixed(1));
-        const sign = points > 0 ? '+' : (points < 0 ? '−' : '');
-        return `plain DCA ${plain.toFixed(1)}% · ${sign}${Math.abs(points).toFixed(1)} points`;
+        return `plain DCA ${plain.toFixed(1)}% · ${getSign(points)}${Math.abs(points).toFixed(1)} points`;
     },
 
     /**

@@ -1,6 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { loadApp } from '../helpers/loadApp.js';
 
+// A leveraged level's differences from plain DCA, in stats' shape: two bins, one on each side of $0.
+const buildDifferences = (overrides = {}) => ({
+    mean: 0, outcomeMeans: { ruin: 0, sucker: 0, profit: 0, skull: 0 },
+    numBins: 2, binStart: -10, binWidth: 10, viewStart: -10, viewEnd: 10,
+    shares: { ruin: [0, 0], sucker: [1, 0], profit: [0, 0], skull: [0, 0] },
+    ...overrides
+});
+
 describe('CopywritingHelpers', () => {
     beforeEach(async () => {
         await loadApp();
@@ -104,10 +112,23 @@ describe('CopywritingHelpers', () => {
     });
 
     it('puts the median, deposits and the leverage impact into the strategy narrative', () => {
-        const narrative = window.CopywritingHelpers.getStrategySummaryNarrative(0.1, 90, 64000, 60000, 4000, 50000);
-        expect(narrative.outcomes).toContain('$64,000 against $50,000 in deposits');
-        expect(narrative.leverageImpact).toContain('+$4,000');
-        expect(narrative.leverageImpact).toContain('median of $60,000');
+        const gain = window.CopywritingHelpers.getStrategySummaryNarrative(0.1, 64000, 4000, 50000);
+        expect(gain.outcomes).toContain('$64,000 against $50,000 in deposits');
+        expect(gain.leverageImpact).toContain('+$4,000');
+        const loss = window.CopywritingHelpers.getStrategySummaryNarrative(0.1, 64000, -4000, 50000);
+        expect(loss.leverageImpact).toContain('−$4,000');
+    });
+
+    // Rounded to the dollar before the sign: what rounds to $0 has none.
+    it.each([
+        [96000.4, '+$96,000'],
+        [-41000, '−$41,000'],
+        [0.6, '+$1'],
+        [0.4, '$0'],
+        [0, '$0'],
+        [-0.4, '$0']
+    ])('gives an average difference of %s as %s', (difference, text) => {
+        expect(window.CopywritingHelpers.getAverageDifference(difference).split(' ')).toContain(text);
     });
 
     it('keeps the results layout ordered with the slider ahead of the charts', () => {
@@ -186,12 +207,13 @@ describe('CopywritingHelpers', () => {
             totalDeposits: 100,
             trinaryStats: { ruinPercent: 100, suckerPercent: 0, profitPercent: 0, skullPercent: 0 },
             meanSecuritiesPath: [50, 90],
-            meanDebtPath: [0, 0]
+            meanDebtPath: [0, 0],
+            differences: buildDifferences()
         });
         const benchmark = level(0);
         appWindow.displayResults({
             benchmark,
-            plainDca: { survivalRate: 0, ruinPercent: 100, medianWealth: 90, meanSecuritiesPath: [50, 90] },
+            plainDca: { survivalRate: 0, ruinPercent: 100, meanSecuritiesPath: [50, 90] },
             strategies: [benchmark, level(0.2)],
             loanDetails: { initialEquity: 50, monthlyBudget: 50, inflationRate, years: 1, months: 1 }
         });
@@ -213,6 +235,8 @@ describe('CopywritingHelpers', () => {
         const [, , histogramLayout] = lastCall('histogramChart');
         expect(histogramLayout.title).toContain(texts.results.histogramTitle);
         expect(histogramLayout.xaxis.title).toContain(texts.results.histogramAxis);
+        const [, , differenceLayout] = lastCall('differenceChart');
+        expect(differenceLayout.xaxis.title).toContain(texts.results.differenceAxis);
         const [, averageTraces, averagesLayout] = lastCall('securitiesDebtChart');
         expect(averageTraces.at(-1).name).toBe(texts.results.depositsLine);
         expect(averagesLayout.yaxis.title).toBe(texts.results.averagesAxis);
@@ -239,8 +263,7 @@ describe('CopywritingHelpers', () => {
     });
 
     it('renders baseline summary without 3-zone outcome grid for base case (0% LTV) and renders outcome grid for leveraged strategy', () => {
-        // Plain DCA's median (52,000) differs from the 0% level's (50,000), to show which is read.
-        const plainDca = { survivalRate: 92, ruinPercent: 2, medianWealth: 52000, meanSecuritiesPath: [0, 1, 2], scenarios: 10000 };
+        const plainDca = { survivalRate: 92, ruinPercent: 2, meanSecuritiesPath: [0, 1, 2], scenarios: 10000 };
         const benchmark = {
             targetLTV: 0,
             medianWealth: 50000,
@@ -258,6 +281,7 @@ describe('CopywritingHelpers', () => {
             survivalRate: 88,
             totalDeposits: 190000,
             trinaryStats: { ruinPercent: 3, suckerPercent: 20, profitPercent: 77 },
+            differences: buildDifferences({ mean: 20000 }),
             meanSecuritiesPath: [0, 2, 4],
             debtPath: [0, 1, 2],
             months: 12
@@ -290,10 +314,10 @@ describe('CopywritingHelpers', () => {
         // The page compares each level with plain DCA and judges none: no verdict box.
         expect(dynamicSummary.querySelector('.result-verdict')).toBeNull();
         expect(dynamicSummary.textContent).not.toContain('Simulation results');
-        // The impact line compares medians on the same paths: 75,000 against plain DCA's 52,000,
-        // not the 0% level's 50,000.
-        expect(dynamicSummary.innerHTML).toContain('+$23,000');
-        expect(dynamicSummary.innerHTML).toContain('median of $52,000');
+        // The impact line gives stats' average of the differences, 20,000, not the difference of the
+        // medians: 75,000 − 50,000 = 25,000.
+        expect(dynamicSummary.innerHTML).toContain('+$20,000');
+        expect(dynamicSummary.innerHTML).not.toContain('$25,000');
     });
 
     it('shows plain DCA\'s ruin and survival on the shared paths at 0% and beside each level', async () => {
@@ -317,6 +341,7 @@ describe('CopywritingHelpers', () => {
             survivalRate: 91,
             totalDeposits: 190000,
             trinaryStats: { ruinPercent: 9, suckerPercent: 20, profitPercent: 71 },
+            differences: buildDifferences(),
             meanSecuritiesPath: [0, 2],
             meanDebtPath: [0, 1],
             months: 1,
@@ -351,6 +376,49 @@ describe('CopywritingHelpers', () => {
         expect(appDocument.getElementById('dcaSurvivalRate').textContent).toBe('94');
     });
 
+    it('puts each outcome\'s average difference on its card, and none on a card with no run', async () => {
+        const { window: appWindow, document: appDocument } = await loadApp();
+        const level = (targetLTV, percents, outcomeMeans) => ({
+            targetLTV,
+            medianWealth: 100,
+            survivalRate: 80,
+            totalDeposits: 50,
+            trinaryStats: percents,
+            differences: buildDifferences({ mean: 61100, outcomeMeans }),
+            meanSecuritiesPath: [0, 1],
+            meanDebtPath: [0, 0]
+        });
+        const benchmark = level(0, { ruinPercent: 20, suckerPercent: 80, profitPercent: 0, skullPercent: 0 }, {});
+        // The second level has no Sucker run; its Ruin share, one run in 200,000, reads 0.0% but
+        // has a run to average.
+        appWindow.displayResults({
+            benchmark,
+            strategies: [
+                benchmark,
+                level(0.1, { ruinPercent: 7, suckerPercent: 21, profitPercent: 71, skullPercent: 1 },
+                    { ruin: -41000, sucker: -18000, profit: 96000, skull: -52000 }),
+                level(0.2, { ruinPercent: 0.0005, suckerPercent: 0, profitPercent: 99.9995, skullPercent: 0 },
+                    { ruin: 300, sucker: 0, profit: 96000, skull: 0 })
+            ],
+            loanDetails: { initialEquity: 10000, monthlyBudget: 500, inflationRate: 0.035, years: 1, months: 1 }
+        });
+        const slider = appDocument.getElementById('strategySlider');
+        const summary = appDocument.getElementById('dynamicSummary');
+        const averages = (index) => {
+            slider.value = String(index);
+            slider.dispatchEvent(new appWindow.Event('input', { bubbles: true }));
+            return Object.fromEntries(['skull', 'ruin', 'sucker', 'profit'].map((type) => {
+                const line = summary.querySelector(`.outcome-card-${type} .outcome-average`);
+                return [type, line && line.textContent.match(/[+−]?\$[\d,]+/)[0]];
+            }));
+        };
+
+        expect(averages(1)).toEqual({ skull: '−$52,000', ruin: '−$41,000', sucker: '−$18,000', profit: '+$96,000' });
+        expect(averages(2)).toEqual({ skull: null, ruin: '+$300', sucker: null, profit: '+$96,000' });
+        // At the 0% level, plain DCA itself, there is nothing to compare.
+        expect(averages(0)).toEqual({ skull: null, ruin: null, sucker: null, profit: null });
+    });
+
     it('draws stats\' shares unchanged: stacked outcomes, and plain DCA as an outline at a leveraged level', async () => {
         const { window: appWindow, document: appDocument } = await loadApp();
         // The charts update in place: this Plotly has react and no newPlot.
@@ -382,6 +450,7 @@ describe('CopywritingHelpers', () => {
                 ...bins,
                 shares: { ruin: [0, 0.1, 0, 0], sucker: [0, 0, 0.1, 0.2], profit: [0, 0, 0.2, 0.2] }
             },
+            differences: buildDifferences(),
             medianWealth: 110,
             survivalRate: 50,
             totalDeposits: 100,
@@ -443,6 +512,73 @@ describe('CopywritingHelpers', () => {
         expect(leveragedTraces[3].y).toBe(strategy.histogram.dcaShares);
     });
 
+    it('draws stats\' differences from plain DCA with $0 marked, and no such chart at 0%', async () => {
+        const { window: appWindow, document: appDocument } = await loadApp();
+        const chart = appDocument.getElementById('differenceChart');
+        // Plotly measures the div: whether it was hidden when drawn is recorded with each call.
+        const drawnHidden = [];
+        const react = vi.fn((target) => {
+            if (target === 'differenceChart') drawnHidden.push(chart.hidden);
+        });
+        appWindow.Plotly = { react };
+        const histogram = {
+            numBins: 1, binStart: 0, binWidth: 100, viewEnd: 100, tallestShare: 1, dcaShares: [1],
+            shares: { ruin: [0], sucker: [1], profit: [0], skull: [0] }
+        };
+        const level = (targetLTV, skullPercent, differences) => ({
+            targetLTV,
+            histogram,
+            differences,
+            medianWealth: 100,
+            survivalRate: 80,
+            totalDeposits: 50,
+            trinaryStats: { ruinPercent: 20 - skullPercent, suckerPercent: 40, profitPercent: 40, skullPercent },
+            meanSecuritiesPath: [0, 1],
+            meanDebtPath: [0, 0]
+        });
+        // Three bins, 20 wide, from -40: centres -30, -10 and 10. The view leaves the first out.
+        const differences = buildDifferences({
+            numBins: 3, binStart: -40, binWidth: 20, viewStart: -20, viewEnd: 20,
+            shares: { ruin: [0.1, 0.1, 0], sucker: [0, 0.4, 0], profit: [0, 0, 0.4], skull: [0.05, 0, 0] }
+        });
+        const benchmark = level(0, 0, buildDifferences());
+        appWindow.displayResults({
+            benchmark,
+            strategies: [benchmark, level(0.1, 0, differences), level(0.5, 5, differences)],
+            loanDetails: { initialEquity: 10000, monthlyBudget: 500, inflationRate: 0.035, years: 1, months: 1 }
+        });
+        const slider = appDocument.getElementById('strategySlider');
+        const select = (index) => {
+            slider.value = String(index);
+            slider.dispatchEvent(new appWindow.Event('input', { bubbles: true }));
+        };
+        const calls = () => react.mock.calls.filter(([target]) => target === 'differenceChart');
+
+        expect(chart.hidden).toBe(true);
+        expect(calls()).toHaveLength(0);
+
+        select(1);
+        expect(chart.hidden).toBe(false);
+        const [, traces, layout] = calls().at(-1);
+        expect(traces.map((trace) => trace.name)).toEqual(['Ruin', 'Sucker', 'Profit']);
+        traces.forEach((trace) => expect(trace).toMatchObject({ type: 'bar', x: [-30, -10, 10], width: 20 }));
+        ['ruin', 'sucker', 'profit'].forEach((name, index) => expect(traces[index].y).toBe(differences.shares[name]));
+        expect(layout.barmode).toBe('stack');
+        expect(layout.xaxis.range).toEqual([-20, 20]);
+        expect(layout.autosize).toBe(true);
+        expect(layout.shapes).toHaveLength(1);
+        expect(layout.shapes[0]).toMatchObject({ type: 'line', x0: 0, x1: 0, yref: 'paper', y0: 0, y1: 1 });
+
+        // 💀 is drawn only for a level that has it.
+        select(2);
+        expect(calls().at(-1)[1].map((trace) => trace.name)).toEqual(['💀', 'Ruin', 'Sucker', 'Profit']);
+        expect(drawnHidden).toEqual([false, false]);
+
+        select(0);
+        expect(chart.hidden).toBe(true);
+        expect(calls()).toHaveLength(2);
+    });
+
     it('shows 💀 as a fourth card and a black bar only for a level that has 💀 outcomes', async () => {
         const { window: appWindow, document: appDocument } = await loadApp();
         const react = vi.fn();
@@ -460,6 +596,7 @@ describe('CopywritingHelpers', () => {
         const level = (targetLTV, skullPercent, skullShares) => ({
             targetLTV,
             histogram: histogram(skullShares),
+            differences: buildDifferences(),
             medianWealth: 100,
             survivalRate: 80,
             totalDeposits: 50,
@@ -513,7 +650,7 @@ describe('CopywritingHelpers', () => {
         const react = vi.fn();
         appWindow.Plotly = { react };
         // Plain DCA's average securities differ from the 0% level's, to show which are read.
-        const plainDca = { survivalRate: 50, ruinPercent: 50, medianWealth: 11000, meanSecuritiesPath: [10000, 10400], scenarios: 10000 };
+        const plainDca = { survivalRate: 50, ruinPercent: 50, meanSecuritiesPath: [10000, 10400], scenarios: 10000 };
         const benchmark = {
             targetLTV: 0,
             medianWealth: 11000,
@@ -530,6 +667,7 @@ describe('CopywritingHelpers', () => {
             survivalRate: 50,
             totalDeposits: 10500,
             trinaryStats: { ruinPercent: 50, suckerPercent: 0, profitPercent: 50 },
+            differences: buildDifferences(),
             meanSecuritiesPath: [11000, 13000],
             meanDebtPath: [1000, 1050],
             months: 1

@@ -28,4 +28,19 @@ describe('chart containers', () => {
         expect(document.getElementById(id).childNodes).toHaveLength(0);
         expect(display(id)).toBe('block');
     });
+
+    // The stylesheet's .chart-container must not override the hidden attribute.
+    it('displays #differenceChart only when it isn\'t hidden, as at 0%', async () => {
+        const { window, document } = await loadApp();
+        const style = document.createElement('style');
+        style.textContent = fs.readFileSync(STYLESHEET_PATH, 'utf8');
+        document.head.appendChild(style);
+        document.getElementById('results').classList.add('is-visible');
+        const chart = document.getElementById('differenceChart');
+        const display = () => window.getComputedStyle(chart).display;
+
+        expect(display()).toBe('none');
+        chart.hidden = false;
+        expect(display()).toBe('block');
+    });
 });

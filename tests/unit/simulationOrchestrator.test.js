@@ -13,8 +13,12 @@ const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 // One level over month 0 only, one histogram bin, in stats.wasm's output layout: numBins, binStart,
 // binWidth, viewEnd, tallestShare, plain DCA's share; survival, median, the 4 counts, the 4 shares,
-// the average securities and debt.
-const STATS_OUTPUT = new Float64Array([1, 0, 100, 100, 1, 1, 70, 42, 3, 7, 0, 0, 0.3, 0.7, 0, 0, 10, 0]);
+// the average securities and debt; the differences from plain DCA: mean, the 4 outcomes' means, bins,
+// binStart, binWidth, viewStart, viewEnd, and the 4 shares.
+const STATS_OUTPUT = new Float64Array([
+    1, 0, 100, 100, 1, 1, 70, 42, 3, 7, 0, 0, 0.3, 0.7, 0, 0, 10, 0,
+    5, -9, 11, 12, -13, 1, -2, 2, -4, 6, 0.3, 0.7, 0, 0
+]);
 
 function startRun(options = {}) {
     const workers = [];
@@ -98,8 +102,13 @@ describe('orchestrator batch queue', () => {
         expect(strategies[0].histogram).toMatchObject({
             numBins: 1, binStart: 0, binWidth: 100, viewEnd: 100, tallestShare: 1, dcaShares: [1]
         });
+        expect(strategies[0].differences).toEqual({
+            mean: 5, outcomeMeans: { ruin: -9, sucker: 11, profit: 12, skull: -13 },
+            numBins: 1, binStart: -2, binWidth: 2, viewStart: -4, viewEnd: 6,
+            shares: { ruin: [0.3], sucker: [0.7], profit: [0], skull: [0] }
+        });
         expect(benchmark).toBe(strategies[0]);
-        expect(plainDca).toMatchObject({ survivalRate: 70, ruinPercent: 30, medianWealth: 42 });
+        expect(plainDca).toMatchObject({ survivalRate: 70, ruinPercent: 30 });
         expect(workers.every(({ alive }) => !alive)).toBe(true);
     });
 

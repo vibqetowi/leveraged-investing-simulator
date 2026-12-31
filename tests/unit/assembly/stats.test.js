@@ -1,5 +1,5 @@
 /**
- * The histogram, outcomes, medians, survival and monthly averages stats.wasm returns
+ * The histogram, outcomes, medians, survival, monthly averages and differences stats.wasm returns
  * (assembly/stats.ts, docs/DataFlow.md "stats.wasm"), run through the committed build/stats.wasm
  * on hand-made batches. Most cases have no month after month 0 and no inflation, so each run's
  * final real wealth is its final net worth and every share below is worked out by hand.
@@ -92,6 +92,12 @@ function runStats({
         OUTCOMES.forEach((name) => { level.shares[name] = readArray(numBins); });
         level.securities = readArray(months + 1);
         level.debt = readArray(months + 1);
+        level.differences = { mean: read(), outcomeMeans: {}, shares: {} };
+        OUTCOMES.forEach((name) => { level.differences.outcomeMeans[name] = read(); });
+        Object.assign(level.differences, {
+            numBins: read(), binStart: read(), binWidth: read(), viewStart: read(), viewEnd: read()
+        });
+        OUTCOMES.forEach((name) => { level.differences.shares[name] = readArray(level.differences.numBins); });
         return level;
     });
     // The whole output is read: no value without a name.
@@ -160,6 +166,83 @@ describe('stats.wasm histogram', () => {
     });
 });
 
+/*
+ * Leveraged minus plain DCA, market by market, on the ten markets above:
+ *
+ *   -45 💀   -10 Ruin   50 Profit   -10 Ruin   0 Sucker   140 Profit   -10 Sucker   0 Sucker
+ *   100 Profit   1100 Profit
+ *
+ * Sorted: -45 -10 -10 -10 0 0 50 100 140 1100. The retained 80% end at the 8th, 100; the mirror is
+ * the 3rd, -10. That range, 110, over four bins is 27.5 a bin, with an edge at 0. The lowest run,
+ * -45, is in (-55, -27.5], so the bins are:
+ *
+ *   bin          0              1          2           3           4            5
+ *         (-55, -27.5]    (-27.5, 0]   (0, 27.5]  (27.5, 55]  (55, 82.5]  (82.5, 110]
+ *
+ *   -45 in bin 0; the three -10 and the two 0 in 1; 50 in 3; 100 in 5; 140 and 1100 in none.
+ */
+describe('stats.wasm differences from plain DCA', () => {
+    it('averages the differences over every run and over each outcome\'s, those above the bins included', () => {
+        const { levels: [, { counts, differences: { mean, outcomeMeans } }] } = runStats({ levels: [PLAIN_DCA, LEVERAGED] });
+        // 💀: -45. Ruin: (-10 - 10) / 2. Sucker: (0 - 10 + 0) / 3. Profit: (50 + 140 + 100 + 1100) / 4.
+        expect(outcomeMeans.skull).toBe(-45);
+        expect(outcomeMeans.ruin).toBe(-10);
+        expect(outcomeMeans.sucker).toBeCloseTo(-10 / 3, 12);
+        expect(outcomeMeans.profit).toBe(347.5);
+        // (-45 - 20 - 10 + 1390) / 10, which is each outcome's share times its average, added up.
+        expect(mean).toBe(131.5);
+        expect(sum(OUTCOMES.map((name) => counts[name] / 10 * outcomeMeans[name]))).toBeCloseTo(131.5, 9);
+    });
+
+    it('bins each outcome\'s share of all runs with an edge at $0: no Profit at or below it, no Sucker above it', () => {
+        const { levels: [, { differences }] } = runStats({ levels: [PLAIN_DCA, LEVERAGED] });
+        // The chart opens from the bin holding -10 to the one holding 100.
+        expect(differences).toMatchObject({ numBins: 6, binStart: -55, binWidth: 27.5, viewStart: -27.5, viewEnd: 110 });
+        expect(differences.shares).toEqual({
+            ruin: [0, 0.2, 0, 0, 0, 0],
+            sucker: [0, 0.3, 0, 0, 0, 0],
+            profit: [0, 0, 0, 0.1, 0, 0.1],
+            skull: [0.1, 0, 0, 0, 0, 0]
+        });
+    });
+
+    it('finds no difference between plain DCA and itself', () => {
+        const { levels: [{ differences }] } = runStats({ levels: [PLAIN_DCA, LEVERAGED] });
+        // All ten are 0, in the one bin (-1, 0]: 4 Ruin and 6 Sucker. Profit and 💀, with no run to
+        // average, are 0 too.
+        expect(differences).toEqual({
+            mean: 0, outcomeMeans: { ruin: 0, sucker: 0, profit: 0, skull: 0 },
+            numBins: 1, binStart: -1, binWidth: 1, viewStart: -1, viewEnd: 1,
+            shares: { ruin: [0.4], sucker: [0.6], profit: [0], skull: [0] }
+        });
+    });
+
+    it('keeps $0 in view when every run is on one side of it', () => {
+        // Both runs end 40 above plain DCA's, and below the deposits of 100: Ruin above $0. From 0
+        // to 40 over four bins is 10 a bin; 40 is in (30, 40]. The view has one bin below $0.
+        const above = runStats({ levels: [[50, 50], [90, 90]] }).levels[1].differences;
+        expect(above).toMatchObject({ mean: 40, numBins: 1, binStart: 30, binWidth: 10, viewStart: -10, viewEnd: 40 });
+        expect(above.shares.ruin).toEqual([1]);
+        // 40 below: in (-50, -40], and one bin above $0.
+        const below = runStats({ levels: [[90, 90], [50, 50]] }).levels[1].differences;
+        expect(below).toMatchObject({ mean: -40, numBins: 1, binStart: -50, binWidth: 10, viewStart: -50, viewEnd: 10 });
+        expect(below.shares.ruin).toEqual([1]);
+    });
+
+    it('widens the bins when the lowest run is too far to draw', () => {
+        // Four of five runs equal plain DCA's; the fifth ends 2,000 below it. The retained range is
+        // 0 to 0, so the width is 2,000 over the 10 bins allowed: 200. -2,000 is in (-2,200, -2,000].
+        const { differences } = runStats({
+            levels: [[2100, 120, 120, 120, 120], [100, 120, 120, 120, 120]],
+            maxHistogramBins: 10
+        }).levels[1];
+        // The mean is -2,000 / 5.
+        expect(differences).toMatchObject({ mean: -400, numBins: 11, binStart: -2200, binWidth: 200, viewStart: -200, viewEnd: 200 });
+        expect(differences.shares.ruin).toEqual([0.2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        expect(differences.shares.sucker).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.8]);
+    });
+});
+
 describe('stats.wasm outcomes and summary', () => {
     it('calls net worth at or below zero 💀, and just above it Ruin', () => {
         const { levels: [, leveraged] } = runStats({ levels: [[90, 90, 90, 120, 150], [0, -10, 1, 110, 200]] });
@@ -185,6 +268,10 @@ describe('stats.wasm outcomes and summary', () => {
         expect(leveraged.counts).toEqual({ ruin: 1, sucker: 1, profit: 1, skull: 0 });
         expect(leveraged.survivalRate).toBeCloseTo(200 / 3, 9);
         expect(leveraged.median).toBe(101);
+        // The differences are 50, 1 and -1 in real dollars, twice that in nominal ones. A Ruin run
+        // can beat plain DCA in its market: its average is above $0.
+        expect(leveraged.differences.outcomeMeans).toEqual({ ruin: 50, sucker: -1, profit: 1, skull: 0 });
+        expect(leveraged.differences.mean).toBeCloseTo(50 / 3, 9);
     });
 
     it('takes each level\'s median and survival over every run, whatever their order', () => {

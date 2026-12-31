@@ -80,6 +80,14 @@ describe('orchestrator to worker to WASM integration', () => {
         result.strategies.slice(1).forEach((strategy) => {
             expect(strategy.trinaryStats).toMatchObject({ ruinCount: 0, suckerCount: 0, profitCount: 10, skullCount: 0 });
             expect(oneBin(strategy.histogram.shares.profit)).toBeGreaterThanOrEqual(dcaBin);
+            // One market's difference is every market's, so it is their average, Profit's average
+            // and the two medians' difference.
+            const { mean, outcomeMeans, binStart, shares } = strategy.differences;
+            expect(mean).toBeGreaterThan(0);
+            expect(mean).toBeCloseTo(strategy.medianWealth - result.benchmark.medianWealth, 6);
+            expect(outcomeMeans).toEqual({ ruin: 0, sucker: 0, profit: mean, skull: 0 });
+            expect(binStart).toBeGreaterThanOrEqual(0);
+            oneBin(shares.profit);
         });
     });
 

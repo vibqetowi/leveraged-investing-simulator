@@ -226,6 +226,8 @@ function readResults(statsOutput, request, targetLTVs) {
     const bins = { numBins, binStart: read(), binWidth: read(), viewEnd: read(), tallestShare: read() };
     const dcaShares = readArray(numBins);
     const percentOf = (count) => count / request.marketCount * 100;
+    const readPerOutcome = (readOne) => Object.fromEntries(OUTCOME_NAMES.map((name) => [name, readOne()]));
+    const readShares = (binCount) => readPerOutcome(() => readArray(binCount));
 
     const strategies = targetLTVs.map((targetLTV) => {
         const survivalRate = read();
@@ -236,18 +238,30 @@ function readResults(statsOutput, request, targetLTVs) {
             trinaryStats[`${name}Count`] = count;
             trinaryStats[`${name}Percent`] = percentOf(count);
         });
-        const shares = {};
-        OUTCOME_NAMES.forEach((name) => {
-            shares[name] = readArray(numBins);
-        });
+        const shares = readShares(numBins);
+        const meanSecuritiesPath = readArray(request.months + 1);
+        const meanDebtPath = readArray(request.months + 1);
+        // Each run minus plain DCA's in the same market: the averages over all runs and over each
+        // outcome's (0 for an outcome with no run), then the bins.
+        const differences = {
+            mean: read(),
+            outcomeMeans: readPerOutcome(read),
+            numBins: read(),
+            binStart: read(),
+            binWidth: read(),
+            viewStart: read(),
+            viewEnd: read()
+        };
+        differences.shares = readShares(differences.numBins);
         return {
             targetLTV,
             survivalRate,
             medianWealth,
             trinaryStats,
             histogram: { ...bins, shares, dcaShares },
-            meanSecuritiesPath: readArray(request.months + 1),
-            meanDebtPath: readArray(request.months + 1),
+            meanSecuritiesPath,
+            meanDebtPath,
+            differences,
             totalDeposits: request.totalRealDeposits,
             scenarios: request.marketCount
         };
@@ -257,7 +271,6 @@ function readResults(statsOutput, request, targetLTVs) {
     const plainDca = {
         survivalRate: benchmark.survivalRate,
         ruinPercent: benchmark.trinaryStats.ruinPercent,
-        medianWealth: benchmark.medianWealth,
         meanSecuritiesPath: benchmark.meanSecuritiesPath,
         scenarios: benchmark.scenarios
     };

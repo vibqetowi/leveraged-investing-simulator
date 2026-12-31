@@ -298,8 +298,9 @@ body {
     color: #999;
 }
 
-/* A level's share beside plain DCA's: plain text, no verdict colour. */
-.outcome-comparison {
+/* A level's share beside plain DCA's, and its average difference: plain text, no verdict colour. */
+.outcome-comparison,
+.outcome-average {
     font-size: 0.8rem;
     color: var(--md-text-muted);
 }

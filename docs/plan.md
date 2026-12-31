@@ -1,20 +1,18 @@
 # Plan
 
-Goal: **after release `v1.0.0`, make the results compare leveraged and
-plain DCA market by market (AC), then stop counting crash risk twice (H,
+Goal: **commit the comparison of leveraged and plain DCA
+market by market (AC, written and tested), then stop counting crash risk twice (H,
 then J).** The page asks one question: given a margin account, a monthly
 budget and a horizon, how do the odds of ruin and of beating DCA change
 as more of each purchase is borrowed (`index.html:61-65`)? A **simulated
 market** is one made-up history of monthly market moves over the whole
 period, 360 of them at 30 years.
 
-State, checked 2026-12-31: #27 is merged into `main` (`b17f45d`), its
-tests passed there, and `v1.0.0` isn't tagged yet. `dev` is at `eee9530`,
-equal to `origin/dev`, with the same files as `main` and one commit
-behind it, the merge. Uncommitted: this plan and the long-term plan; message in
-`temp/commit-message.txt`. J's three source files (the survival report,
-Wu's and Hanson & Westman's PDFs) are no longer in `temp/`; what J uses
-of them is written out in J.
+State, checked 2026-12-31: `v1.0.0` is released, tagged (`b17f45d`) and
+deployed. `dev` is at `4c15f39`, equal to `origin/dev`, one docs commit
+ahead of `main`. Uncommitted: all of AC's code, tests and docs, the
+rebuilt `build/`, and a row of the gap audit. The build compiled and the
+suite passed on it: 162 tests in 16 files, 2026-12-31 11:31.
 
 **The wait at 200,000 markets, measured:** 28 to 61 s at 30 years and 46
 to 100 s at 50, depending on CI's machine
@@ -22,34 +20,48 @@ to 100 s at 50, depending on CI's machine
 
 ## Commits
 
-- **AC. Leveraged minus plain DCA, market by market** (AC.1, AC.2), #29:
-  next, waiting for `/go AC`; its two lines of copy (AC.2.1, AC.2.2)
-  await sign-off.
-- **H. Merton inputs reach the engine** (H.1 to H.3, H.5), #18: signed
-  off, H.3's copy included. Before J (J4-A: J's defaults are Merton
-  inputs).
+- **AC. Leveraged minus plain DCA, market by market** (AC.2, AC.3), #29:
+  written, built and tested, uncommitted. The chart of each market's
+  difference (AC.2), the average difference on each outcome card and the
+  expected one under them (AC.3). Left: your commit and push.
+- **H. Merton inputs reach the engine** (H.1 to H.3, H.5), #18: next,
+  waiting for `/go H`, after AC's commit, since both change
+  `scripts/calculatorHandler.js` and `scripts/copywritingHelper.js`;
+  signed off, H.3's copy included. Before J, whose defaults are Merton
+  inputs.
 - **J. The market model's defaults and the jump overlay** (J.1 to
   J.4), #13: after H; signed off (J4-A, Wu's fitted jumps). J.3's
   wording for your sign-off comes first. Every number on the page
   moves with it.
-- **D. Discretionary reserve** (D.1 to D.4), #12: signed off; after the
-  release. #11 took its promise off the page; D puts it back.
-- **I. DataFlow.md follows the review** (I.1, I.2): after the release.
+- **The pull request** `dev` → `main`, the release after `v1.0.0`: what it
+  holds is yours to say; AC, H and J make one unit, since J changes every
+  number AC shows.
+- **D. Discretionary reserve** (D.1 to D.4), #12: signed off; after J.
+  #11 took its promise off the page; D puts it back.
+- **I. DataFlow.md follows the review** (I.1, I.2): signed off; after D.
 
 ## Awaiting sign-off
 
-| # | Item | Sign off | Recommendation & explanation | Comments |
-| --- | --- | --- | --- | --- |
-| AC.2.1 | The new chart's title: "Leveraged Minus Plain DCA, in the Same Simulated Market". | [ ] | It says what is subtracted from what, and that each pair shares a market. You ticked it, but said you don't remember what AC is: it stays open until you confirm, now that it is explained. | |
-| AC.2.2 | The Outputs line: "**Difference from plain DCA:** Final wealth of each leveraged scenario minus plain DCA's in the same simulated market, with $0 marked. Above $0, leverage added wealth; below it, leverage cost wealth." | [ ] | It announces the chart where Outputs lists the others. A definition, true at any inflation rate. Open for the same reason as AC.2.1. | |
+Nothing. J.3's wording comes here before `/go J`.
 
 ## Your steps
 
 ### Now
 
-- Bring `dev` up to `main`, commit the docs and push:
-  `git merge --ff-only origin/main` on `dev`.
-- Tag `v1.0.0` on `b17f45d`: its tests and its deploy passed.
+- AC: its commit, `build/` included, and push. The message is
+  `temp/commit-message.txt`.
+- AC on the page (`npm run dev`), at the defaults: at 0% there is no
+  difference chart and no average; at a leveraged level the chart is as
+  wide as the histogram, $0 has a dashed line, no orange (Sucker) is right
+  of it and no green (Profit) left of it, and dragging it right shows the
+  worst runs. Each card with a share above 0 gives an average, Sucker's
+  never above $0 and Profit's always above; each share times its average,
+  added up, is about the expected impact under the cards.
+- `/go H`, once AC is committed, then `npm run asbuild` (H changes
+  `assembly/math.ts`; the tests load the committed `build/`).
+- `/gh`, to bring two issues' text up to date from `temp/gh/`: #29 (AC)
+  still asks for the median that AC.3 replaced, and #12 (D) says it lands
+  after `v1.0.0`, not after #13 (J).
 - In `.claude/agent-profile.json`, which only you may write, replace
   `commands` and `interpreters`, which the hooks no longer read, with
   `"checks": ["npm test"]`. A `/test` then runs the suite; today it has
@@ -83,26 +95,25 @@ Checks of what was released, on the live page; tell me which fail:
   mode an Initial Deposit below it gives every level the same results
   as 0% until net worth reaches it.
 
-### After the deploy
+### When convenient
 
-- Once its `performance` job ends, download the `performance-report`
-  artifact of #27's last run (52992167306) and copy its JSON files into `tests/perf/baseline/`. They
+- Download the `performance-report` artifact of #27's last run
+  (52992167306, passed) and copy its JSON files into `tests/perf/baseline/`. They
   land with the next commit. A difference of up to about 2 times against
   them can be the machine's alone ([gap audit](gap-audit.md), 3).
 - `/tests/helpers/loadApp.js` and `/CLAUDE.md` on the
   live site answer 404 (#31: `_config.yml` leaves them out).
-- `/go AC`, then `/go H`, with `npm run asbuild` after each (AC changes `assembly/stats.ts`, H
-  `assembly/math.ts`; the tests load the committed `build/`).
 
 ## Signed off
 
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
-| Count | The release keeps 200,000 markets per Calculate. | [x] | Your answer: keep it. You gave it on a figure of 35 s at 30 years; other CI runs of the same code took up to 61 s (above). Lowering it is one line of `config.js` (`SIMULATION_COUNT`); the wait scales with it. | |
-| Scope | The release holds what is on `dev`; AC, H, J, D and I come after it. | [x] | Your instructions: only the critical path goes in a release. J.1's bug (crash risk counted twice) is in the live v0.3.0 too, so releasing without it makes nothing worse. | |
-| Version | The release is `v1.0.0`, not `v0.4.0`. | [x] | The simulator now tests a different strategy (borrowing a share of each purchase, instead of holding the portfolio at a set LTV), so its results can't be compared with 0.x's. J, after the release, moves every number on the page again, so the release text keeps its Known limitation. | |
-| AC.1 | The results' impact line gives the median of each market's difference, leveraged minus plain DCA, instead of the difference of the two medians. | [x] | Your answer: build both. It is the one leverage figure on the page that isn't worked out market by market. The line says today that it compares two medians, so it isn't false and needn't hold the release. The wording is in AC in full. | |
 | AC.2 | A chart of each market's difference, leveraged minus plain DCA, with $0 marked. | [x] | Your answer: build both. The histogram can't show which leveraged run goes with which plain DCA run; this chart shows only that. | |
+| AC.2.1 | The chart's title: "Leveraged Minus Plain DCA, in the Same Simulated Market". | [x] | Your `/go`. | |
+| AC.2.2 | The Outputs line: "**Difference from plain DCA:** Final wealth of each leveraged scenario minus plain DCA's in the same simulated market, up to the 95th percentile, with $0 marked. Above $0, leverage added wealth; below it, leverage cost wealth." | [x] | Your `/go`, and your answer for the percentile: the chart leaves out the runs above it, as the histogram does. | |
+| AC.3 | The results split the difference from plain DCA by outcome, each with its share and its average, in place of the median sentence. | [x] | Your idea: "x% ended in ruin and avg -x1, y% ended in sucker …". One median says nothing of how the results are spread, and its sentence needed explaining. | |
+| AC.3.1 | The average goes on each outcome card, under the share the card already shows: "On average −$41,000 against plain DCA in the same simulated market". The median sentence is deleted. | [x] | Your answer: on each card. The cards already are the split, 💀 included when a level has it, and the line has one wording for a gain and a loss. | |
+| AC.3.2 | An expected-outcome sentence under the cards, where the median sentence was: "**The expected wealth impact of leverage is +$61,100**: the average difference from plain DCA across all simulated markets." | [x] | Your answer: this wording. It is the mean of every run's difference, which is also each card's share times its average, added up. | |
 | J.4 | Wu's fitted jumps as the Standard mode's Merton defaults (J4-A): λ 0.2029, μ −0.0560, σ 0.0886. | [x] | Your answer. H moves before J. | |
 | J.1 | The growth and volatility inputs are the whole model's: with jumps on, the diffusion's drift and variance are reduced by the jumps' own. | [x] | Bug fix: the defaults are Wu's whole-model figures and the engine adds jumps on top uncompensated, counting crash risk twice (J in full). Wu's own eq. (1) compensates the drift this way. | |
 | D.1 | The reserve input, % of the monthly budget, default 0%. | [x] | Your instruction. | |
@@ -111,9 +122,9 @@ Checks of what was released, on the live page; tell me which fail:
 | H.1 | Merton's jump intensity, mean and volatility reach the engine as config values. | [x] | Bug fix ([review](architecture-review.md), finding 5). | |
 | H.2 | The engine draws jumps as Merton's model defines them. | [x] | The correct model (DEVELOPMENT.md, Finance and modelling questions). | |
 | H.3 | Tests for H, and the page's jump copy. | [x] | Follows from H.1 and H.2. | |
-| H.3.1 | `index.html:398`, the monthly jump trial, as drafted in H in full. | [x] | Your answer: approved. | |
-| H.3.2 | `index.html:399`, the jump size, as drafted; your aside "(standard models would typically use a normal or log-normal distribution … too lazy …)" is cut. | [x] | Your answer: approved, the cut included. H makes the aside's premise false. | |
-| H.3.3 | `index.html:453`, Black Swan Frequency, as drafted. | [x] | Your answer: approved. | |
+| H.3.1 | `index.html:403`, the monthly jump trial, as drafted in H in full. | [x] | Your answer: approved. | |
+| H.3.2 | `index.html:404`, the jump size, as drafted; your aside "(standard models would typically use a normal or log-normal distribution … too lazy …)" is cut. | [x] | Your answer: approved, the cut included. H makes the aside's premise false. | |
+| H.3.3 | `index.html:452`, Black Swan Frequency, as drafted. | [x] | Your answer: approved. | |
 | H.5 | Custom mode shows each model's inputs only when that model is selected. | [x] | Your comment on the review's finding 5. | |
 | I.1 | `docs/DataFlow.md` follows the review's verdicts where the code is better. | [x] | Follows from DEVELOPMENT.md, Design docs lead the code. | |
 | I.2 | DataFlow.md marks each section Implemented, Planned (commit) or Long-term; the other oscillators and the stochastic prime are parked as one long-term project; the deposit-model part of the function names is cut. | [x] | Your answer: "other oscillators are parked". | |
@@ -129,7 +140,7 @@ Inflation plays no part in points 1 to 3.
 
 From the code:
 
-1. 💀 is final net worth at or below zero (`assembly/stats.ts:137-142`).
+1. 💀 is final net worth at or below zero (`assembly/stats.ts`, `outcomeOf`).
 2. A margin call, checked once a month (`math.ts:112`), sells only
    enough to bring the LTV back to 60% (`math.ts:136-139`), which
    leaves net worth at 40% of securities.
@@ -149,51 +160,72 @@ enough, a purchasing LTV close to it, and a short period. The rule stays
 as it is, final month only ([DEVELOPMENT.md, Copy](DEVELOPMENT.md#copy)),
 so nothing here is to be built.
 
-### AC. Leveraged minus plain DCA, market by market (AC.1, AC.2)
+### AC. Leveraged minus plain DCA, market by market (AC.2, AC.3)
 
-What is compared market by market today: Sucker and Profit
-(`assembly/stats.ts`, `outcomeOf`), each run against plain DCA in its own
-market. One market gives one final figure per account, so there is nothing
-to average within a market. What isn't: the impact line, which subtracts
-plain DCA's median from the level's (`scripts/calculatorHandler.js:353-354`).
-The two medians can come from different markets, and the median of the
-differences is another number. For the mean the two ways agree exactly.
+In `v1.0.0`, only Sucker and Profit compare each run with plain DCA in its
+own market (`assembly/stats.ts`, `outcomeOf`); the impact line subtracts
+plain DCA's median from the level's, and the two medians can come from
+different markets. The working tree replaces that with each market's
+difference: its chart, its average per outcome and its average over all
+markets.
 
 **Diagram AC1, what the results could show:**
 
 ```mermaid
 flowchart LR
-    R["every market, two final figures each:<br/>leveraged and plain DCA"] --> H["histogram (today): the two figures<br/>counted separately, the pairs lost"]
-    R --> D["AC (recommended): leveraged − plain DCA<br/>in each market, then counted"]
-    D --> L["AC.1: its median, in the impact line"]
+    R["every market, two final figures each:<br/>leveraged and plain DCA"] --> H["histogram: the two figures<br/>counted separately, the pairs lost"]
+    R --> D["AC (taken): leveraged − plain DCA<br/>in each market, then counted"]
     D --> C["AC.2: its chart, $0 marked"]
+    D --> S["AC.3.1: its average per outcome,<br/>on each card, under the share"]
+    D --> E["AC.3.2: its average over all markets,<br/>in the sentence under the cards"]
 ```
 
-- AC.1 `assembly/stats.ts`: the median of each run's final wealth (real,
-  or nominal at 0% inflation) minus plain DCA's in the same market. `scripts/simulationOrchestrator.js` reads it;
-  `scripts/calculatorHandler.js` passes it on; `getStrategySummaryNarrative`
-  (`scripts/copywritingHelper.js`) says it. Rebuild `build/` (your
-  step). Tests: `tests/unit/assembly/stats.test.js`, on runs where the two
-  ways differ; `tests/unit/copywritingHelpers.test.js`. The line, with
-  example figures:
-  - Before: "**The median wealth impact of leverage is +$23,000** compared
-    to the non leveraged scenario of median of $52,000"
-  - After: "**The median wealth impact of leverage is +$20,000** compared
-    to plain DCA in the same simulated market: leverage adds more than that
-    in half of the simulated markets, and less, or a loss, in the other
-    half."
-  - Your sentence's opening stays. Plain DCA's own median goes, because
-    the level's median minus it no longer gives the figure in the line.
-    WBS: the Sangha's step (§1.3.1) is from "the averages differ" to "this
-    is what leverage did to the same investor in the same market"; product
-    page (§1.3.2); the claim is the definition of a median (§6.2, 1-D),
-    labelled simulated; a figure's definition takes no deniable side
-    (§5.3.3). No "you", no instruction (§5.3.4). The page is read through
-    from the top before the line is written.
-- AC.2 `assembly/stats.ts`: the differences binned, with an edge at $0, as
+- AC.3, written. The page with made-up figures: Ruin 8.0%, "On average
+  −$41,000 against plain DCA in the same simulated market"; Sucker 21.0%,
+  −$18,000; Profit 71.0%, +$96,000; and under them, 8% × −41,000 +
+  21% × −18,000 + 71% × 96,000 = +$61,100.
+
+  - `assembly/stats.ts`: per level and outcome, the mean difference over
+    all its runs, those above the 95th percentile included. Shares times
+    averages add up to the level's mean difference. A mean is pulled up by
+    the few largest Profit runs.
+  - `scripts/simulationOrchestrator.js` reads them (`differences.mean`,
+    `differences.outcomeMeans`); `scripts/calculatorHandler.js` puts each
+    on its card, and no line on a card whose outcome has no run;
+    `scripts/copywritingHelper.js` has the wording. A share that rounds to
+    0.0% but has a run keeps its average. `styles.css` gives the line the
+    look of plain DCA's comparison above it.
+  - One helper, `getSign`, now writes the sign of the averages and of the
+    percentage points, "−" for a loss; what rounds to $0 has no sign.
+  - AC.3.2: the level's mean difference
+    over all runs is counted directly, with no distribution fitted. The
+    lognormal mean, e^(m + s²/2), is exact for one lump sum under GBM.
+    It doesn't fit here: a difference can be negative, which a lognormal
+    never is, and margin calls and skipped buys depend on the path. The
+    mean's own sampling error is the runs' standard deviation / √200,000,
+    0.22% of it (my arithmetic). Test, same ten markets: (−45 − 20 − 10 +
+    1,390) / 10 = 131.5.
+  - Ruin's average can be a gain: a run can beat plain DCA in its market
+    and still end below its deposits. Sucker's is never above $0, and
+    Profit's always is.
+  - Tests, on `stats.test.js`'s ten markets: 💀 −45; Ruin (−10 − 10) / 2 =
+    −10; Sucker (0 − 10 + 0) / 3 = −3.33; Profit (50 + 140 + 100 + 1,100) /
+    4 = 347.5. The card line, and its absence for an outcome with no run,
+    in `copywritingHelpers.test.js`. Docs: DataFlow.md, stats.wasm.
+- AC.2, written. `assembly/stats.ts`: the differences binned, with an edge at $0, as
   each outcome's share of all runs. `scripts/calculatorHandler.js`,
-  `index.html`: the chart under the histogram, absent at 0%. Its title and
-  the Outputs line that announces it come for sign-off before the `/go`.
+  `index.html`: the chart under the histogram, absent at 0%.
+  - Each level has its own bins, view and probability scale, unlike the
+    histogram: at the first level the leverage above 1x is about 1/25 of
+    the 40% level's (0.026 of 0.667, my arithmetic), so on one scale its
+    differences would fill a few bins and hide the other levels' bars.
+  - It opens on the 5th to the 95th percentile, $0 always in view; dragging
+    it reaches the lowest run. Runs above the 95th percentile's bin are
+    left out, as in the histogram; the Outputs line says so (AC.2.2).
+  - The two charts share one helper for their outcome bars
+    (`getOutcomeBars`), which replaces the histogram's own copy. Plain
+    DCA's median left `plainDca`: nothing reads it now.
+
   Tests: `tests/unit/assembly/stats.test.js` (no Profit at or below $0, no
   Sucker above it); `tests/unit/copywritingHelpers.test.js` (drawn at a
   leveraged level, absent at 0%). Docs: `docs/DataFlow.md`, stats.wasm.
@@ -216,19 +248,19 @@ flowchart LR
   rewritten for H.2's model);
   `tests/integration/orchestrator-worker-wasm.test.js` (λ = 0 matches no
   jumps). Docs: DataFlow.md, math's Configuration. Code comments made
-  false by H.1 go: `index.html:179-180` ("Aspirational … still
-  hardcoded") and `config.js:55-56`. The page's jump copy, signed off.
+  false by H.1 go: `index.html:180-181` ("Aspirational … still
+  hardcoded"), `config.js:55-56` and `:71`. The page's jump copy, signed off.
   Every figure is a `<span>` filled from `MERTON_PARAMS_DEFAULTS` by a
   `CopywritingHelpers` function, so J.2's new defaults reach the page
   without a copy edit; the figures shown are today's defaults (λ 0.125,
   μ −0.225, σ 0.075): 1/λ = 8 years; e^μ − 1 = −20.1%, "about 20%" (my
   arithmetic).
-  - H.3.1 `index.html:398`. Before: "Each month, a Poisson trial fires
+  - H.3.1 `index.html:403`. Before: "Each month, a Poisson trial fires
     with probability 1/96 (roughly once every 8 years)." After: "Each
     month, a jump arrives with probability 1 − e^(−λ/12), where λ is the
     expected number of jumps per year (0.125 in Standard Mode, about one
     every 8 years)."
-  - H.3.2 `index.html:399`. Before: "If it fires, a jump magnitude is
+  - H.3.2 `index.html:404`. Before: "If it fires, a jump magnitude is
     drawn uniformly from −15% to −30%. (standard models would typically
     use a normal or log-normal distribution for jumps but I'm too lazy
     to look into this right now)" After: "When one arrives, securities
@@ -236,26 +268,26 @@ flowchart LR
     jump's log-return is normal with mean μ and standard deviation σ, as
     in Merton's model (−0.225 and 0.075 in Standard Mode, a typical drop
     of about 20%)."
-  - H.3.3 `index.html:453`. Before: "**Black Swan Frequency:** 1/96 per
+  - H.3.3 `index.html:452`. Before: "**Black Swan Frequency:** 1/96 per
     month — Approximates the expectation of a 15-30% drop every 8
     years." After: "**Black Swan Frequency:** 0.125 per year —
     Approximates the expectation of a drop of about 20% every 8 years."
 
   Read-through, as a visitor reading the Tail Models list in order:
-  :398 says when a jump comes, :399 what it does, :400 (unchanged) the
-  month without one. Terms: λ is defined in :398, μ, σ and Z in :399,
+  :403 says when a jump comes, :404 what it does, :405 (unchanged) the
+  month without one. Terms: λ is defined in :403, μ, σ and Z in :404,
   each where first used (brandbook §5.3.5). Category: securities are
   multiplied, not "the portfolio" (debt isn't). Claims: the log-normal
   jump is Merton's (1976) construction, settled (§6.2, level 4);
   "about one every 8 years" is 1/λ, an expected rate. Rule 2: no "you",
-  no instruction (§5.3.4). Once: :453 restates the defaults in the
+  no instruction (§5.3.4). Once: :452 restates the defaults in the
   Standard Mode list, which is that list's job; the mechanism stays in
-  :398-:399. The line :404 ("once per decade") and the drift lines :408,
-  :449-:450 are J.3's. WBS (brandbook §1.3): the step is a mechanism
+  :403-:404. The line :409 ("once per decade") and the drift lines :413,
+  :448-:449 are J.3's. WBS (brandbook §1.3): the step is a mechanism
   stated exactly (§1.3.1); product page, micro-manual (§1.3.2); no
   deniable side is added to a formula line (§5.3.3's ceiling).
 - H.5 `scripts/calculatorHandler.js`: in Custom mode, the Merton groups
-  (`index.html:181-201`) lose `is-hidden` when the tail model is Merton
+  (`index.html:182-202`) lose `is-hidden` when the tail model is Merton
   and get it back otherwise; the GARCH and Heston groups stay hidden.
   Tests: `tests/unit/providerSelection.test.js`.
 
@@ -297,10 +329,12 @@ https://research.library.fordham.edu/crif_working_papers/28/):
 So **12.64% and 13.75% are the whole model's mean and volatility**: a
 GBM matched to the same two moments as the jump-diffusion, crash risk
 inside both. Adding the page's crash overlay on top, uncompensated,
-counts crash risk twice, as the survival report found. `index.html:498`
+counts crash risk twice, as your survival report found (a file no
+longer in `temp/`, nor are the two papers' PDFs; what J needs of them is
+written here). `index.html:497`
 paraphrases Wu §V.A but cites Hanson & Westman (2002), which holds
 neither number (the survival report, section 0, read that PDF).
-`index.html:253`, `:261`, `:408`, `:449`, `:450` and `:498`'s last
+`index.html:254`, `:262`, `:413`, `:448`, `:449` and `:497`'s last
 sentences say 12.6% is a jump-free drift that the jumps pull down to
 about 10%: by Wu's eq. (1), false. In Wu's fit the diffusion drift is
 μ − λg = 12.64% + 1.03% = 13.67%, and the total stays 12.64% (my
@@ -348,8 +382,8 @@ flowchart LR
 - J.2 `config.js`: growth 12.64 and volatility 13.75 stay (Wu, Table II
   A and §V.A); the comments say "whole model, jumps included" and cite
   Wu. `MERTON_PARAMS_DEFAULTS` become λ 0.2029, μ −0.0560, σ 0.0886.
-- J.3 Copy: `index.html:253`, `:261`, `:404`, `:408`, `:449`, `:450`,
-  `:498` say what the
+- J.3 Copy: `index.html:254`, `:262`, `:409`, `:413`, `:448`, `:449`,
+  `:497` say what the
   defaults are, cite Wu instead of Hanson & Westman, and drop the
   "jump-free drift" claim; wording for your sign-off before the `/go`
   that writes it. Docs: DataFlow.md's GBM and Merton sections.
@@ -358,8 +392,7 @@ flowchart LR
 
 ### D. Discretionary reserve (D.1 to D.4)
 
-After the release. At a margin call the investor pays in up to a % of
-the budget (10% of 500 is up to 50), which repays debt before anything
+At a margin call the investor pays in up to a % of the budget (10% of 500 is up to 50), which repays debt before anything
 is sold. Repaying beats buying: at V = 100, D = 65, x = 5, repaying
 gives 60% LTV, buying 61.9%.
 
@@ -405,6 +438,6 @@ flowchart LR
   clustering is what drives clustered margin calls, then stochastic
   prime), and the rest (Heston, MS-GARCH, the deposit-model dimension)
   is cut. The page's mentions of Heston and Markov regime-switching
-  (`index.html:412`, `:505-507`) follow in the same commit.
+  (`index.html:417`, `:504-506`) follow in the same commit.
   Recommended: the simulator's question is about account mechanics, and
   every new oscillator multiplies the composites.

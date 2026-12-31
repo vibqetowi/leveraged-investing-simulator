@@ -36,9 +36,9 @@ async function instantiate(module, imports = {}) {
       // assembly/index/getDepositsPtr() => usize
       return exports.getDepositsPtr() >>> 0;
     },
-    getLtvSchedulePtr() {
-      // assembly/index/getLtvSchedulePtr() => usize
-      return exports.getLtvSchedulePtr() >>> 0;
+    getLtvSchedulesPtr() {
+      // assembly/index/getLtvSchedulesPtr() => usize
+      return exports.getLtvSchedulesPtr() >>> 0;
     },
   }, exports);
   function __liftString(pointer) {
@@ -59,7 +59,8 @@ export const {
   getInputPtr,
   getOutputPtr,
   getDepositsPtr,
-  getLtvSchedulePtr,
+  getLtvSchedulesPtr,
+  prepareRun,
   runSimulation,
 } = await (async url => instantiate(
   await (async () => {

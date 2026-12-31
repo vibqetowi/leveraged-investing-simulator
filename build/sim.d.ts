@@ -16,13 +16,18 @@ export declare function getOutputPtr(): number;
  */
 export declare function getDepositsPtr(): number;
 /**
- * assembly/index/getLtvSchedulePtr
+ * assembly/index/getLtvSchedulesPtr
  * @returns `usize`
  */
-export declare function getLtvSchedulePtr(): number;
+export declare function getLtvSchedulesPtr(): number;
+/**
+ * assembly/index/prepareRun
+ */
+export declare function prepareRun(): void;
 /**
  * assembly/index/runSimulation
  * @param providerId `i32`
+ * @param batch `i32`
  * @returns `i32`
  */
-export declare function runSimulation(providerId: number): number;
+export declare function runSimulation(providerId: number, batch: number): number;

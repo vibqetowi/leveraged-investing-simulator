@@ -2,8 +2,11 @@
 name: Deploy Jekyll with GitHub Pages dependencies preinstalled
 
 on:
-  # Runs on pushes targeting the default branch
-  push:
+  # Runs when the Tests workflow completes on main (a release merge);
+  # the build job below deploys only when Tests succeeded.
+  workflow_run:
+    workflows: ["Tests"]
+    types: [completed]
     branches: ["main"]
 
   # Allows you to run this workflow manually from the Actions tab
@@ -24,11 +27,16 @@ concurrency:
 jobs:
   # Build job
   build:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
+      # On workflow_run, GITHUB_SHA is main's latest commit, not the one
+      # Tests ran on: check out the tested commit.
       - name: Checkout
         uses: actions/checkout@v4
-      
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:

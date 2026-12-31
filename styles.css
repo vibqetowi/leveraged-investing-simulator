@@ -19,7 +19,7 @@
     --md-chart-outcome-opacity: 0.6;
     --md-chart-dca-survival: var(--md-info-border);
     --md-chart-dca-overlay: #bdbdbd;
-    --md-chart-dca-overlay-opacity: 0.3;
+    --md-chart-skull: #000000;
     --md-chart-leveraged: var(--md-primary);
     --md-chart-unleveraged: var(--md-info-border);
 
@@ -223,17 +223,6 @@ body {
     color: var(--md-warning-text);
 }
 
-.result-verdict {
-    padding: 20px;
-    margin: 20px 0;
-    border: 3px solid var(--md-text-primary);
-    border-radius: var(--md-radius);
-    background: var(--md-text-primary);
-    color: #fff;
-}
-
-.result-verdict h3 { margin-top: 0; color: #fff; }
-
 .analysis-parameters {
     margin-bottom: 20px;
     padding-bottom: 20px;
@@ -249,20 +238,16 @@ body {
     font-size: 0.9rem;
 }
 
-.result-criteria h4,
-.result-fixes h4 { margin-top: 0; }
-
-.result-sucker { color: var(--md-warning-border); }
-.result-profit { color: var(--md-success); }
-.result-status { font-weight: 600; }
-.result-status-good { color: var(--md-success); }
-.result-status-warning { color: var(--md-warning-border); }
-
 .outcome-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 16px;
     margin-top: 20px;
+}
+
+/* A level with 💀 outcomes shows a fourth card. */
+.outcome-grid--four {
+    grid-template-columns: repeat(4, 1fr);
 }
 
 .outcome-card {
@@ -287,6 +272,11 @@ body {
     border-color: var(--md-success);
 }
 
+.outcome-card-skull {
+    background: #eeeeee;
+    border-color: var(--md-chart-skull);
+}
+
 .outcome-percent {
     font-size: 28px;
     font-weight: bold;
@@ -295,6 +285,7 @@ body {
 .outcome-percent-ruin { color: var(--md-error); }
 .outcome-percent-sucker { color: var(--md-warning-border); }
 .outcome-percent-profit { color: var(--md-success); }
+.outcome-percent-skull { color: var(--md-chart-skull); }
 
 .outcome-label {
     font-size: 0.9rem;
@@ -307,36 +298,21 @@ body {
     color: #999;
 }
 
+/* A level's share beside plain DCA's: plain text, no verdict colour. */
+.outcome-comparison {
+    font-size: 0.8rem;
+    color: var(--md-text-muted);
+}
+
 .result-divider {
     margin: 20px 0;
     border: none;
     border-top: 1px solid var(--md-border-light);
 }
 
-.result-criteria,
-.result-fixes {
-    margin-top: 24px;
-    padding: 16px;
-    border-radius: var(--md-radius-sm);
-}
-
-.result-criteria {
-    background: #f5f5f5;
-    border-left: 4px solid var(--md-primary);
-}
-
-.result-criteria table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-.result-criteria th { padding: 10px; background: #eee; border-bottom: 2px solid #bdbdbd; }
-.result-criteria td { padding: 10px; border-bottom: 1px solid var(--md-border-light); }
-.result-criteria th:not(:first-child), .result-criteria td:not(:first-child) { text-align: center; }
-.result-criteria .note { font-size: 0.75rem; color: #999; margin: 10px 0 0; }
-
-.result-fixes { background: #fff8e1; border-left: 4px solid var(--md-warning-border); }
-.result-fixes ul { margin: 12px 0; padding-left: 20px; }
-.result-fixes li { margin: 8px 0; line-height: 1.5; }
-
 @media (max-width: 600px) {
-    .outcome-grid { grid-template-columns: 1fr; }
+    .outcome-grid,
+    .outcome-grid--four { grid-template-columns: 1fr; }
 }
 
 /* === SECTION HEADERS === */
@@ -480,6 +456,12 @@ body {
     border-width: 2px;
 }
 
+.ltv-display {
+    margin-top: 4px;
+    font-size: 0.875rem;
+    color: var(--md-text-secondary);
+}
+
 /* === TOOLTIPS === */
 
 .tooltip-icon {
@@ -591,7 +573,6 @@ body {
 }
 
 .summary-box:empty,
-.chart-container:empty,
 .strategy-summary:empty {
     display: none;
 }
@@ -610,10 +591,11 @@ body {
     min-height: 60px;
 }
 
+/* Plotly measures the empty div before its first draw: it must be displayed, at its full height. */
 .chart-container {
     width: 100%;
     margin-bottom: 24px;
-    min-height: 300px;
+    height: 450px;
 }
 
 /* === SLIDER === */

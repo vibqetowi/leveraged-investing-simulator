@@ -340,7 +340,7 @@ describe('CopywritingHelpers', () => {
         const dynamicSummary = document.getElementById('dynamicSummary');
         expect(dynamicSummary.querySelector('.outcome-grid')).toBeNull();
 
-        // Moving the strategy slider (docs/bugs.md 2: its listener must be attached) re-renders
+        // Moving the strategy slider (its listener must be attached) re-renders
         // the summary for strategy index 1 (20% LTV), with the outcome grid.
         const slider = document.getElementById('strategySlider');
         slider.value = '1';

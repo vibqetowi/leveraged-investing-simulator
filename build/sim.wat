@@ -87,7 +87,7 @@
  (data $27.1 (i32.const 8632) "\02\00\00\00^\00\00\00E\00l\00e\00m\00e\00n\00t\00 \00t\00y\00p\00e\00 \00m\00u\00s\00t\00 \00b\00e\00 \00n\00u\00l\00l\00a\00b\00l\00e\00 \00i\00f\00 \00a\00r\00r\00a\00y\00 \00i\00s\00 \00h\00o\00l\00e\00y")
  (data $28 (i32.const 8752) "\t\00\00\00 \00\00\00 \00\00\00 \00\00\00\00\00\00\00$\1a\00\00\02A\00\00\00\00\00\00\02A")
  (table $0 5 5 funcref)
- (elem $0 (i32.const 1) $assembly/math/sim_gbm_none_const_const $assembly/math/sim_gbm_merton_const_const $assembly/math/prepare_gbm_none $assembly/math/prepare_gbm_merton)
+ (elem $0 (i32.const 1) $assembly/math/sim_gbm_none_const $assembly/math/sim_gbm_merton_const $assembly/math/prepare_gbm_none $assembly/math/prepare_gbm_merton)
  (export "getInputPtr" (func $assembly/index/getInputPtr))
  (export "getOutputPtr" (func $assembly/index/getOutputPtr))
  (export "getDepositsPtr" (func $assembly/index/getDepositsPtr))
@@ -2898,7 +2898,7 @@
   global.set $~lib/memory/__stack_pointer
   local.get $1
  )
- (func $assembly/math/sim_gbm_none_const_const (param $0 i32) (result f64)
+ (func $assembly/math/sim_gbm_none_const (param $0 i32) (result f64)
   (local $1 f64)
   global.get $~lib/memory/__stack_pointer
   i32.const 4
@@ -2930,7 +2930,7 @@
   global.set $~lib/memory/__stack_pointer
   local.get $1
  )
- (func $assembly/math/sim_gbm_merton_const_const (param $0 i32) (result f64)
+ (func $assembly/math/sim_gbm_merton_const (param $0 i32) (result f64)
   (local $1 f64)
   global.get $~lib/memory/__stack_pointer
   i32.const 4

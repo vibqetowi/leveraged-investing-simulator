@@ -135,10 +135,4 @@ describe('The crash inputs', () => {
         selectTailModel('merton');
         expect(IDS.map(isShown)).toEqual([true, true, true]);
     });
-
-    it('never shows the inputs of the models not built yet', () => {
-        fillValidInputs();
-        ['garchOmega', 'garchAlpha', 'garchBeta', 'hestonKappa', 'hestonTheta', 'hestonSigmaV', 'hestonRho']
-            .forEach((id) => expect(isShown(id), id).toBe(false));
-    });
 });

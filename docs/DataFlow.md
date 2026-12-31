@@ -120,7 +120,7 @@ DCA) first.
 
 ## Monthly Step Order
 
-A month has two parts. The market's move is drawn once (steps 1 and 2), by the market model `providerId` selects: `sim_gbm_merton_const_const`, for example, binds `runOscillator_gbm` and `runJump_merton`. Then the account step (steps 3 to 6), one function shared by every market model, runs once per level on that same move. It doesn't know which model drew it.
+A month has two parts. The market's move is drawn once (steps 1 and 2), by the market model `providerId` selects: `sim_gbm_merton_const`, for example, binds `runOscillator_gbm` and `runJump_merton`. Then the account step (steps 3 to 6), one function shared by every market model, runs once per level on that same move. It doesn't know which model drew it.
 
 Once per market:
 
@@ -140,12 +140,12 @@ After each month the sim adds every level's `securities` and `debt` to that mont
 
 ## Strategy Mapping
 
-Merton is a jump-diffusion overlay on an oscillator, not a standalone oscillator, so combos are named `sim_{oscillator}_{tailModel}_{targetLTV}`. The last part names the purchasing LTV's schedule, which the account step reads; the market model draws the same moves whatever it holds. **Planned** (AM): today's names carry one more `_const`, for the deposits, which goes.
+Merton is a jump-diffusion overlay on an oscillator, not a standalone oscillator, so combos are named `sim_{oscillator}_{tailModel}_{targetLTV}`. The last part names the purchasing LTV's schedule, which the account step reads; the market model draws the same moves whatever it holds.
 
-| Oscillator | Tail Model | Target LTV | Function Name Today | Provider ID | Status |
-|------------|-----------|------------|---------------------|-------------|--------|
-| GBM | None | Constant | `sim_gbm_none_const_const` | 0 | Implemented |
-| GBM | Merton | Constant | `sim_gbm_merton_const_const` | 1 | Implemented |
+| Oscillator | Tail Model | Target LTV | Function Name | Provider ID | Status |
+|------------|-----------|------------|---------------|-------------|--------|
+| GBM | None | Constant | `sim_gbm_none_const` | 0 | Implemented |
+| GBM | Merton | Constant | `sim_gbm_merton_const` | 1 | Implemented |
 | GARCH, MS-GARCH, Heston | None or Merton | Constant | none | none | Long-term (project 6) |
 
 ## Module Contracts
@@ -303,7 +303,6 @@ Adding a new oscillator, tail model, or combo changes neither the loop of `assem
 1. Write the new market model and its preparation in math.ts. Parameters of its own get their slots in `assembly/contracts.ts`, and go through the request and the worker as Merton's do.
 2. Append them to the `PROVIDERS` and `PREPARATIONS` arrays, both at the next `providerId`.
 3. Add its entries to `SIMULATOR_IDS` and `PROVIDER_ID_MAP` (`config.js`), and enable the dropdown option(s) in `index.html`.
-4. Let `resolveProviderId` (`calculatorHandler.js`) accept the new ID: it refuses any but 0 and 1. **Planned** (AM): that check goes, and this step with it.
 
 The other oscillators, a stochastic prime rate and variable inflation are **Long-term** (project 6).
 

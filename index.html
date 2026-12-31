@@ -124,59 +124,6 @@
             </select>
         </div>
 
-        <!-- Aspirational: GARCH params (Config.omega/alpha/beta), not yet wired to math.ts -->
-        <div class="input-group is-hidden" id="garchOmegaGroup">
-            <div class="label-wrapper">
-                <label>GARCH Omega <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Long-run variance constant for the GARCH oscillator.</div>
-            </div>
-            <input type="number" id="garchOmega" step="0.00001">
-        </div>
-        <div class="input-group is-hidden" id="garchAlphaGroup">
-            <div class="label-wrapper">
-                <label>GARCH Alpha <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Weight on the most recent squared shock in the GARCH oscillator.</div>
-            </div>
-            <input type="number" id="garchAlpha" step="0.01">
-        </div>
-        <div class="input-group is-hidden" id="garchBetaGroup">
-            <div class="label-wrapper">
-                <label>GARCH Beta <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Weight on prior conditional variance (persistence) in the GARCH oscillator.</div>
-            </div>
-            <input type="number" id="garchBeta" step="0.01">
-        </div>
-
-        <!-- Aspirational: Heston params (Config.kappa/theta/sigma_v/rho), not yet wired to math.ts -->
-        <div class="input-group is-hidden" id="hestonKappaGroup">
-            <div class="label-wrapper">
-                <label>Heston Kappa <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Speed of mean reversion of variance in the Heston oscillator.</div>
-            </div>
-            <input type="number" id="hestonKappa" step="0.1">
-        </div>
-        <div class="input-group is-hidden" id="hestonThetaGroup">
-            <div class="label-wrapper">
-                <label>Heston Theta <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Long-run variance level in the Heston oscillator.</div>
-            </div>
-            <input type="number" id="hestonTheta" step="0.01">
-        </div>
-        <div class="input-group is-hidden" id="hestonSigmaVGroup">
-            <div class="label-wrapper">
-                <label>Heston Sigma_v <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Volatility of variance ("vol of vol") in the Heston oscillator.</div>
-            </div>
-            <input type="number" id="hestonSigmaV" step="0.01">
-        </div>
-        <div class="input-group is-hidden" id="hestonRhoGroup">
-            <div class="label-wrapper">
-                <label>Heston Rho <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Correlation between asset and variance shocks in the Heston oscillator.</div>
-            </div>
-            <input type="number" id="hestonRho" step="0.01">
-        </div>
-
         <!-- The crash inputs, which crashInputs.js turns into Merton's parameters: shown in Custom Mode with the Merton tail model (updateCrashInputs, calculatorHandler.js). -->
         <div class="input-group is-hidden" id="crashFrequencyGroup">
             <div class="label-wrapper">

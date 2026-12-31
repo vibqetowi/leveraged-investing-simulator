@@ -102,8 +102,6 @@ function setMode(mode) {
     
     ['growth', 'vol', 'marginCall', 'primeRate', 'spreadRate', 'inflationRate',
         'oscillatorSelect', 'tailModelSelect',
-        'garchOmega', 'garchAlpha', 'garchBeta',
-        'hestonKappa', 'hestonTheta', 'hestonSigmaV', 'hestonRho',
         ...Object.keys(CRASH_INPUT_DEFAULTS)]
         .forEach(id => setInputLocked(document.getElementById(id), isStandard));
     
@@ -315,12 +313,7 @@ function resolveProviderId() {
         throw new Error(`Unsupported simulation combination: ${key}`);
     }
 
-    const providerId = PROVIDER_ID_MAP[key];
-    if (providerId !== 0 && providerId !== 1) {
-        throw new Error(`Simulation combination is not implemented: ${key}`);
-    }
-
-    return providerId;
+    return PROVIDER_ID_MAP[key];
 }
 
 function getSimulationInputs() {
@@ -812,15 +805,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // Calculate and set initial loan amount
     const initialLoanAmount = (DEFAULT_INPUTS.STARTING_DEPOSIT * DEFAULT_INPUTS.STARTING_LTV / 100).toFixed(0);
     document.getElementById('loanAmount').value = initialLoanAmount;
-
-    // Pre-fill future mechanism parameter inputs; they remain hidden until their simulators are compiled.
-    document.getElementById('garchOmega').value = GARCH_PARAMS_DEFAULTS.OMEGA;
-    document.getElementById('garchAlpha').value = GARCH_PARAMS_DEFAULTS.ALPHA;
-    document.getElementById('garchBeta').value = GARCH_PARAMS_DEFAULTS.BETA;
-    document.getElementById('hestonKappa').value = HESTON_PARAMS_DEFAULTS.KAPPA;
-    document.getElementById('hestonTheta').value = HESTON_PARAMS_DEFAULTS.THETA;
-    document.getElementById('hestonSigmaV').value = HESTON_PARAMS_DEFAULTS.SIGMA_V;
-    document.getElementById('hestonRho').value = HESTON_PARAMS_DEFAULTS.RHO;
 
     // Set initial mode to standard
     setMode('standard');

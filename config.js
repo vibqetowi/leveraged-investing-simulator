@@ -5,14 +5,14 @@
 
 // IDs for complete precompiled simulator compositions.
 const SIMULATOR_IDS = {
-    GBM_NONE_CONST_CONST: 0,
-    GBM_MERTON_CONST_CONST: 1
+    GBM_NONE_CONST: 0,
+    GBM_MERTON_CONST: 1
 };
 
 // Custom Mode resolves its two visible mechanism selectors to one compiled simulator.
 const PROVIDER_ID_MAP = {
-    'gbm+none': SIMULATOR_IDS.GBM_NONE_CONST_CONST,
-    'gbm+merton': SIMULATOR_IDS.GBM_MERTON_CONST_CONST
+    'gbm+none': SIMULATOR_IDS.GBM_NONE_CONST,
+    'gbm+merton': SIMULATOR_IDS.GBM_MERTON_CONST
 };
 
 // UI-facing option lists for the Custom Mode oscillator/tail model selectors
@@ -30,11 +30,10 @@ const TAIL_MODELS = {
 // Standard Mode Default Values (Research-backed assumptions)
 const STANDARD_MODE_DEFAULTS = {
     SIMULATOR: {
-        id: SIMULATOR_IDS.GBM_MERTON_CONST_CONST,
-        name: 'sim_gbm_merton_const_const',
+        id: SIMULATOR_IDS.GBM_MERTON_CONST,
+        name: 'sim_gbm_merton_const',
         oscillator: 'gbm',
         tailModel: 'merton',
-        depositModel: 'constant',
         ltvModel: 'constant'
     },
     PERIOD_YEARS: 30,
@@ -55,21 +54,6 @@ const STANDARD_MODE_DEFAULTS = {
 function getEffectiveBorrowingRate(primeRate = STANDARD_MODE_DEFAULTS.PRIME_RATE, spreadRate = STANDARD_MODE_DEFAULTS.SPREAD_RATE) {
     return primeRate + spreadRate;
 }
-
-// Aspirational Config struct fields (see docs/DataFlow.md "Memory Layout"): math.ts has no GARCH
-// and no Heston, so nothing reads these two sets.
-const GARCH_PARAMS_DEFAULTS = {
-    OMEGA: 0.00001,   // long-run variance constant
-    ALPHA: 0.08,      // weight on the most recent squared shock
-    BETA: 0.90        // weight on prior conditional variance (persistence)
-};
-
-const HESTON_PARAMS_DEFAULTS = {
-    KAPPA: 2.0,       // speed of mean reversion of variance
-    THETA: 0.04,      // long-run variance level
-    SIGMA_V: 0.3,     // volatility of variance ("vol of vol")
-    RHO: -0.7         // correlation between asset and variance shocks
-};
 
 // Merton's jumps (assembly/math.ts, prepare_gbm_merton): Standard Mode always runs with these;
 // Custom Mode starts from them. From the same fit as GROWTH_RATE and VOLATILITY above, which leave
@@ -125,8 +109,6 @@ if (typeof window !== 'undefined') {
     window.PROVIDER_ID_MAP = PROVIDER_ID_MAP;
     window.OSCILLATORS = OSCILLATORS;
     window.TAIL_MODELS = TAIL_MODELS;
-    window.GARCH_PARAMS_DEFAULTS = GARCH_PARAMS_DEFAULTS;
-    window.HESTON_PARAMS_DEFAULTS = HESTON_PARAMS_DEFAULTS;
     window.MERTON_PARAMS_DEFAULTS = MERTON_PARAMS_DEFAULTS;
     window.config = {
         STANDARD_MODE_DEFAULTS,
@@ -135,8 +117,6 @@ if (typeof window !== 'undefined') {
         PROVIDER_ID_MAP,
         OSCILLATORS,
         TAIL_MODELS,
-        GARCH_PARAMS_DEFAULTS,
-        HESTON_PARAMS_DEFAULTS,
         MERTON_PARAMS_DEFAULTS
     };
 }
@@ -148,8 +128,6 @@ if (typeof globalThis !== 'undefined') {
     globalThis.PROVIDER_ID_MAP = PROVIDER_ID_MAP;
     globalThis.OSCILLATORS = OSCILLATORS;
     globalThis.TAIL_MODELS = TAIL_MODELS;
-    globalThis.GARCH_PARAMS_DEFAULTS = GARCH_PARAMS_DEFAULTS;
-    globalThis.HESTON_PARAMS_DEFAULTS = HESTON_PARAMS_DEFAULTS;
     globalThis.MERTON_PARAMS_DEFAULTS = MERTON_PARAMS_DEFAULTS;
     globalThis.config = globalThis.config || {
         STANDARD_MODE_DEFAULTS,
@@ -158,8 +136,6 @@ if (typeof globalThis !== 'undefined') {
         PROVIDER_ID_MAP,
         OSCILLATORS,
         TAIL_MODELS,
-        GARCH_PARAMS_DEFAULTS,
-        HESTON_PARAMS_DEFAULTS,
         MERTON_PARAMS_DEFAULTS
     };
 }
@@ -172,8 +148,6 @@ if (typeof module !== 'undefined' && module.exports) {
         PROVIDER_ID_MAP,
         OSCILLATORS,
         TAIL_MODELS,
-        GARCH_PARAMS_DEFAULTS,
-        HESTON_PARAMS_DEFAULTS,
         MERTON_PARAMS_DEFAULTS
     };
 }

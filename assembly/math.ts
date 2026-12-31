@@ -71,18 +71,18 @@ type SimulationMethod = (config: StaticArray<f64>) => f64;
 // Writes what every month of a model shares into the config's computed slots.
 type MarketPreparation = (config: StaticArray<f64>) => void;
 
-export function sim_gbm_none_const_const(config: StaticArray<f64>): f64 {
+export function sim_gbm_none_const(config: StaticArray<f64>): f64 {
     return runOscillator_gbm(config);
 }
 
 // Rolls for the jump first: a month with one is the jump's alone, any other an ordinary month.
-export function sim_gbm_merton_const_const(config: StaticArray<f64>): f64 {
+export function sim_gbm_merton_const(config: StaticArray<f64>): f64 {
     const hasJump = Math.random() < config[CONFIG_JUMP_PROBABILITY];
     return hasJump ? runJump_merton(config) : runOscillator_gbm(config);
 }
 
 // Both by provider ID.
-const PROVIDERS: SimulationMethod[] = [sim_gbm_none_const_const, sim_gbm_merton_const_const];
+const PROVIDERS: SimulationMethod[] = [sim_gbm_none_const, sim_gbm_merton_const];
 const PREPARATIONS: MarketPreparation[] = [prepare_gbm_none, prepare_gbm_merton];
 
 export function getSimulationMethod(providerId: i32): SimulationMethod {

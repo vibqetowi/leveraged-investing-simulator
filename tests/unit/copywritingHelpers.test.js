@@ -124,6 +124,19 @@ describe('CopywritingHelpers', () => {
         expect(window.CopywritingHelpers.getPurchasingLtvLabel(ltvPercent)).toBe(label);
     });
 
+    // Of 200,000 runs, 1 is 0.0005% and 99 are 0.0495%: above zero, but 0.0% to one decimal.
+    it.each([
+        [0, '0.0%'],
+        [0.0005, '&lt;0.1%'],
+        [0.0495, '&lt;0.1%'],
+        [0.06, '0.1%'],
+        [0.1, '0.1%'],
+        [7.31, '7.3%'],
+        [100, '100.0%']
+    ])('shows an outcome share of %s%% as %s', (percent, text) => {
+        expect(window.CopywritingHelpers.getOutcomeShareHtml(percent)).toBe(text);
+    });
+
     // A difference of two shares, in percentage points, each share rounded to 0.1 first.
     it.each([
         [7, 5, '5.0%', '+2.0 points'],
@@ -523,10 +536,12 @@ describe('CopywritingHelpers', () => {
         // 10% has no 💀 run; 50% has 5% of its runs at or below zero, all in the first bin.
         const none = level(0.1, 0, [0, 0]);
         const some = level(0.5, 5, [0.05, 0]);
+        // 1 run in 200,000: a card, whose share is too small for one decimal.
+        const one = level(0.2, 0.0005, [0.000005, 0]);
 
         appWindow.displayResults({
             benchmark,
-            strategies: [benchmark, none, some],
+            strategies: [benchmark, none, some, one],
             loanDetails: { initialEquity: 10000, monthlyBudget: 500, inflationRate: 0.035, years: 1, months: 1 }
         });
         const slider = appDocument.getElementById('strategySlider');
@@ -556,6 +571,9 @@ describe('CopywritingHelpers', () => {
         expect(traces[0]).toMatchObject({ type: 'bar', x: [25, 75], width: 50, opacity: 1 });
         expect(traces[0].y).toBe(some.histogram.shares.skull);
         expect(traces[0].marker.color).toBe(css('--md-chart-skull'));
+
+        select(3);
+        expect(summary.querySelector('.outcome-card-skull .outcome-percent').textContent).toBe('<0.1%');
     });
 
     it('shows baseline survival without DCA comparison and plots all average wealth values together', async () => {

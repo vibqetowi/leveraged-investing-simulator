@@ -587,6 +587,17 @@ const CopywritingHelpers = {
     },
 
     /**
+     * An outcome's share, in %, as its card shows it: "7.3%". One above zero that would round to
+     * "0.0%" is "<0.1%", so a card shown for a few runs doesn't say there are none. The "<" is
+     * escaped: the card is HTML.
+     */
+    getOutcomeShareHtml(percent) {
+        const share = numberOr(percent);
+        const rounded = share.toFixed(1);
+        return share > 0 && rounded === '0.0' ? '&lt;0.1%' : `${rounded}%`;
+    },
+
+    /**
      * A level's share beside plain DCA's on the same paths, both in %: "plain DCA 5.0% · +2.0 points".
      * The difference of two shares is in percentage points, never percent, and carries no verdict.
      */

@@ -413,7 +413,7 @@ function updateSummary(strategyIndex) {
     // One card per outcome, worst first; 💀's only for a level that has 💀 outcomes.
     const outcomeCard = (type, comparisonHtml = '') => `
             <div class="outcome-card outcome-card-${type}">
-                <div class="outcome-percent outcome-percent-${type}">${trinaryStats[`${type}Percent`].toFixed(1)}%</div>
+                <div class="outcome-percent outcome-percent-${type}">${CopywritingHelpers.getOutcomeShareHtml(trinaryStats[`${type}Percent`])}</div>
                 ${comparisonHtml}
                 <div class="outcome-label">${CopywritingHelpers.getOutcomeLabel(type)}</div>
                 <div class="outcome-description">${CopywritingHelpers.getOutcomeDescription(type, inflationRate)}</div>

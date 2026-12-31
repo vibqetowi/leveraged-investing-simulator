@@ -2,10 +2,10 @@
  (type $0 (func (result i32)))
  (type $1 (func))
  (type $2 (func (param i32) (result f64)))
- (type $3 (func (param i32 i32) (result i32)))
- (type $4 (func (param i32 i32 i32 i32)))
- (type $5 (func (result f64)))
- (type $6 (func (param f64) (result f64)))
+ (type $3 (func (result f64)))
+ (type $4 (func (param f64) (result f64)))
+ (type $5 (func (param i32 i32) (result i32)))
+ (type $6 (func (param i32 i32 i32 i32)))
  (type $7 (func (param i32)))
  (type $8 (func (param i32 i32)))
  (type $9 (func (param i64) (result i32)))
@@ -1116,6 +1116,251 @@
   i32.const 2
   i32.and
   select
+ )
+ (func $assembly/math/randn (result f64)
+  (local $0 f64)
+  (local $1 f64)
+  loop $while-continue|0
+   local.get $0
+   f64.const 0
+   f64.eq
+   if
+    call $~lib/math/NativeMath.random
+    local.set $0
+    br $while-continue|0
+   end
+  end
+  loop $while-continue|1
+   local.get $1
+   f64.const 0
+   f64.eq
+   if
+    call $~lib/math/NativeMath.random
+    local.set $1
+    br $while-continue|1
+   end
+  end
+  local.get $0
+  call $~lib/math/NativeMath.log
+  f64.const -2
+  f64.mul
+  f64.sqrt
+  local.get $1
+  f64.const 6.283185307179586
+  f64.mul
+  call $~lib/math/NativeMath.cos
+  f64.mul
+ )
+ (func $~lib/math/NativeMath.exp (param $0 f64) (result f64)
+  (local $1 i32)
+  (local $2 i64)
+  (local $3 f64)
+  (local $4 f64)
+  (local $5 i32)
+  (local $6 i64)
+  (local $7 f64)
+  (local $8 f64)
+  block $~lib/util/math/exp_lut|inlined.0 (result f64)
+   local.get $0
+   i64.reinterpret_f64
+   local.tee $2
+   i64.const 52
+   i64.shr_u
+   i32.wrap_i64
+   i32.const 2047
+   i32.and
+   local.tee $1
+   i32.const 969
+   i32.sub
+   local.tee $5
+   i32.const 63
+   i32.ge_u
+   if
+    f64.const 1
+    local.get $5
+    i32.const -2147483648
+    i32.ge_u
+    br_if $~lib/util/math/exp_lut|inlined.0
+    drop
+    local.get $1
+    i32.const 1033
+    i32.ge_u
+    if
+     f64.const 0
+     local.get $2
+     i64.const -4503599627370496
+     i64.eq
+     br_if $~lib/util/math/exp_lut|inlined.0
+     drop
+     local.get $0
+     f64.const 1
+     f64.add
+     local.get $1
+     i32.const 2047
+     i32.ge_u
+     br_if $~lib/util/math/exp_lut|inlined.0
+     drop
+     f64.const 0
+     f64.const inf
+     local.get $2
+     i64.const 0
+     i64.lt_s
+     select
+     br $~lib/util/math/exp_lut|inlined.0
+    end
+    i32.const 0
+    local.set $1
+   end
+   local.get $0
+   f64.const 184.6649652337873
+   f64.mul
+   f64.const 6755399441055744
+   f64.add
+   local.tee $3
+   i64.reinterpret_f64
+   local.tee $6
+   i64.const 127
+   i64.and
+   i64.const 1
+   i64.shl
+   i32.wrap_i64
+   i32.const 3
+   i32.shl
+   i32.const 5456
+   i32.add
+   local.tee $5
+   i64.load offset=8
+   local.get $6
+   i64.const 45
+   i64.shl
+   i64.add
+   local.set $2
+   local.get $0
+   local.get $3
+   f64.const -6755399441055744
+   f64.add
+   local.tee $0
+   f64.const -0.005415212348111709
+   f64.mul
+   f64.add
+   local.get $0
+   f64.const -1.2864023111638346e-14
+   f64.mul
+   f64.add
+   local.tee $0
+   local.get $0
+   f64.mul
+   local.set $3
+   local.get $5
+   f64.load
+   local.get $0
+   f64.add
+   local.get $3
+   local.get $0
+   f64.const 0.16666666666665886
+   f64.mul
+   f64.const 0.49999999999996786
+   f64.add
+   f64.mul
+   f64.add
+   local.get $3
+   local.get $3
+   f64.mul
+   local.get $0
+   f64.const 0.008333335853059549
+   f64.mul
+   f64.const 0.0416666808410674
+   f64.add
+   f64.mul
+   f64.add
+   local.set $0
+   local.get $1
+   i32.eqz
+   if
+    block $~lib/util/math/specialcase|inlined.0 (result f64)
+     local.get $6
+     i64.const 2147483648
+     i64.and
+     i64.eqz
+     if
+      local.get $2
+      i64.const 4544132024016830464
+      i64.sub
+      f64.reinterpret_i64
+      local.tee $3
+      local.get $3
+      local.get $0
+      f64.mul
+      f64.add
+      f64.const 5486124068793688683255936e279
+      f64.mul
+      br $~lib/util/math/specialcase|inlined.0
+     end
+     local.get $2
+     i64.const 4602678819172646912
+     i64.add
+     local.tee $2
+     f64.reinterpret_i64
+     local.tee $3
+     local.get $0
+     f64.mul
+     local.set $7
+     local.get $3
+     local.get $7
+     f64.add
+     local.tee $4
+     f64.abs
+     f64.const 1
+     f64.lt
+     if (result f64)
+      f64.const 1
+      local.get $4
+      f64.copysign
+      local.tee $8
+      local.get $4
+      f64.add
+      local.tee $0
+      local.get $8
+      local.get $0
+      f64.sub
+      local.get $4
+      f64.add
+      local.get $3
+      local.get $4
+      f64.sub
+      local.get $7
+      f64.add
+      f64.add
+      f64.add
+      local.get $8
+      f64.sub
+      local.tee $0
+      f64.const 0
+      f64.eq
+      if (result f64)
+       local.get $2
+       i64.const -9223372036854775808
+       i64.and
+       f64.reinterpret_i64
+      else
+       local.get $0
+      end
+     else
+      local.get $4
+     end
+     f64.const 2.2250738585072014e-308
+     f64.mul
+    end
+    br $~lib/util/math/exp_lut|inlined.0
+   end
+   local.get $2
+   f64.reinterpret_i64
+   local.tee $3
+   local.get $3
+   local.get $0
+   f64.mul
+   f64.add
+  end
  )
  (func $~lib/rt/itcms/visitRoots
   (local $0 i32)
@@ -2576,13 +2821,6 @@
  )
  (func $assembly/math/runOscillator_gbm (param $0 i32) (result f64)
   (local $1 f64)
-  (local $2 i64)
-  (local $3 f64)
-  (local $4 f64)
-  (local $5 f64)
-  (local $6 i32)
-  (local $7 i64)
-  (local $8 f64)
   global.get $~lib/memory/__stack_pointer
   i32.const 4
   i32.sub
@@ -2607,260 +2845,29 @@
   local.get $0
   i32.const 4
   call $~lib/staticarray/StaticArray<f64>#__get
-  local.set $4
+  local.set $1
   global.get $~lib/memory/__stack_pointer
   local.get $0
   i32.store
-  local.get $4
+  local.get $1
   local.get $0
   i32.const 3
   call $~lib/staticarray/StaticArray<f64>#__get
-  local.tee $4
+  local.tee $1
   f64.const 0.5
   f64.mul
-  local.get $4
+  local.get $1
   f64.mul
   f64.sub
   f64.const 0.08333333333333333
   f64.mul
-  local.set $5
-  loop $while-continue|0
-   local.get $1
-   f64.const 0
-   f64.eq
-   if
-    call $~lib/math/NativeMath.random
-    local.set $1
-    br $while-continue|0
-   end
-  end
-  loop $while-continue|1
-   local.get $3
-   f64.const 0
-   f64.eq
-   if
-    call $~lib/math/NativeMath.random
-    local.set $3
-    br $while-continue|1
-   end
-  end
-  block $~lib/util/math/exp_lut|inlined.0 (result f64)
-   local.get $5
-   local.get $4
-   f64.const 0.28867513459481287
-   f64.mul
-   local.get $1
-   call $~lib/math/NativeMath.log
-   f64.const -2
-   f64.mul
-   f64.sqrt
-   local.get $3
-   f64.const 6.283185307179586
-   f64.mul
-   call $~lib/math/NativeMath.cos
-   f64.mul
-   f64.mul
-   f64.add
-   local.tee $1
-   i64.reinterpret_f64
-   local.tee $2
-   i64.const 52
-   i64.shr_u
-   i32.wrap_i64
-   i32.const 2047
-   i32.and
-   local.tee $0
-   i32.const 969
-   i32.sub
-   local.tee $6
-   i32.const 63
-   i32.ge_u
-   if
-    f64.const 1
-    local.get $6
-    i32.const -2147483648
-    i32.ge_u
-    br_if $~lib/util/math/exp_lut|inlined.0
-    drop
-    local.get $0
-    i32.const 1033
-    i32.ge_u
-    if
-     f64.const 0
-     local.get $2
-     i64.const -4503599627370496
-     i64.eq
-     br_if $~lib/util/math/exp_lut|inlined.0
-     drop
-     local.get $1
-     f64.const 1
-     f64.add
-     local.get $0
-     i32.const 2047
-     i32.ge_u
-     br_if $~lib/util/math/exp_lut|inlined.0
-     drop
-     f64.const 0
-     f64.const inf
-     local.get $2
-     i64.const 0
-     i64.lt_s
-     select
-     br $~lib/util/math/exp_lut|inlined.0
-    end
-    i32.const 0
-    local.set $0
-   end
-   local.get $1
-   f64.const 184.6649652337873
-   f64.mul
-   f64.const 6755399441055744
-   f64.add
-   local.tee $3
-   i64.reinterpret_f64
-   local.tee $7
-   i64.const 127
-   i64.and
-   i64.const 1
-   i64.shl
-   i32.wrap_i64
-   i32.const 3
-   i32.shl
-   i32.const 5456
-   i32.add
-   local.tee $6
-   i64.load offset=8
-   local.get $7
-   i64.const 45
-   i64.shl
-   i64.add
-   local.set $2
-   local.get $1
-   local.get $3
-   f64.const -6755399441055744
-   f64.add
-   local.tee $1
-   f64.const -0.005415212348111709
-   f64.mul
-   f64.add
-   local.get $1
-   f64.const -1.2864023111638346e-14
-   f64.mul
-   f64.add
-   local.tee $1
-   local.get $1
-   f64.mul
-   local.set $3
-   local.get $6
-   f64.load
-   local.get $1
-   f64.add
-   local.get $3
-   local.get $1
-   f64.const 0.16666666666665886
-   f64.mul
-   f64.const 0.49999999999996786
-   f64.add
-   f64.mul
-   f64.add
-   local.get $3
-   local.get $3
-   f64.mul
-   local.get $1
-   f64.const 0.008333335853059549
-   f64.mul
-   f64.const 0.0416666808410674
-   f64.add
-   f64.mul
-   f64.add
-   local.set $1
-   local.get $0
-   i32.eqz
-   if
-    block $~lib/util/math/specialcase|inlined.0 (result f64)
-     local.get $7
-     i64.const 2147483648
-     i64.and
-     i64.eqz
-     if
-      local.get $2
-      i64.const 4544132024016830464
-      i64.sub
-      f64.reinterpret_i64
-      local.tee $3
-      local.get $3
-      local.get $1
-      f64.mul
-      f64.add
-      f64.const 5486124068793688683255936e279
-      f64.mul
-      br $~lib/util/math/specialcase|inlined.0
-     end
-     local.get $2
-     i64.const 4602678819172646912
-     i64.add
-     local.tee $2
-     f64.reinterpret_i64
-     local.tee $3
-     local.get $1
-     f64.mul
-     local.set $4
-     local.get $3
-     local.get $4
-     f64.add
-     local.tee $5
-     f64.abs
-     f64.const 1
-     f64.lt
-     if (result f64)
-      f64.const 1
-      local.get $5
-      f64.copysign
-      local.tee $1
-      local.get $5
-      f64.add
-      local.tee $8
-      local.get $1
-      local.get $8
-      f64.sub
-      local.get $5
-      f64.add
-      local.get $3
-      local.get $5
-      f64.sub
-      local.get $4
-      f64.add
-      f64.add
-      f64.add
-      local.get $1
-      f64.sub
-      local.tee $1
-      f64.const 0
-      f64.eq
-      if (result f64)
-       local.get $2
-       i64.const -9223372036854775808
-       i64.and
-       f64.reinterpret_i64
-      else
-       local.get $1
-      end
-     else
-      local.get $5
-     end
-     f64.const 2.2250738585072014e-308
-     f64.mul
-    end
-    br $~lib/util/math/exp_lut|inlined.0
-   end
-   local.get $2
-   f64.reinterpret_i64
-   local.tee $3
-   local.get $3
-   local.get $1
-   f64.mul
-   f64.add
-  end
+  local.get $1
+  f64.const 0.28867513459481287
+  f64.mul
+  call $assembly/math/randn
+  f64.mul
+  f64.add
+  call $~lib/math/NativeMath.exp
   local.set $1
   global.get $~lib/memory/__stack_pointer
   i32.const 4
@@ -2903,57 +2910,101 @@
  (func $assembly/math/sim_gbm_merton_const_const (param $0 i32) (result f64)
   (local $1 f64)
   (local $2 f64)
+  (local $3 f64)
+  (local $4 f64)
   global.get $~lib/memory/__stack_pointer
   i32.const 4
   i32.sub
   global.set $~lib/memory/__stack_pointer
-  global.get $~lib/memory/__stack_pointer
-  i32.const 8640
-  i32.lt_s
-  if
-   i32.const 41440
-   i32.const 41488
-   i32.const 1
-   i32.const 1
-   call $~lib/builtins/abort
-   unreachable
-  end
-  global.get $~lib/memory/__stack_pointer
-  i32.const 0
-  i32.store
-  global.get $~lib/memory/__stack_pointer
-  local.get $0
-  i32.store
-  local.get $0
-  call $assembly/math/runOscillator_gbm
-  local.set $1
-  global.get $~lib/memory/__stack_pointer
-  local.get $0
-  i32.store
-  block $__inlined_func$assembly/math/simulateMertonJumpFactor$6 (result f64)
-   call $~lib/math/NativeMath.random
-   f64.const 0.010416666666666666
-   f64.lt
-   if
-    f64.const 1
+  block $folding-inner0
+   global.get $~lib/memory/__stack_pointer
+   i32.const 8640
+   i32.lt_s
+   br_if $folding-inner0
+   global.get $~lib/memory/__stack_pointer
+   i32.const 0
+   i32.store
+   global.get $~lib/memory/__stack_pointer
+   local.get $0
+   i32.store
+   local.get $0
+   call $assembly/math/runOscillator_gbm
+   local.set $1
+   global.get $~lib/memory/__stack_pointer
+   local.get $0
+   i32.store
+   global.get $~lib/memory/__stack_pointer
+   i32.const 4
+   i32.sub
+   global.set $~lib/memory/__stack_pointer
+   global.get $~lib/memory/__stack_pointer
+   i32.const 8640
+   i32.lt_s
+   br_if $folding-inner0
+   global.get $~lib/memory/__stack_pointer
+   i32.const 0
+   i32.store
+   block $__inlined_func$assembly/math/simulateMertonJumpFactor$89 (result f64)
+    global.get $~lib/memory/__stack_pointer
+    local.get $0
+    i32.store
+    local.get $0
+    i32.const 11
+    call $~lib/staticarray/StaticArray<f64>#__get
+    local.set $3
+    global.get $~lib/memory/__stack_pointer
+    local.get $0
+    i32.store
+    local.get $0
+    i32.const 12
+    call $~lib/staticarray/StaticArray<f64>#__get
+    local.set $4
+    global.get $~lib/memory/__stack_pointer
+    local.get $0
+    i32.store
+    local.get $0
+    i32.const 13
+    call $~lib/staticarray/StaticArray<f64>#__get
+    local.set $2
     call $~lib/math/NativeMath.random
-    f64.const 0.15
-    f64.mul
-    f64.const 0.15
-    f64.add
+    f64.const 1
+    local.get $3
+    f64.const -12
+    f64.div
+    call $~lib/math/NativeMath.exp
     f64.sub
-    br $__inlined_func$assembly/math/simulateMertonJumpFactor$6
+    f64.lt
+    if
+     local.get $4
+     local.get $2
+     call $assembly/math/randn
+     f64.mul
+     f64.add
+     call $~lib/math/NativeMath.exp
+     br $__inlined_func$assembly/math/simulateMertonJumpFactor$89
+    end
+    f64.const 1
    end
-   f64.const 1
+   local.set $2
+   global.get $~lib/memory/__stack_pointer
+   i32.const 4
+   i32.add
+   global.set $~lib/memory/__stack_pointer
+   global.get $~lib/memory/__stack_pointer
+   i32.const 4
+   i32.add
+   global.set $~lib/memory/__stack_pointer
+   local.get $1
+   local.get $2
+   f64.mul
+   return
   end
-  local.set $2
-  global.get $~lib/memory/__stack_pointer
-  i32.const 4
-  i32.add
-  global.set $~lib/memory/__stack_pointer
-  local.get $1
-  local.get $2
-  f64.mul
+  i32.const 41440
+  i32.const 41488
+  i32.const 1
+  i32.const 1
+  call $~lib/builtins/abort
+  unreachable
  )
  (func $assembly/index/atLeast (param $0 i32) (param $1 i32) (result i32)
   global.get $~lib/memory/__stack_pointer
@@ -3399,7 +3450,7 @@
    if
     i32.const 8304
     i32.const 8384
-    i32.const 77
+    i32.const 80
     i32.const 9
     call $~lib/builtins/abort
     unreachable
@@ -3825,7 +3876,7 @@
           f64.min
           f64.neg
          else
-          block $__inlined_func$assembly/math/recurringPurchase$110 (result f64)
+          block $__inlined_func$assembly/math/recurringPurchase$111 (result f64)
            global.get $~lib/memory/__stack_pointer
            local.get $10
            i32.store
@@ -3852,7 +3903,7 @@
            local.tee $13
            f64.const 0
            f64.le
-           br_if $__inlined_func$assembly/math/recurringPurchase$110
+           br_if $__inlined_func$assembly/math/recurringPurchase$111
            drop
            local.get $17
            f64.neg
@@ -3866,7 +3917,7 @@
            f64.sub
            local.get $19
            f64.lt
-           br_if $__inlined_func$assembly/math/recurringPurchase$110
+           br_if $__inlined_func$assembly/math/recurringPurchase$111
            drop
            local.get $16
            f64.const 0
@@ -3884,7 +3935,7 @@
             f64.div
             local.get $13
             f64.lt
-            br_if $__inlined_func$assembly/math/recurringPurchase$110
+            br_if $__inlined_func$assembly/math/recurringPurchase$111
             drop
            end
            local.get $13
@@ -4051,7 +4102,7 @@
   global.get $~lib/rt/itcms/threshold
   i32.ge_u
   if
-   block $__inlined_func$~lib/rt/itcms/interrupt$76
+   block $__inlined_func$~lib/rt/itcms/interrupt$74
     i32.const 2048
     local.set $0
     loop $do-loop|0
@@ -4072,7 +4123,7 @@
       i32.const 1024
       i32.add
       global.set $~lib/rt/itcms/threshold
-      br $__inlined_func$~lib/rt/itcms/interrupt$76
+      br $__inlined_func$~lib/rt/itcms/interrupt$74
      end
      local.get $0
      i32.const 0

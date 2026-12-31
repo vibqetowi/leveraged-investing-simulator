@@ -48,7 +48,9 @@ const runOptions = (marketCount) => ({
 // Stops a hang; it is not a time budget.
 const TIMEOUT_MS = 60 * 60 * 1000;
 
-const { STANDARD_MODE_DEFAULTS, DEFAULT_INPUTS, UI_CONSTANTS, PROVIDER_ID_MAP } = loadConfig();
+const {
+    STANDARD_MODE_DEFAULTS, MERTON_PARAMS_DEFAULTS, DEFAULT_INPUTS, UI_CONSTANTS, PROVIDER_ID_MAP
+} = loadConfig();
 
 // The inputs the page sends in Standard Mode (getSimulationInputs, scripts/calculatorHandler.js).
 function standardModeInputs(years, providerId, marketCount) {
@@ -60,6 +62,9 @@ function standardModeInputs(years, providerId, marketCount) {
         initialEquity: DEFAULT_INPUTS.STARTING_DEPOSIT,
         monthlyBudget: DEFAULT_INPUTS.MONTHLY_BUDGET,
         minEquityToBorrow: DEFAULT_INPUTS.MIN_EQUITY_TO_BORROW,
+        jumpLambda: MERTON_PARAMS_DEFAULTS.JUMP_LAMBDA,
+        jumpMu: MERTON_PARAMS_DEFAULTS.JUMP_MU,
+        jumpSigma: MERTON_PARAMS_DEFAULTS.JUMP_SIGMA,
         interestRate: percent(STANDARD_MODE_DEFAULTS.INTEREST_RATE),
         primeRate: percent(STANDARD_MODE_DEFAULTS.PRIME_RATE),
         spreadRate: percent(STANDARD_MODE_DEFAULTS.SPREAD_RATE),

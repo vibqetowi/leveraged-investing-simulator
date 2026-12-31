@@ -19,6 +19,11 @@ export const CONFIG_MARKET_COUNT: i32 = 8;
 export const CONFIG_LEVEL_COUNT: i32 = 9;
 // Nominal net worth (securities − debt) below which nothing new is borrowed, the initial loan included.
 export const CONFIG_MIN_EQUITY_TO_BORROW: i32 = 10;
+// Merton's jumps: how many are expected per year, and the mean and standard deviation of a jump's
+// log-return.
+export const CONFIG_JUMP_LAMBDA: i32 = 11;
+export const CONFIG_JUMP_MU: i32 = 12;
+export const CONFIG_JUMP_SIGMA: i32 = 13;
 export const CONFIG_SIZE: i32 = 20;
 
 // Stats header slots (getInputPtr in stats.ts).

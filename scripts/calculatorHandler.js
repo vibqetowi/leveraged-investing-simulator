@@ -157,7 +157,27 @@ function setMode(mode) {
             setInputLocked(loanAmountInput, false);
         }
     }
+    updateMertonInputs();
     updateAmountTexts();
+}
+
+// Merton's jump inputs, each with its default.
+const MERTON_INPUTS = {
+    mertonJumpLambda: MERTON_PARAMS_DEFAULTS.JUMP_LAMBDA,
+    mertonJumpMu: MERTON_PARAMS_DEFAULTS.JUMP_MU,
+    mertonJumpSigma: MERTON_PARAMS_DEFAULTS.JUMP_SIGMA
+};
+
+/**
+ * Show Merton's inputs only in Custom Mode with the Merton tail model. Hidden, they go back to
+ * their defaults, so a run never uses a value the page doesn't show.
+ */
+function updateMertonInputs() {
+    const isShown = currentMode === 'custom' && document.getElementById('tailModelSelect').value === 'merton';
+    Object.entries(MERTON_INPUTS).forEach(([id, defaultValue]) => {
+        document.getElementById(`${id}Group`).classList.toggle('is-hidden', !isShown);
+        if (!isShown) document.getElementById(id).value = defaultValue;
+    });
 }
 
 /**
@@ -296,6 +316,9 @@ function getSimulationInputs() {
     const inflation = parseFloat(document.getElementById('inflationRate').value) / 100;
     const marginCallLTV = parseFloat(document.getElementById('marginCall').value) / 100;
     const minEquityToBorrow = parseFloat(document.getElementById('minEquityToBorrow').value);
+    const jumpLambda = parseFloat(document.getElementById('mertonJumpLambda').value);
+    const jumpMu = parseFloat(document.getElementById('mertonJumpMu').value);
+    const jumpSigma = parseFloat(document.getElementById('mertonJumpSigma').value);
     const maxLTV = parseFloat(document.getElementById('ltvSlider').value) / 100;
     const months = years * 12;
     return {
@@ -311,6 +334,9 @@ function getSimulationInputs() {
         inflation,
         marginCallLTV,
         minEquityToBorrow,
+        jumpLambda,
+        jumpMu,
+        jumpSigma,
         maxLTV,
         simulationCount: UI_CONSTANTS.SIMULATION_COUNT,
         marketsPerBatch: UI_CONSTANTS.MARKETS_PER_BATCH,
@@ -588,16 +614,19 @@ function updateSliderPills(activeIndex) {
  * Input Validation
  */
 function validateInputs() {
-    const inputs = ['loanPeriod', 'assetValue', 'monthlyBudget', 'primeRate', 'spreadRate', 'growth', 'vol', 'marginCall', 'minEquityToBorrow', 'inflationRate'];
-    
+    const inputs = ['loanPeriod', 'assetValue', 'monthlyBudget', 'primeRate', 'spreadRate', 'growth', 'vol', 'marginCall', 'minEquityToBorrow', 'inflationRate',
+        'mertonJumpLambda', 'mertonJumpMu', 'mertonJumpSigma'];
+
     for (const id of inputs) {
         const element = document.getElementById(id);
         if (element && !element.disabled) {
             const value = parseFloat(element.value);
-            if (isNaN(value) || value < 0) {
+            // A jump's mean log-return: a crash's is below zero.
+            const canBeNegative = id === 'mertonJumpMu';
+            if (isNaN(value) || (value < 0 && !canBeNegative)) {
                 const label = element.closest('.input-group')?.querySelector('label');
                 const labelText = label ? label.textContent : id;
-                alert(`Please enter a valid non-negative number for ${labelText}`);
+                alert(`Please enter a valid ${canBeNegative ? '' : 'non-negative '}number for ${labelText}`);
                 return false;
             }
         }
@@ -643,6 +672,14 @@ document.addEventListener('DOMContentLoaded', () => {
         'volatility-assumptions': CopywritingHelpers.getVolatilityText(),
         'margin-assumptions': CopywritingHelpers.getMarginCallText(),
         'inflation-assumptions': CopywritingHelpers.getInflationText(),
+        'jump-lambda-method': CopywritingHelpers.getJumpLambdaText(),
+        'jump-years-method': CopywritingHelpers.getYearsPerJumpText(),
+        'jump-mu-method': CopywritingHelpers.getJumpMuText(),
+        'jump-sigma-method': CopywritingHelpers.getJumpSigmaText(),
+        'jump-drop-method': CopywritingHelpers.getTypicalJumpDropText(),
+        'jump-lambda-assumptions': CopywritingHelpers.getJumpLambdaText(),
+        'jump-drop-assumptions': CopywritingHelpers.getTypicalJumpDropText(),
+        'jump-years-assumptions': CopywritingHelpers.getYearsPerJumpText(),
         'sim-count-method': CopywritingHelpers.getSimulationCountText(),
         'sim-count-step3-2': CopywritingHelpers.getSimulationCountText(),
         'loan-period-assumptions': DEFAULT_INPUTS.LOAN_PERIOD
@@ -717,6 +754,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('ltvSlider')?.addEventListener('input', updateLoanFromSlider);
     document.getElementById('loanAmount')?.addEventListener('input', updateLoanFromDirectInput);
     document.getElementById('inflationRate')?.addEventListener('input', updateAmountTexts);
+    document.getElementById('tailModelSelect')?.addEventListener('change', updateMertonInputs);
 
     // Initialize input values from config
     document.getElementById('loanPeriod').value = DEFAULT_INPUTS.LOAN_PERIOD;
@@ -737,7 +775,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const initialLoanAmount = (DEFAULT_INPUTS.STARTING_DEPOSIT * DEFAULT_INPUTS.STARTING_LTV / 100).toFixed(0);
     document.getElementById('loanAmount').value = initialLoanAmount;
 
-    // Pre-fill future mechanism parameter inputs; they remain locked until their simulators are compiled.
+    // Pre-fill future mechanism parameter inputs; they remain hidden until their simulators are compiled.
     document.getElementById('garchOmega').value = GARCH_PARAMS_DEFAULTS.OMEGA;
     document.getElementById('garchAlpha').value = GARCH_PARAMS_DEFAULTS.ALPHA;
     document.getElementById('garchBeta').value = GARCH_PARAMS_DEFAULTS.BETA;
@@ -745,9 +783,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('hestonTheta').value = HESTON_PARAMS_DEFAULTS.THETA;
     document.getElementById('hestonSigmaV').value = HESTON_PARAMS_DEFAULTS.SIGMA_V;
     document.getElementById('hestonRho').value = HESTON_PARAMS_DEFAULTS.RHO;
-    document.getElementById('mertonJumpLambda').value = MERTON_PARAMS_DEFAULTS.JUMP_LAMBDA;
-    document.getElementById('mertonJumpMu').value = MERTON_PARAMS_DEFAULTS.JUMP_MU;
-    document.getElementById('mertonJumpSigma').value = MERTON_PARAMS_DEFAULTS.JUMP_SIGMA;
 
     // Set initial mode to standard
     setMode('standard');

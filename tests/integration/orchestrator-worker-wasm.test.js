@@ -128,13 +128,34 @@ describe('orchestrator to worker to WASM integration', () => {
         expect(other.benchmark.medianWealth).not.toBe(one.benchmark.medianWealth);
     });
 
-    it('refuses a request with no minimum equity to borrow', async () => {
-        // The worker raises rather than run the engine on a missing value; the orchestrator
-        // reports the failure and returns no results.
+    it('runs Merton\'s jumps from the inputs: none at λ = 0, and the size asked for', async () => {
+        const finals = async (inputs) => {
+            const { strategies } = await run({ volatility: 0, simulationCount: 5, ...inputs });
+            return strategies.map(({ medianWealth }) => medianWealth);
+        };
+        // With no volatility, no jump leaves the market of the model without jumps.
+        expect(await finals({ providerId: 1, jumpLambda: 0 })).toEqual(await finals({ providerId: 0 }));
+
+        // λ = 1,200 a year puts a jump in every month (1 − e^−100 rounds to 1). With no spread and no
+        // growth, each multiplies the market by e^−0.01: a growth of −12% a year without jumps.
+        const jumping = await finals({ providerId: 1, growth: 0, jumpLambda: 1200, jumpMu: -0.01, jumpSigma: 0 });
+        const falling = await finals({ providerId: 0, growth: -0.12 });
+        expect(jumping).toHaveLength(21);
+        jumping.forEach((wealth, level) => expect(wealth).toBeCloseTo(falling[level], 6));
+    });
+
+    // The worker raises rather than run the engine on a missing value; the orchestrator reports
+    // the failure and returns no results.
+    it.each([
+        ['minEquityToBorrow', 'minimum equity to borrow'],
+        ['jumpLambda', 'jump intensity'],
+        ['jumpMu', 'mean jump size'],
+        ['jumpSigma', 'jump volatility']
+    ])('refuses a request with no %s', async (input, name) => {
         const alert = vi.fn();
-        const result = await run({ minEquityToBorrow: undefined, simulationCount: 1 }, { globals: { alert } });
+        const result = await run({ [input]: undefined, simulationCount: 1 }, { globals: { alert } });
         expect(result).toBeNull();
-        expect(alert).toHaveBeenCalledWith('Batch 0: The simulation request carries no minimum equity to borrow');
+        expect(alert).toHaveBeenCalledWith(`Batch 0: The simulation request carries no ${name}`);
     });
 
     it.each([

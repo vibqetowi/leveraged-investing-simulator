@@ -50,7 +50,8 @@ async function instantiateSim() {
 // budget and each of ltvs (one per level) are one value for every month, or a function of the month.
 function runBatch({
     equity, months = 12, budget, ltvs, marginCallLTV = 0.6, annualRate = 0, spread = 0, growth = 0, volatility = 0,
-    minEquityToBorrow = 0, markets = 1, providerId = GBM_WITHOUT_JUMPS, seed = 0.5, batch = 0
+    minEquityToBorrow = 0, jumpLambda = 0.125, jumpMu = -0.225, jumpSigma = 0.075,
+    markets = 1, providerId = GBM_WITHOUT_JUMPS, seed = 0.5, batch = 0
 }) {
     const { memory } = sim;
     const levels = ltvs.length;
@@ -68,6 +69,9 @@ function runBatch({
     config[8] = markets;
     config[9] = levels;
     config[10] = minEquityToBorrow; // x: below this net worth nothing new is borrowed
+    config[11] = jumpLambda;
+    config[12] = jumpMu;
+    config[13] = jumpSigma;
     sim.prepareRun();
 
     const points = months + 1;
@@ -351,21 +355,32 @@ describe('markets', () => {
         expect(Math.abs(sampleSd - expectedSd)).toBeLessThan(4 * expectedSd / Math.sqrt(2 * n));
     });
 
-    it('draws a jump in 1 month of 96, each a uniform 15% to 30% drop', async () => {
+    it('draws Merton\'s jumps: a month has one with probability 1 − e^(−λ/12), its log-return normal', async () => {
         // No growth and no volatility: a month without a jump has a factor of exactly 1.
-        // The share of months with a jump is p = 1/96, standard error √(p(1 − p) / n).
-        // A jump's factor is uniform on [0.70, 0.85]: mean 0.775, standard deviation 0.15 / √12.
-        const factors = drawMonthlyFactors(10000, { providerId: GBM_WITH_MERTON_JUMPS });
+        // λ = 6 a year: p = 1 − e^−0.5 = 0.3935, far from the 0.5 that λ / 12 would give. The share
+        // of months with a jump has a standard error of √(p(1 − p) / n) = 0.0014.
+        // The k jumps' logs are normal with mean −0.1 and standard deviation 0.05: standard errors
+        // 0.05 / √k and 0.05 / √(2k).
+        const factors = drawMonthlyFactors(10000, {
+            providerId: GBM_WITH_MERTON_JUMPS, jumpLambda: 6, jumpMu: -0.1, jumpSigma: 0.05
+        });
         const n = 120000;
         expect(factors).toHaveLength(n);
 
-        const jumps = factors.filter((factor) => factor !== 1);
-        const p = 1 / 96;
-        expect(Math.abs(jumps.length / n - p)).toBeLessThan(4 * Math.sqrt(p * (1 - p) / n));
-        // 1e-12: S(t) / S(t − 1) is the factor up to rounding.
-        expect(Math.min(...jumps)).toBeGreaterThan(0.70 - 1e-12);
-        expect(Math.max(...jumps)).toBeLessThan(0.85 + 1e-12);
-        expect(Math.abs(mean(jumps) - 0.775)).toBeLessThan(4 * (0.15 / Math.sqrt(12)) / Math.sqrt(jumps.length));
+        const logJumps = factors.filter((factor) => factor !== 1).map(Math.log);
+        const k = logJumps.length;
+        const p = 1 - Math.exp(-0.5);
+        expect(Math.abs(k / n - p)).toBeLessThan(4 * Math.sqrt(p * (1 - p) / n));
+        const sampleMean = mean(logJumps);
+        const sampleSd = Math.sqrt(mean(logJumps.map((value) => (value - sampleMean) ** 2)));
+        expect(Math.abs(sampleMean + 0.1)).toBeLessThan(4 * 0.05 / Math.sqrt(k));
+        expect(Math.abs(sampleSd - 0.05)).toBeLessThan(4 * 0.05 / Math.sqrt(2 * k));
+    });
+
+    it('draws no jump at λ = 0', () => {
+        const factors = drawMonthlyFactors(100, { providerId: GBM_WITH_MERTON_JUMPS, jumpLambda: 0 });
+        expect(factors).toHaveLength(1200);
+        expect(factors.every((factor) => factor === 1)).toBe(true);
     });
 
 });

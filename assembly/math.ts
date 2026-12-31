@@ -13,7 +13,10 @@ import {
     CONFIG_VOLATILITY,
     CONFIG_GROWTH,
     CONFIG_MARGIN_CALL_LTV,
-    CONFIG_MIN_EQUITY_TO_BORROW
+    CONFIG_MIN_EQUITY_TO_BORROW,
+    CONFIG_JUMP_LAMBDA,
+    CONFIG_JUMP_MU,
+    CONFIG_JUMP_SIGMA
 } from './contracts';
 
 // Box-Muller transform for generating normal random variables
@@ -42,11 +45,11 @@ export function simulateGeometricBrownianMotionMonthlyGrowthFactor(
     return Math.exp(drift + diffusion);
 }
 
-// Poisson trial (p=1/96, ~once per 8 years) with a uniform -15% to -30% jump
-export function simulateMertonJumpFactor(): f64 {
-    if (Math.random() < (1.0 / 96.0)) {
-        return 1.0 - (0.15 + 0.15 * Math.random());
-    }
+// Merton's jumps, one a month at most: jumps come at `lambda` a year, so a month has one with
+// probability 1 − e^(−lambda / 12), and its log-return is normal with mean `mu` and standard
+// deviation `sigma`. Returns the month's multiplicative factor, 1 without a jump.
+export function simulateMertonJumpFactor(lambda: f64, mu: f64, sigma: f64): f64 {
+    if (Math.random() < 1.0 - Math.exp(-lambda / 12.0)) return Math.exp(mu + sigma * randn());
     return 1.0;
 }
 
@@ -55,7 +58,7 @@ export function runOscillator_gbm(config: StaticArray<f64>): f64 {
 }
 
 export function runJump_merton(config: StaticArray<f64>): f64 {
-    return simulateMertonJumpFactor();
+    return simulateMertonJumpFactor(config[CONFIG_JUMP_LAMBDA], config[CONFIG_JUMP_MU], config[CONFIG_JUMP_SIGMA]);
 }
 
 // A market model: draws a month's move from the config and returns its factor.

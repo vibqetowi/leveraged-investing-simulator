@@ -168,6 +168,41 @@ const CopywritingHelpers = {
     },
 
     /**
+     * Merton's jumps in Standard Mode: λ, the expected jumps per year
+     */
+    getJumpLambdaText() {
+        return `${MERTON_PARAMS_DEFAULTS.JUMP_LAMBDA}`;
+    },
+
+    /**
+     * The years between two jumps on average, 1 / λ, to the nearest year: λ 0.125 → "8"
+     */
+    getYearsPerJumpText() {
+        return `${Math.round(1 / MERTON_PARAMS_DEFAULTS.JUMP_LAMBDA)}`;
+    },
+
+    /**
+     * μ, the mean of a jump's log-return: "−0.225"
+     */
+    getJumpMuText() {
+        return `${MERTON_PARAMS_DEFAULTS.JUMP_MU}`.replace('-', '−');
+    },
+
+    /**
+     * σ, the standard deviation of a jump's log-return
+     */
+    getJumpSigmaText() {
+        return `${MERTON_PARAMS_DEFAULTS.JUMP_SIGMA}`;
+    },
+
+    /**
+     * The drop of a jump at the mean log-return, 1 − e^μ, to the nearest percent: μ −0.225 → "20%"
+     */
+    getTypicalJumpDropText() {
+        return `${Math.round((1 - Math.exp(MERTON_PARAMS_DEFAULTS.JUMP_MU)) * 100)}%`;
+    },
+
+    /**
      * Get max LTV text
      */
     getMaxLTVText() {

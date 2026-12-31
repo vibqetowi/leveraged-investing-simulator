@@ -53,3 +53,63 @@ describe('Custom Mode provider selection', () => {
         expect(app.alertSpy).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('Merton\'s jump inputs', () => {
+    const IDS = ['mertonJumpLambda', 'mertonJumpMu', 'mertonJumpSigma'];
+    // config.js, MERTON_PARAMS_DEFAULTS.
+    const DEFAULTS = { jumpLambda: 0.125, jumpMu: -0.225, jumpSigma: 0.075 };
+    let app;
+
+    beforeEach(async () => {
+        app = await loadApp();
+    });
+
+    const isShown = (id) => !document.getElementById(`${id}Group`).classList.contains('is-hidden');
+    const type = (values) => IDS.forEach((id, index) => { document.getElementById(id).value = values[index]; });
+    const selectTailModel = (value) => {
+        const select = document.getElementById('tailModelSelect');
+        select.value = value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    it('are hidden in Standard Mode, which runs at the defaults', async () => {
+        expect(IDS.map(isShown)).toEqual([false, false, false]);
+        expect(await runAndReadInputs(app)).toMatchObject({ providerId: 1, ...DEFAULTS });
+    });
+
+    it('are shown, editable and sent to the run in Custom Mode', async () => {
+        fillValidInputs();
+        IDS.forEach((id) => {
+            expect(isShown(id), id).toBe(true);
+            expect(document.getElementById(id).readOnly, id).toBe(false);
+        });
+        type(['0.5', '-0.1', '0.02']);
+        expect(await runAndReadInputs(app)).toMatchObject({ jumpLambda: 0.5, jumpMu: -0.1, jumpSigma: 0.02 });
+    });
+
+    it('go back to the defaults in Standard Mode after a visit to Custom Mode', async () => {
+        fillValidInputs();
+        type(['0.5', '-0.1', '0.02']);
+        document.getElementById('standardMode').click();
+        expect(IDS.map(isShown)).toEqual([false, false, false]);
+        expect(await runAndReadInputs(app)).toMatchObject(DEFAULTS);
+    });
+
+    it('are hidden without the Merton tail model, where a value left blank blocks nothing', async () => {
+        fillValidInputs();
+        type(['', '', '']);
+        selectTailModel('none');
+        expect(IDS.map(isShown)).toEqual([false, false, false]);
+        expect(await runAndReadInputs(app)).toMatchObject({ providerId: 0, ...DEFAULTS });
+        expect(app.alertSpy).not.toHaveBeenCalled();
+
+        selectTailModel('merton');
+        expect(IDS.map(isShown)).toEqual([true, true, true]);
+    });
+
+    it('never shows the inputs of the models not built yet', () => {
+        fillValidInputs();
+        ['garchOmega', 'garchAlpha', 'garchBeta', 'hestonKappa', 'hestonTheta', 'hestonSigmaV', 'hestonRho']
+            .forEach((id) => expect(isShown(id), id).toBe(false));
+    });
+});

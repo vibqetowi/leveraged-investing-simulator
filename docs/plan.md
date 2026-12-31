@@ -1,18 +1,18 @@
 # Plan
 
-Goal: **commit the comparison of leveraged and plain DCA
-market by market (AC, written and tested), then stop counting crash risk twice (H,
-then J).** The page asks one question: given a margin account, a monthly
+Goal: **stop counting crash risk twice: the page's crash inputs reach
+the engine (H, written and tested), then the defaults change
+(J).** The page asks one question: given a margin account, a monthly
 budget and a horizon, how do the odds of ruin and of beating DCA change
 as more of each purchase is borrowed (`index.html:61-65`)? A **simulated
 market** is one made-up history of monthly market moves over the whole
 period, 360 of them at 30 years.
 
 State, checked 2026-12-31: `v1.0.0` is released, tagged (`b17f45d`) and
-deployed. `dev` is at `4c15f39`, equal to `origin/dev`, one docs commit
-ahead of `main`. Uncommitted: all of AC's code, tests and docs, the
-rebuilt `build/`, and a row of the gap audit. The build compiled and the
-suite passed on it: 162 tests in 16 files, 2026-12-31 11:31.
+deployed. `dev` is at `a636203` (the market-by-market comparison, #29),
+pushed, its CI tests passed. Uncommitted: all of H's code, copy, tests
+and docs, and the rebuilt `build/`. The build compiled and the suite
+passed on it: 187 tests in 16 files, 2026-12-31 11:48.
 
 **The wait at 200,000 markets, measured:** 28 to 61 s at 30 years and 46
 to 100 s at 50, depending on CI's machine
@@ -20,47 +20,42 @@ to 100 s at 50, depending on CI's machine
 
 ## Commits
 
-- **AC. Leveraged minus plain DCA, market by market** (AC.2, AC.3), #29:
-  written, built and tested, uncommitted. The chart of each market's
-  difference (AC.2), the average difference on each outcome card and the
-  expected one under them (AC.3). Left: your commit and push.
-- **H. Merton inputs reach the engine** (H.1 to H.3, H.5), #18: next,
-  waiting for `/go H`, after AC's commit, since both change
-  `scripts/calculatorHandler.js` and `scripts/copywritingHelper.js`;
-  signed off, H.3's copy included. Before J, whose defaults are Merton
-  inputs.
+- **H. Merton inputs reach the engine** (H.1 to H.3, H.5), #18: written,
+  built and tested, uncommitted. Left: your commit and push.
 - **J. The market model's defaults and the jump overlay** (J.1 to
-  J.4), #13: after H; signed off (J4-A, Wu's fitted jumps). J.3's
-  wording for your sign-off comes first. Every number on the page
-  moves with it.
+  J.4), #13: next, waiting for `/go J`, after H's commit (both change
+  `assembly/math.ts`, `config.js` and `index.html`). All signed off,
+  J.3's wording included. Every number on the page moves with it.
 - **The pull request** `dev` → `main`, the release after `v1.0.0`: what it
-  holds is yours to say; AC, H and J make one unit, since J changes every
-  number AC shows.
+  holds is yours to say; the market-by-market comparison (`a636203`), H
+  and J make one unit, since J changes every number the comparison shows.
 - **D. Discretionary reserve** (D.1 to D.4), #12: signed off; after J.
   #11 took its promise off the page; D puts it back.
 - **I. DataFlow.md follows the review** (I.1, I.2): signed off; after D.
 
 ## Awaiting sign-off
 
-Nothing. J.3's wording comes here before `/go J`.
+Nothing.
 
 ## Your steps
 
 ### Now
 
-- AC: its commit, `build/` included, and push. The message is
+- H: its commit, `build/` included, and push. The message is
   `temp/commit-message.txt`.
-- AC on the page (`npm run dev`), at the defaults: at 0% there is no
+- H on the page (`npm run dev`): the three Merton inputs show only in
+  Custom mode with Merton Jump Diffusion selected; changed there, they
+  are back at 0.125, −0.225 and 0.075 after a visit to Standard mode.
+- The market-by-market comparison (`a636203`) on the page, at the
+  defaults: at 0% there is no
   difference chart and no average; at a leveraged level the chart is as
   wide as the histogram, $0 has a dashed line, no orange (Sucker) is right
   of it and no green (Profit) left of it, and dragging it right shows the
   worst runs. Each card with a share above 0 gives an average, Sucker's
   never above $0 and Profit's always above; each share times its average,
   added up, is about the expected impact under the cards.
-- `/go H`, once AC is committed, then `npm run asbuild` (H changes
-  `assembly/math.ts`; the tests load the committed `build/`).
-- `/gh`, to bring two issues' text up to date from `temp/gh/`: #29 (AC)
-  still asks for the median that AC.3 replaced, and #12 (D) says it lands
+- `/gh`, to bring two issues' text up to date from `temp/gh/`: #29
+  still asks for the median that `a636203` replaced, and #12 (D) says it lands
   after `v1.0.0`, not after #13 (J).
 - In `.claude/agent-profile.json`, which only you may write, replace
   `commands` and `interpreters`, which the hooks no longer read, with
@@ -108,14 +103,12 @@ Checks of what was released, on the live page; tell me which fail:
 
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
-| AC.2 | A chart of each market's difference, leveraged minus plain DCA, with $0 marked. | [x] | Your answer: build both. The histogram can't show which leveraged run goes with which plain DCA run; this chart shows only that. | |
-| AC.2.1 | The chart's title: "Leveraged Minus Plain DCA, in the Same Simulated Market". | [x] | Your `/go`. | |
-| AC.2.2 | The Outputs line: "**Difference from plain DCA:** Final wealth of each leveraged scenario minus plain DCA's in the same simulated market, up to the 95th percentile, with $0 marked. Above $0, leverage added wealth; below it, leverage cost wealth." | [x] | Your `/go`, and your answer for the percentile: the chart leaves out the runs above it, as the histogram does. | |
-| AC.3 | The results split the difference from plain DCA by outcome, each with its share and its average, in place of the median sentence. | [x] | Your idea: "x% ended in ruin and avg -x1, y% ended in sucker …". One median says nothing of how the results are spread, and its sentence needed explaining. | |
-| AC.3.1 | The average goes on each outcome card, under the share the card already shows: "On average −$41,000 against plain DCA in the same simulated market". The median sentence is deleted. | [x] | Your answer: on each card. The cards already are the split, 💀 included when a level has it, and the line has one wording for a gain and a loss. | |
-| AC.3.2 | An expected-outcome sentence under the cards, where the median sentence was: "**The expected wealth impact of leverage is +$61,100**: the average difference from plain DCA across all simulated markets." | [x] | Your answer: this wording. It is the mean of every run's difference, which is also each card's share times its average, added up. | |
 | J.4 | Wu's fitted jumps as the Standard mode's Merton defaults (J4-A): λ 0.2029, μ −0.0560, σ 0.0886. | [x] | Your answer. H moves before J. | |
 | J.1 | The growth and volatility inputs are the whole model's: with jumps on, the diffusion's drift and variance are reduced by the jumps' own. | [x] | Bug fix: the defaults are Wu's whole-model figures and the engine adds jumps on top uncompensated, counting crash risk twice (J in full). Wu's own eq. (1) compensates the drift this way. | |
+| J.3.1 | The two input tooltips (`index.html:253`, `:261`): return and volatility are the whole market's, crashes included. | [x] | Your answer: approved as drafted in J in full. Both now say crashes are handled apart from them, which Wu's eq. (1) contradicts. | |
+| J.3.2 | The Tail Models text (`:404`, `:408`, `:412`): the month without a jump, how often a big one comes, and why the drift is adjusted. | [x] | Your answer: approved. `:404`'s "it" points at a trial H took off the page. `:408`'s "once per decade" is false with Wu's jumps. `:412` argues for the double count J.1 removes. | |
+| J.3.3 | The Standard Mode list (`:447`, `:448`, `:451`): growth, volatility and jumps, all three from Wu's fit. | [x] | Your answer: approved. "Black Swan" would name a typical drop of about 5%: the line becomes "Jump Frequency". | |
+| J.3.4 | The calibration reference (`:496`) cites Wu in place of Hanson & Westman. | [x] | Your answer: approved. Hanson & Westman holds neither number; Wu's Table II and §V.A hold both. | |
 | D.1 | The reserve input, % of the monthly budget, default 0%. | [x] | Your instruction. | |
 | D.2 | The reserve is paid in at the margin call only, before anything is sold. | [x] | Your answer. | |
 | D.3 | The reserve repays debt; unused, it isn't carried over. | [x] | Your answer. | |
@@ -125,112 +118,49 @@ Checks of what was released, on the live page; tell me which fail:
 | H.3.1 | `index.html:403`, the monthly jump trial, as drafted in H in full. | [x] | Your answer: approved. | |
 | H.3.2 | `index.html:404`, the jump size, as drafted; your aside "(standard models would typically use a normal or log-normal distribution … too lazy …)" is cut. | [x] | Your answer: approved, the cut included. H makes the aside's premise false. | |
 | H.3.3 | `index.html:452`, Black Swan Frequency, as drafted. | [x] | Your answer: approved. | |
-| H.5 | Custom mode shows each model's inputs only when that model is selected. | [x] | Your comment on the review's finding 5. | |
+| H.5 | Only Custom mode shows and unlocks a model's inputs, and only when that model is selected. Standard mode hides them and always runs at the defaults, also after a visit to Custom mode. | [x] | Your comment on the review's finding 5, and your instruction: the advanced inputs unlock in Custom mode only. | |
 | I.1 | `docs/DataFlow.md` follows the review's verdicts where the code is better. | [x] | Follows from DEVELOPMENT.md, Design docs lead the code. | |
 | I.2 | DataFlow.md marks each section Implemented, Planned (commit) or Long-term; the other oscillators and the stochastic prime are parked as one long-term project; the deposit-model part of the function names is cut. | [x] | Your answer: "other oscillators are parked". | |
 
 ## The items in full
 
-### AE. Why the defaults show no 💀 (evidence for the 💀 page check)
+### AE. Why the defaults show almost no 💀 (evidence for the 💀 page check)
 
 Scope: Standard mode at its defaults (`config.js`: margin call at 60%
 LTV, highest purchasing LTV 40%, borrowing at 7% nominal, growth 12.64%,
-volatility 13.75%, the 1/96 jump of −15% to −30%), checked at `ffd0172`.
-Inflation plays no part in points 1 to 3.
+volatility 13.75%, H's jumps at λ 0.125, μ −0.225, σ 0.075). Inflation
+plays no part in points 1 to 3.
 
 From the code:
 
 1. 💀 is final net worth at or below zero (`assembly/stats.ts`, `outcomeOf`).
-2. A margin call, checked once a month (`math.ts:112`), sells only
-   enough to bring the LTV back to 60% (`math.ts:136-139`), which
-   leaves net worth at 40% of securities.
+2. A margin call, checked once a month (`assembly/math.ts`,
+   `runAccountStep`), sells only enough to bring the LTV back to 60%,
+   which leaves net worth at 40% of securities.
 3. So net worth reaches zero only if securities fall 40% or more within
-   one month that starts at the threshold. The largest jump is −30%
-   (`math.ts:46-50`), so the same month's GBM move would also have to
-   be −14.3% or worse, about 4.1 standard deviations below its mean.
-   Upper bound: about 2 in 10 million market-months (modelled; my
-   arithmetic).
-4. After a wipe-out, each deposit repays debt first
-   (`math.ts:108-109`). Net worth climbs back above zero, so the run
-   ends as Ruin unless the wipe-out came in its last months.
+   one month that starts at the threshold. In a month with a jump, that
+   is a log move of −0.511 against a mean of −0.215 and a standard
+   deviation of 0.085: 3.5 of them. Upper bound: about 3 in a million
+   market-months (modelled; my arithmetic). Before H, whose jumps have
+   no −30% limit, it was about 2 in 10 million.
+4. After a wipe-out, each deposit repays debt first. Net worth climbs
+   back above zero, so the run ends as Ruin unless the wipe-out came in
+   its last months.
 
-So no 💀 is what the model gives at these settings. 💀 needs a
+So no 💀, or a handful of runs that round to 0.0%, is what the model
+gives at these settings. To see it clearly, 💀 needs a
 threshold close to 100%, so that one month's drop of 1 − threshold is
 enough, a purchasing LTV close to it, and a short period. The rule stays
 as it is, final month only ([DEVELOPMENT.md, Copy](DEVELOPMENT.md#copy)),
 so nothing here is to be built.
 
-### AC. Leveraged minus plain DCA, market by market (AC.2, AC.3)
-
-In `v1.0.0`, only Sucker and Profit compare each run with plain DCA in its
-own market (`assembly/stats.ts`, `outcomeOf`); the impact line subtracts
-plain DCA's median from the level's, and the two medians can come from
-different markets. The working tree replaces that with each market's
-difference: its chart, its average per outcome and its average over all
-markets.
-
-**Diagram AC1, what the results could show:**
-
-```mermaid
-flowchart LR
-    R["every market, two final figures each:<br/>leveraged and plain DCA"] --> H["histogram: the two figures<br/>counted separately, the pairs lost"]
-    R --> D["AC (taken): leveraged − plain DCA<br/>in each market, then counted"]
-    D --> C["AC.2: its chart, $0 marked"]
-    D --> S["AC.3.1: its average per outcome,<br/>on each card, under the share"]
-    D --> E["AC.3.2: its average over all markets,<br/>in the sentence under the cards"]
-```
-
-- AC.3, written. The page with made-up figures: Ruin 8.0%, "On average
-  −$41,000 against plain DCA in the same simulated market"; Sucker 21.0%,
-  −$18,000; Profit 71.0%, +$96,000; and under them, 8% × −41,000 +
-  21% × −18,000 + 71% × 96,000 = +$61,100.
-
-  - `assembly/stats.ts`: per level and outcome, the mean difference over
-    all its runs, those above the 95th percentile included. Shares times
-    averages add up to the level's mean difference. A mean is pulled up by
-    the few largest Profit runs.
-  - `scripts/simulationOrchestrator.js` reads them (`differences.mean`,
-    `differences.outcomeMeans`); `scripts/calculatorHandler.js` puts each
-    on its card, and no line on a card whose outcome has no run;
-    `scripts/copywritingHelper.js` has the wording. A share that rounds to
-    0.0% but has a run keeps its average. `styles.css` gives the line the
-    look of plain DCA's comparison above it.
-  - One helper, `getSign`, now writes the sign of the averages and of the
-    percentage points, "−" for a loss; what rounds to $0 has no sign.
-  - AC.3.2: the level's mean difference
-    over all runs is counted directly, with no distribution fitted. The
-    lognormal mean, e^(m + s²/2), is exact for one lump sum under GBM.
-    It doesn't fit here: a difference can be negative, which a lognormal
-    never is, and margin calls and skipped buys depend on the path. The
-    mean's own sampling error is the runs' standard deviation / √200,000,
-    0.22% of it (my arithmetic). Test, same ten markets: (−45 − 20 − 10 +
-    1,390) / 10 = 131.5.
-  - Ruin's average can be a gain: a run can beat plain DCA in its market
-    and still end below its deposits. Sucker's is never above $0, and
-    Profit's always is.
-  - Tests, on `stats.test.js`'s ten markets: 💀 −45; Ruin (−10 − 10) / 2 =
-    −10; Sucker (0 − 10 + 0) / 3 = −3.33; Profit (50 + 140 + 100 + 1,100) /
-    4 = 347.5. The card line, and its absence for an outcome with no run,
-    in `copywritingHelpers.test.js`. Docs: DataFlow.md, stats.wasm.
-- AC.2, written. `assembly/stats.ts`: the differences binned, with an edge at $0, as
-  each outcome's share of all runs. `scripts/calculatorHandler.js`,
-  `index.html`: the chart under the histogram, absent at 0%.
-  - Each level has its own bins, view and probability scale, unlike the
-    histogram: at the first level the leverage above 1x is about 1/25 of
-    the 40% level's (0.026 of 0.667, my arithmetic), so on one scale its
-    differences would fill a few bins and hide the other levels' bars.
-  - It opens on the 5th to the 95th percentile, $0 always in view; dragging
-    it reaches the lowest run. Runs above the 95th percentile's bin are
-    left out, as in the histogram; the Outputs line says so (AC.2.2).
-  - The two charts share one helper for their outcome bars
-    (`getOutcomeBars`), which replaces the histogram's own copy. Plain
-    DCA's median left `plainDca`: nothing reads it now.
-
-  Tests: `tests/unit/assembly/stats.test.js` (no Profit at or below $0, no
-  Sucker above it); `tests/unit/copywritingHelpers.test.js` (drawn at a
-  leveraged level, absent at 0%). Docs: `docs/DataFlow.md`, stats.wasm.
-
 ### H. Merton inputs reach the engine (H.1 to H.3, H.5)
+
+Written as below, uncommitted; "today" and "before" mean `a636203`.
+Two things differ from what was signed off, neither visible in Standard
+mode: selecting None in Custom mode also puts the hidden Merton inputs
+back to their defaults, so an invisible blank can't block a run; and the
+three inputs are validated (λ and σ not negative, μ any number).
 
 - H.1 `assembly/contracts.ts`: `CONFIG_JUMP_LAMBDA`, `CONFIG_JUMP_MU`,
   `CONFIG_JUMP_SIGMA` (11 to 13, the next free indices: 10 is
@@ -289,7 +219,17 @@ flowchart LR
 - H.5 `scripts/calculatorHandler.js`: in Custom mode, the Merton groups
   (`index.html:182-202`) lose `is-hidden` when the tail model is Merton
   and get it back otherwise; the GARCH and Heston groups stay hidden.
-  Tests: `tests/unit/providerSelection.test.js`.
+  In Standard mode every group is hidden, and `setMode` puts the three
+  Merton inputs back to `MERTON_PARAMS_DEFAULTS`, as it does for growth
+  and volatility: today it only locks them, so a value typed in Custom
+  mode would stay. Tests: `tests/unit/providerSelection.test.js` (shown
+  and editable in Custom with Merton; hidden in Standard; a value changed
+  in Custom, then back to Standard, is the default again in the request).
+- What H changes in Standard mode's results: the defaults
+  (λ 0.125, μ −0.225, σ 0.075) approximate today's hard-coded drop, they
+  don't equal it. The average drop goes from 22.5% to about 19.9%
+  (1 − e^(−0.225 + 0.075²/2)), at nearly the same monthly chance, 1.04%,
+  so results come out slightly better (my arithmetic, not simulated).
 
 H's Merton default mean jump is set by J.2 (Wu's fit), not here.
 
@@ -331,10 +271,10 @@ GBM matched to the same two moments as the jump-diffusion, crash risk
 inside both. Adding the page's crash overlay on top, uncompensated,
 counts crash risk twice, as your survival report found (a file no
 longer in `temp/`, nor are the two papers' PDFs; what J needs of them is
-written here). `index.html:497`
+written here). `index.html:496`
 paraphrases Wu §V.A but cites Hanson & Westman (2002), which holds
 neither number (the survival report, section 0, read that PDF).
-`index.html:254`, `:262`, `:413`, `:448`, `:449` and `:497`'s last
+`index.html:253`, `:261`, `:412`, `:447`, `:448` and `:496`'s last
 sentences say 12.6% is a jump-free drift that the jumps pull down to
 about 10%: by Wu's eq. (1), false. In Wu's fit the diffusion drift is
 μ − λg = 12.64% + 1.03% = 13.67%, and the total stays 12.64% (my
@@ -382,11 +322,63 @@ flowchart LR
 - J.2 `config.js`: growth 12.64 and volatility 13.75 stay (Wu, Table II
   A and §V.A); the comments say "whole model, jumps included" and cite
   Wu. `MERTON_PARAMS_DEFAULTS` become λ 0.2029, μ −0.0560, σ 0.0886.
-- J.3 Copy: `index.html:254`, `:262`, `:409`, `:413`, `:448`, `:449`,
-  `:497` say what the
-  defaults are, cite Wu instead of Hanson & Westman, and drop the
-  "jump-free drift" claim; wording for your sign-off before the `/go`
-  that writes it. Docs: DataFlow.md's GBM and Merton sections.
+- J.3 Copy, line numbers as H leaves them; wording signed off. The figures come from `config.js`
+  through `<span>`s. Docs: DataFlow.md's GBM and Merton sections.
+
+  What Wu's jumps mean for the copy (modelled; my arithmetic from λ
+  0.2029, μ −0.0560, σ 0.0886): a jump about every 5 years, a typical
+  drop of about 5%, about 1 in 4 jumps a rise. One of 15% or more:
+  ln 0.85 = −0.1625 is 1.20 standard deviations below the mean, 11.5% of
+  jumps, 0.0233 a year, one about every 43 years. At H's defaults it is
+  79.8% of jumps, one about every 10 years.
+
+  - J.3.1 `:253`. Before: "Diffusion drift for the underlying portfolio:
+    the expected return carried by routine (non-crash) monthly movements
+    only. … The S&P 500 has averaged ~12.64% historically in total return
+    terms." After: "The market's expected return per year, crashes
+    included. With the Merton tail model on, the simulator raises the
+    routine months' drift by what the jumps cost on average, so the whole
+    keeps this return. 12.64% is a fit to the S&P 500, 1962 to 1997 (Wu,
+    2003)." `:261`, the second sentence only. Before: "This captures
+    routine fluctuation only when the Merton overlay handles crashes
+    separately." After: "It includes the jumps: with the Merton tail
+    model on, the simulator takes their share out of the routine months."
+  - J.3.2 `:404`. Before: "If it does not fire, the month proceeds with
+    the oscillator alone." After: "Without a jump, the month proceeds
+    with the oscillator alone." `:408`. Before: "This approximates the
+    empirical expectation of a major market correction occurring
+    approximately once per decade." After: "Standard Mode's jumps are a
+    fit to the S&P 500, 1962 to 1997 (Wu, 2003). Most are mild: according
+    to the model, one that costs 15% or more comes about every 43 years.
+    Deeper falls build up over several bad months." `:412`. Before:
+    "**Important:** because crashes are modeled by the jump overlay, the
+    oscillator's drift input must represent the routine (jump-free)
+    component of returns … understates expected returns." After:
+    "**Important:** the expected return and volatility inputs describe
+    the whole market, crashes included. Jumps cost money on average and
+    add swings of their own, so the simulator raises the oscillator's
+    drift and lowers its volatility to make room for them. Jumps added on
+    top of those inputs would count crash risk twice."
+  - J.3.3 `:447`. After: "**Market Growth:** 12.64% per year — Expected
+    return of the S&P 500, crashes included, from a jump-diffusion fit to
+    1962 to 1997. See the jump-diffusion calibration reference below."
+    `:448`, the first sentence only. After: "**Volatility:** 13.75% per
+    year — From the same fit, jumps included." Its last sentence stays.
+    `:451`. After: "**Jump Frequency:** 0.2029 per year — From the same
+    fit: a jump about every 5 years, with a typical drop of about 5%."
+  - J.3.4 `:496`. After: "**S&P 500 Jump-Diffusion Calibration:** Standard
+    Mode's return, volatility and jumps come from Liuren Wu's fit to
+    daily S&P 500 returns, 1962 to 1997 (Jumps and Dynamic Asset
+    Allocation, 2003). The 12.64% return includes the jumps, and 13.75%
+    is the volatility of routine months and jumps together." It links to
+    the working paper's page.
+
+  Read-through: `:402` and `:403` (H's) define the jump, `:404` is the
+  month without one, `:408` says how often a big one comes, `:412` how
+  jumps and the inputs fit together. No "you", no instruction (§5.3.4);
+  the frequency carries "according to the model" (§6.4.3). WBS (§1.3):
+  a product page (§1.3.2) whose step is that crash risk is counted once
+  (§1.3.1, §1.3.3); the claims are Wu's Table II and §V.A (§1.3.4).
 - J.4 Your answer: J4-A, Wu's fitted jumps (J.2's Merton defaults). H
   lands before J.
 
@@ -419,7 +411,7 @@ flowchart LR
         K1["leveraged DCA step order: implemented"]
         K2["reserve: D"]
         K3["plain DCA in the same market: implemented"]
-        K4["Merton parameters: H"]
+        K4["Merton parameters: implemented (H)"]
         K5["schedules, providers by integer: implemented"]
     end
     subgraph Wish["Wishes with no commit (I.2: mark or move)"]

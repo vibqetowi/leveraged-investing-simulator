@@ -52,8 +52,8 @@ function getEffectiveBorrowingRate(primeRate = STANDARD_MODE_DEFAULTS.PRIME_RATE
     return primeRate + spreadRate;
 }
 
-// Aspirational Config struct fields (see docs/DataFlow.md "Memory Layout").
-// Not yet wired to wasm; math.ts still uses a fixed Merton jump distribution and no GARCH/Heston.
+// Aspirational Config struct fields (see docs/DataFlow.md "Memory Layout"): math.ts has no GARCH
+// and no Heston, so nothing reads these two sets.
 const GARCH_PARAMS_DEFAULTS = {
     OMEGA: 0.00001,   // long-run variance constant
     ALPHA: 0.08,      // weight on the most recent squared shock
@@ -67,10 +67,12 @@ const HESTON_PARAMS_DEFAULTS = {
     RHO: -0.7         // correlation between asset and variance shocks
 };
 
+// Merton's jumps (assembly/math.ts, simulateMertonJumpFactor): Standard Mode always runs with these;
+// Custom Mode starts from them.
 const MERTON_PARAMS_DEFAULTS = {
-    JUMP_LAMBDA: 0.125, // expected jumps per year (~once per 8 years, matches current hardcoded p=1/96 monthly)
-    JUMP_MU: -0.225,    // mean jump size (log-return), midpoint of current -15% to -30% range
-    JUMP_SIGMA: 0.075   // jump size volatility
+    JUMP_LAMBDA: 0.125, // expected jumps per year (about one every 8 years)
+    JUMP_MU: -0.225,    // mean of a jump's log-return (a typical drop of about 20%)
+    JUMP_SIGMA: 0.075   // standard deviation of a jump's log-return
 };
 
 // UI Constants. The market count can be changed at any time: the buffers are sized to the run,

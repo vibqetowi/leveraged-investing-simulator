@@ -12,13 +12,9 @@ still holds for it.
 The design is sound, and the code follows it: markets split into batches
 among the cores, each drawn once and run at every level, market models
 precompiled and picked by an integer, schedules computed once, and every
-figure computed in WASM. One finding is open:
+figure computed in WASM. No finding on the code is open.
 
-| # | Finding | Cost of leaving it | Recommendation | Plan |
-| --- | --- | --- | --- | --- |
-| 5 | Custom mode's Merton inputs (jump intensity, mean, volatility) are never read; the engine hard-codes its jumps (`simulateMertonJumpFactor`, `assembly/math.ts`). Their groups also carry `is-hidden` and nothing shows them, so no reader sees them today. | Custom mode can't change the crash model. | Pass them to the engine, as Merton's model defines them. A bug fix. | [Plan](plan.md), H (H.5 shows each model's inputs only when it is selected) |
-
-The rest are doc corrections (the code is better, or the doc contradicts
+What is left are doc corrections (the code is better, or the doc contradicts
 itself): [plan](plan.md), I.
 
 ## 1. Batches and workers
@@ -51,7 +47,7 @@ prime rate, inflation) and a `Config` struct with GARCH, Heston and Merton
 fields, laid out in C.
 
 **Code:** flat `f64` buffers indexed by named constants in
-`assembly/contracts.ts`: the config at `CONFIG_*` (11 fields), and one
+`assembly/contracts.ts`: the config at `CONFIG_*` (14 fields), and one
 array each for the accounts' securities and debts, a value per level. Drift
 and volatility are config, not state; no GARCH/Heston/regime fields exist,
 because no such model exists yet.
@@ -84,7 +80,7 @@ LTV (#9); how it's built is the doc's.
 | Module | Code against the doc | Verdict |
 | --- | --- | --- |
 | `sim.wasm` | matches | keep |
-| math | matches, but Merton is hard-coded | finding 5 |
+| math | matches | keep |
 | `stats.wasm` | matches, but for the percentage-point difference beside plain DCA, which `copywritingHelper.js` works out (`getPlainDcaComparison`) | the code is better: it subtracts the two shares as rounded for display, so the three figures shown agree (I) |
 | `simulationWorker.js` | matches | keep |
 | `simulationOrchestrator.js` | matches | keep |

@@ -70,6 +70,10 @@ describe('orchestrator batch queue', () => {
         expect(compile).toHaveBeenCalledTimes(2);
         expect(workers).toHaveLength(2);
         workers.forEach(({ messages }) => expect(messages.map(({ type }) => type)).toEqual(['start', 'batch']));
+        // The request every batch shares carries Merton's jump inputs.
+        workers.forEach(({ messages: [{ request }] }) => {
+            expect(request).toMatchObject({ jumpLambda: 0.125, jumpMu: -0.225, jumpSigma: 0.075 });
+        });
         expect(batchesOf(workers)).toEqual([0, 1]);
 
         // The second worker is the fast one: it takes batches 2 and 3 while batch 0 runs.

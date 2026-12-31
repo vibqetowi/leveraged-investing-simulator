@@ -62,6 +62,21 @@ describe('CopywritingHelpers', () => {
         expect(document.getElementById(`${name}-assumptions`).textContent).toBe(text);
     });
 
+    // Standard Mode's jumps: λ 0.125 a year is one every 1 / 0.125 = 8 years; μ −0.225 is a drop of
+    // 1 − e^−0.225 = 20.1%; σ 0.075.
+    it.each([
+        ['jump-lambda-method', '0.125'],
+        ['jump-years-method', '8'],
+        ['jump-mu-method', '−0.225'],
+        ['jump-sigma-method', '0.075'],
+        ['jump-drop-method', '20%'],
+        ['jump-lambda-assumptions', '0.125'],
+        ['jump-drop-assumptions', '20%'],
+        ['jump-years-assumptions', '8']
+    ])('fills in the jump figure %s', (id, text) => {
+        expect(document.getElementById(id).textContent).toBe(text);
+    });
+
     // 💀 first appears in the results: Outputs has no line for it.
     it('leaves 💀 out of Outputs', () => {
         expect(document.getElementById('outcome-label-skull')).toBeNull();

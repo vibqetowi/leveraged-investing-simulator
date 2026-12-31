@@ -192,7 +192,7 @@ Merton is a jump-diffusion overlay on an oscillator, not a standalone oscillator
 - Drift and volatility (initial conditions).
 - GARCH parameters (ω, α, β).
 - MS-GARCH regime transition matrix and per-regime parameters.
-- Merton jump intensity and jump distribution.
+- Merton's jumps: λ, the expected number per year, and the mean μ and standard deviation σ of a jump's log-return (`CONFIG_JUMP_LAMBDA`, `CONFIG_JUMP_MU`, `CONFIG_JUMP_SIGMA`). A month has a jump with probability `1 − e^(−λ/12)`, one at most, and its factor is `e^(μ + σZ)`, Z standard normal. Standard Mode runs at `MERTON_PARAMS_DEFAULTS` (`config.js`).
 - Spread (fixed; prime_rate is state).
 - Inflation rate.
 - Margin call LTV threshold.
@@ -290,6 +290,8 @@ Custom Mode exposes two independent selectors instead of a single hardcoded mode
 
 - **Market Oscillator:** GBM (implemented); GARCH, MS-GARCH shown disabled as future options.
 - **Tail/Shock Model:** None (implemented), Merton (implemented); other jump/tail models future.
+
+A model's own inputs show only in Custom Mode, and only while that model is selected. Hidden, they go back to their defaults, so no run uses a value the page doesn't show.
 
 calculatorHandler.js combines the two selections into a single `providerId` using a flat lookup table, e.g.:
 

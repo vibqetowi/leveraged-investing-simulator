@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { loadApp } from '../helpers/loadApp.js';
 
-const VALIDATED_FIELD_IDS = ['loanPeriod', 'assetValue', 'monthlyBudget', 'primeRate', 'spreadRate', 'growth', 'vol', 'marginCall', 'minEquityToBorrow', 'inflationRate'];
+const VALIDATED_FIELD_IDS = ['loanPeriod', 'assetValue', 'monthlyBudget', 'primeRate', 'spreadRate', 'growth', 'vol', 'marginCall', 'minEquityToBorrow', 'inflationRate', 'mertonJumpLambda', 'mertonJumpSigma'];
 
 describe('Calculate input validation', () => {
     let app;
@@ -28,6 +28,20 @@ describe('Calculate input validation', () => {
 
         expect(app.alertSpy).toHaveBeenCalledTimes(1);
         expect(app.runSimulationWithAdapter).not.toHaveBeenCalled();
+    });
+
+    // A jump's mean log-return is negative for a crash: only a value that isn't a number is refused.
+    it.each([
+        ['-0.5', true],
+        ['0.5', true],
+        ['', false]
+    ])('with a mean jump size of "%s", lets the run through: %s', async (value, runs) => {
+        document.getElementById('mertonJumpMu').value = value;
+        document.getElementById('calculateBtn').click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(app.runSimulationWithAdapter).toHaveBeenCalledTimes(runs ? 1 : 0);
+        expect(app.alertSpy).toHaveBeenCalledTimes(runs ? 0 : 1);
     });
 
     // The longest period is 50 years (config.js SIMULATION_YEARS_LIMIT).

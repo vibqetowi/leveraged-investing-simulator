@@ -88,3 +88,4 @@ Thumbs.db
 !build/*.d.ts
 temp/
 .claude/state/
+.env

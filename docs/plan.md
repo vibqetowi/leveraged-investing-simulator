@@ -1,23 +1,35 @@
 # Plan
 
-Goal: **release the market whose crashes cost something, then clean up.** The
-page asks one question: given a margin account, a monthly budget and a horizon,
-how do the odds of ruin and of beating DCA change as more of each purchase is
-borrowed (`index.html:62-66`)? A **simulated market** is one made-up history of
-monthly market moves over the whole period, 360 of them at 30 years.
+Goal: **backtest mode, release `v1.2.0`.** Pick a price history and a
+timeframe, and the simulator walks every purchasing LTV's account through what
+that market really did. It costs $0 to run: no paid data, no server, and no key
+asked of the visitor.
 
-State, checked 2026-12-31: `v1.0.0` is released, tagged (`b17f45d`) and
-deployed. `dev` is at `f775d70` (the results' median, marked on the chart),
-pushed; its CI tests passed (run 53046895318). `origin/main` holds nothing
-`dev` lacks. The release's pull request, #37, is open. Uncommitted: AQ, below.
+State, checked 2026-12-31: `v1.1.0` is merged (#37), tagged (`7297050`), tested
+and deployed. `dev` is at `7011119`; the merge commit is all `main` holds that
+`dev` lacks. Uncommitted: this plan, `.gitignore` (it ignores `.env`) and
+`.env.example`.
 
 ## Commits
 
-- **AQ. The results say "median"** (AQ.1): written, uncommitted; CI tests it on
-  the push. No issue. Message: `temp/commit-message.txt`.
-- **The pull request**, #37, `dev` → `main`, release `v1.1.0`: open. You merge
-  it once AQ is pushed, its checks pass and the page is checked (Your steps).
-  It closes #13, #18, #29, #35 and #36.
+No code is written. Each issue holds its items in full.
+
+- **AR. The design and the copy of backtest mode**
+  ([#38](https://github.com/vibqetowi/leveraged-investing-simulator/issues/38)):
+  next. Waits for its copy, line by line, in this plan.
+- **AS. The engine walks one real price history**
+  ([#39](https://github.com/vibqetowi/leveraged-investing-simulator/issues/39)).
+  Before its code: the first date of each prime rate and CPI series, and
+  whether a page can read them.
+- **AT. The page gets real prices**
+  ([#40](https://github.com/vibqetowi/leveraged-investing-simulator/issues/40)).
+  The issue still says each visitor brings a key: its new text is in
+  `temp/gh/AT.md`, and it is updated at the next `/gh`.
+- **AU. Backtest, the page's third mode**
+  ([#41](https://github.com/vibqetowi/leveraged-investing-simulator/issues/41)).
+  The same: its new text, without the key field, is in `temp/gh/AU.md`.
+- **The pull request**, `dev` → `main`, release `v1.2.0`. `dev` is rebased onto
+  `origin/main` first.
 
 ## Awaiting sign-off
 
@@ -27,15 +39,21 @@ Nothing.
 
 ### Now
 
-- Commit AQ and push.
-- Close #12 (the dropped reserve) as not planned, on GitHub's web page,
-  signed in as `vibqetowi`.
+- Run the ticker check given in chat: it writes `temp/av-<ticker>.csv` for the
+  six funds not yet tried (AT.6).
+- Commit and push the three uncommitted files: the commands are in chat.
+- Close #12 (the dropped reserve) as not planned, on GitHub's web page, signed
+  in as `vibqetowi`.
 
-### Before merging #37, on the page (`npm run dev`)
+### Before AT's deploy
+
+- Add the key as the repo's Actions secret `ALPHAVANTAGE_API_KEY`.
+
+### Checks of v1.1.0, on the live page; tell me which fail
 
 - Under the cards, both lines say "median", and the histogram's dashed line is
-  at the wealth figure, its label readable and inside the chart (AQ).
-- A level whose 💀 share is under 0.05% reads "<0.1%" on the 💀 card (AL).
+  at the wealth figure, its label readable and inside the chart.
+- A level whose 💀 share is under 0.05% reads "<0.1%" on the 💀 card.
 - Standard mode at the defaults: Ruin at 0% and at 40% LTV, against the hand
   estimates of about 8% and 14% (modelled, not simulated, margin calls left
   out), and whether a 💀 card shows at 40%, with its share (AE says why it now
@@ -47,14 +65,10 @@ Nothing.
   setting the dropdown to months keeps the number typed. A severe crash
   smaller than the typical one is refused with a message.
 - The slider drags from 0% to 99% in Custom mode, and the text beside it
-  follows ("98.0% / 50x leverage"). In Standard mode it sits at 40% and
-  doesn't move, by mouse or keyboard, and its track stays visible. It sits at
-  the right end there, since 40% is Standard mode's maximum.
+  follows ("98.0% / 50x leverage"). In Standard mode it sits at 40%, at the
+  right end, and doesn't move, by mouse or keyboard; its track stays visible.
 - "Leverage & The Spread", near the bottom: borrowing at 7% to invest at
   11.9%, crashes included, captures the 4.9% spread.
-
-### Checks of what was released, on the live page; tell me which fail
-
 - Today's dollars (#33): in Standard mode, Inflation reads 3.5 and
   the results say "real"; in Custom mode, Inflation at 0 gives nominal
   wording, and Standard mode brings 3.5 back. The outcome cards are under the
@@ -82,8 +96,8 @@ Nothing.
 
 ### When convenient
 
-- Download the `performance-report` artifact of #27's last run
-  (52992167306, passed) and copy its JSON files into `tests/perf/baseline/`. They
+- Download the `performance-report` artifact of `v1.1.0`'s run (53051963700,
+  passed) and copy its JSON files into `tests/perf/baseline/`. They
   land with the next commit. A difference of up to about 2 times against
   them can be the machine's alone ([gap audit](gap-audit.md), 3).
 - `/tests/helpers/loadApp.js` and `/CLAUDE.md` on the
@@ -93,21 +107,36 @@ Nothing.
 
 | # | Item | Sign off | Recommendation & explanation | Comments |
 | --- | --- | --- | --- | --- |
-| AQ.1 | Both result lines say "median"; the chart line's label explains it. | [x] | Your instruction: "the dashed line explains but the copy says median". | |
+| AR | The design doc and the copy come before the code; each line of copy comes here, before and after. | [x] | #38. | |
+| AS | One history through every level: two half-budgets a month, the real prime rate of the US or Canada plus 1%, a margin check at every price, nominal accounts, published CPI applied once at the end, dividends reinvested. | [x] | #39. A ticker steps weekly, French's file daily. | |
+| AT.1 | The deploy fetches a fixed list of tickers from Alpha Vantage with the key as a GitHub secret, and publishes the prices with the site. | [x] | Your instruction: "use it as secret somehow". It replaces each visitor's own key, so a visitor chooses from the list instead of typing any ticker. | |
+| AT.6 | The list is broad markets, in `config.js`: SPY, VTI, QQQ (US); VT (world); VEA (developed, without the US); VWO (emerging); XIC (Canada); XEQT and VEQT (all-equity portfolios). | [x] | Your answer: all the broad markets, "like xeqt". Nine of the key's 25 requests a day. Toronto's symbols end in `.TRT` ([documentation](https://www.alphavantage.co/documentation/), read 2026-12-31). Only SPY's data is checked. XEQT started on 2019-08-07, so its backtest is 7 years at most. | |
+| AT.4 | "US market since 1926": the visitor downloads Kenneth French's daily file and opens it in the page. Nothing of it is in the repo or the site. | [x] | His server sends no permission for another site's page to read it, and his terms forbid redistributing it. | |
+| AT.5 | Locally, the same fetch reads the key from `.env`, as `ALPHAVANTAGE_API_KEY`. | [x] | Your instruction. | |
+| AT.2 | No paid data. | [x] | Your instruction. | |
+| AU | A third button, its inputs, and one outcome per level, without odds. The timeframe starts 30 years back, or at the first price. | [x] | #41. | |
 
 ## The items in full
 
-### AQ. The results say "median" (AQ.1)
+### AT. Where the key goes
 
-- AQ.1 `scripts/copywritingHelper.js`, the two lines under the cards:
-  - "Across these simulated outcomes, this allocation has a **median real
-    wealth of $698,313 against $190,000 in deposits**." ("median wealth" when
-    inflation is 0.) It is your earlier line, word for word.
-  - "**The median wealth impact of leverage is +$84,637** against plain DCA in
-    the same simulated market."
-  - The chart line's label (`getMedianLineLabel`): "Median $698,313: half end
-    above, half below".
-  - Tests: `tests/unit/copywritingHelpers.test.js`.
+```mermaid
+flowchart TD
+    K["The Alpha Vantage key"] --> P["Secret written into the page"] --> PN["No: every visitor can read it"]
+    K --> V["Each visitor's own key"] --> VN["No: dropped by the user"]
+    K --> R["Secret in a relay server"] --> RN["No: a server to run, and all visitors<br/>share 25 requests a day"]
+    K --> D["Secret in the deploy workflow"] --> DY["Chosen: the deploy fetches the list,<br/>the site serves the prices"]
+```
+
+- **Cost:** a fixed list, and prices as recent as the last deploy, which can
+  also be run by hand.
+- **A failed fetch fails the deploy,** and the site already live stays up.
+- **Evidence** (source check, 2026-12-31): a free key gets SPY weekly,
+  dividends included, from 1999-11-12 to 2026-12-31. The fetch from GitHub's
+  machines is untested; AT's first deploy shows it.
+- **Risk:** Alpha Vantage's terms (section 2.a) grant personal, non-commercial
+  use, and call commercial any use beyond activities "private and individual in
+  nature". Publishing its prices on a public page may fall outside that.
 
 ### AE. 💀 in Standard mode (evidence for the page check)
 

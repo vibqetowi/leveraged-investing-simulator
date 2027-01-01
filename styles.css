@@ -192,16 +192,9 @@ body {
     caret-color: transparent;
 }
 
-.strategy-slider--danger {
-    accent-color: var(--md-error);
-}
-
-.strategy-slider--warning {
-    accent-color: var(--md-warning-border);
-}
-
-.strategy-slider--default {
-    accent-color: var(--md-primary);
+/* A locked slider keeps its track, which the background above would hide. */
+.strategy-slider.input-readonly {
+    background: var(--md-primary-tint) !important;
 }
 
 .chart-error {
@@ -456,8 +449,24 @@ body {
     border-width: 2px;
 }
 
+/* An input with its unit or its value beside it. */
+.input-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.input-row > input,
+.input-row > select {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Wide enough for its longest text, so the slider beside it keeps its width as it moves. */
 .ltv-display {
-    margin-top: 4px;
+    min-width: 10.5rem;
+    text-align: right;
+    white-space: nowrap;
     font-size: 0.875rem;
     color: var(--md-text-secondary);
 }

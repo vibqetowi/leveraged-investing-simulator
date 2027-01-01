@@ -53,3 +53,86 @@ describe('Custom Mode provider selection', () => {
         expect(app.alertSpy).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('The crash inputs', () => {
+    const IDS = ['crashFrequency', 'typicalCrash', 'severeCrash'];
+    // config.js, MERTON_PARAMS_DEFAULTS.
+    const DEFAULTS = { jumpLambda: 0.3483, jumpMu: -0.07, jumpSigma: 0.1924 };
+    let app;
+
+    const expectJumps = (inputs, { jumpLambda, jumpMu, jumpSigma }) => {
+        expect(inputs.jumpLambda).toBeCloseTo(jumpLambda, 4);
+        expect(inputs.jumpMu).toBeCloseTo(jumpMu, 4);
+        expect(inputs.jumpSigma).toBeCloseTo(jumpSigma, 4);
+    };
+
+    beforeEach(async () => {
+        app = await loadApp();
+    });
+
+    const isShown = (id) => !document.getElementById(`${id}Group`).classList.contains('is-hidden');
+    const type = (values) => IDS.forEach((id, index) => { document.getElementById(id).value = values[index]; });
+    const selectTailModel = (value) => {
+        const select = document.getElementById('tailModelSelect');
+        select.value = value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    it('are hidden in Standard Mode, which runs at the defaults', async () => {
+        expect(IDS.map(isShown)).toEqual([false, false, false]);
+        expect(await runAndReadInputs(app)).toMatchObject({ providerId: 1, ...DEFAULTS });
+    });
+
+    it('are shown, editable and sent to the run in Custom Mode', async () => {
+        fillValidInputs();
+        IDS.forEach((id) => {
+            expect(isShown(id), id).toBe(true);
+            expect(document.getElementById(id).readOnly, id).toBe(false);
+        });
+        expect(document.getElementById('crashFrequencyUnit').disabled).toBe(false);
+        // Worked out in crashInputs.test.js.
+        type(['2', '20', '50']);
+        expectJumps(await runAndReadInputs(app), { jumpLambda: 0.5, jumpMu: -0.223144, jumpSigma: 0.366746 });
+    });
+
+    // 1 / 2.9 = 0.3448; ln(1 − 0.068) = −0.0704; (−0.0704 − ln(1 − 0.271)) / 1.2816 = 0.1917.
+    it('open in Custom Mode at 2.9 years, 6.8% and 27.1%, and run at those', async () => {
+        fillValidInputs();
+        expect(IDS.map((id) => document.getElementById(id).value)).toEqual(['2.9', '6.8', '27.1']);
+        expect(document.getElementById('crashFrequencyUnit').value).toBe('years');
+        expectJumps(await runAndReadInputs(app), { jumpLambda: 0.34483, jumpMu: -0.07042, jumpSigma: 0.19169 });
+    });
+
+    // Once every 6 months is twice a year.
+    it('keep the number typed when the unit becomes months, and run at it', async () => {
+        fillValidInputs();
+        type(['6', '20', '50']);
+        const unit = document.getElementById('crashFrequencyUnit');
+        unit.value = 'months';
+        unit.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(document.getElementById('crashFrequency').value).toBe('6');
+        expectJumps(await runAndReadInputs(app), { jumpLambda: 2, jumpMu: -0.223144, jumpSigma: 0.366746 });
+    });
+
+    it('go back to the defaults in Standard Mode after a visit to Custom Mode', async () => {
+        fillValidInputs();
+        type(['2', '20', '50']);
+        document.getElementById('crashFrequencyUnit').value = 'months';
+        document.getElementById('standardMode').click();
+        expect(document.getElementById('crashFrequencyUnit').value).toBe('years');
+        expect(IDS.map(isShown)).toEqual([false, false, false]);
+        expect(await runAndReadInputs(app)).toMatchObject(DEFAULTS);
+    });
+
+    it('are hidden without the Merton tail model, where a value left blank blocks nothing', async () => {
+        fillValidInputs();
+        type(['', '', '']);
+        selectTailModel('none');
+        expect(IDS.map(isShown)).toEqual([false, false, false]);
+        expect(await runAndReadInputs(app)).toMatchObject({ providerId: 0, ...DEFAULTS });
+        expect(app.alertSpy).not.toHaveBeenCalled();
+
+        selectTailModel('merton');
+        expect(IDS.map(isShown)).toEqual([true, true, true]);
+    });
+});

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     buildSimulationInputs,
+    buildStandardModeInputs,
     createNodeWorkerConstructor,
     loadOrchestrator
 } from '../helpers/orchestratorHarness.js';
@@ -58,11 +59,11 @@ describe('orchestrator to worker to WASM integration', () => {
     });
 
     it('judges each leveraged run against plain DCA in its own market', async () => {
-        // No volatility, no jumps: every month grows by exp(10% / 12), above the 7% loan rate.
-        // Over one year no level up to 50% meets a margin call or skips a buy (its LTV falls
+        // No volatility, no jumps: every month grows by 1.1^(1/12), 10% a year, above the 7% loan
+        // rate. Over one year no level up to 50% meets a margin call or skips a buy (its LTV falls
         // from L as the market outgrows the debt), so each borrowed dollar earns 10% and costs 7%:
         // every leveraged run ends above plain DCA's, and survives (real DCA wealth is about
-        // 16,860 against 16,000 of real deposits). Plain DCA can't beat itself: no Profit.
+        // 16,800 against 16,000 of real deposits). Plain DCA can't beat itself: no Profit.
         const result = await run({ providerId: 0, volatility: 0, simulationCount: 10 });
 
         // No market risk: every level's ruin equals plain DCA's, 0 of 10, beside which each is shown.
@@ -80,19 +81,23 @@ describe('orchestrator to worker to WASM integration', () => {
         result.strategies.slice(1).forEach((strategy) => {
             expect(strategy.trinaryStats).toMatchObject({ ruinCount: 0, suckerCount: 0, profitCount: 10, skullCount: 0 });
             expect(oneBin(strategy.histogram.shares.profit)).toBeGreaterThanOrEqual(dcaBin);
+            // One market's difference is every market's, so their median is here the two medians'
+            // difference.
+            expect(strategy.medianDifference).toBeGreaterThan(0);
+            expect(strategy.medianDifference).toBeCloseTo(strategy.medianWealth - result.benchmark.medianWealth, 6);
         });
     });
 
     it('calls a wipe-out 💀, never at 0%', async () => {
-        // No volatility, no jumps, growth −1,200% a year: every month the market falls to
-        // e^−1 of itself (−63%). A margin-call LTV of 0 means no limit, so nothing is sold.
+        // No volatility, no jumps, and a year that leaves e^−12 of the market: every month it falls
+        // to e^−1 of itself (−63%). A margin-call LTV of 0 means no limit, so nothing is sold.
         // Plain DCA holds no debt: its net worth stays above zero, far below its 16,000 of
         // real deposits, so all 10 runs are Ruin. At 50% the 10,000 deposit, at or above the
         // 5,000 minimum equity to borrow, takes the 10,000 initial loan; after the first fall
         // net worth is about 7,358 − 9,557 < 0, below the minimum, so nothing more is borrowed
         // and each deposit repays debt: about 4,400 of debt is left against well under 1 of
         // securities (my arithmetic). Every run ends below zero.
-        const result = await run({ providerId: 0, volatility: 0, growth: -12, marginCallLTV: 0, simulationCount: 10 });
+        const result = await run({ providerId: 0, volatility: 0, growth: Math.exp(-12) - 1, marginCallLTV: 0, simulationCount: 10 });
 
         expect(result.benchmark.trinaryStats).toMatchObject({ ruinCount: 10, skullCount: 0, skullPercent: 0 });
         expect(sum(result.benchmark.histogram.shares.skull)).toBe(0);
@@ -120,13 +125,98 @@ describe('orchestrator to worker to WASM integration', () => {
         expect(other.benchmark.medianWealth).not.toBe(one.benchmark.medianWealth);
     });
 
-    it('refuses a request with no minimum equity to borrow', async () => {
-        // The worker raises rather than run the engine on a missing value; the orchestrator
-        // reports the failure and returns no results.
+    it('runs Merton\'s jumps from the inputs, each in place of an ordinary month', async () => {
+        const finals = async (inputs) => {
+            const { strategies } = await run({ simulationCount: 5, ...inputs }, { seed: 0.25 });
+            return strategies.map(({ medianWealth }) => medianWealth);
+        };
+        // With no volatility, λ = 0 leaves the market of the model without jumps.
+        const withoutJumps = await finals({ providerId: 0, volatility: 0 });
+        expect(withoutJumps).toHaveLength(21);
+        expect(await finals({ providerId: 1, volatility: 0, jumpLambda: 0 })).toEqual(withoutJumps);
+
+        // λ = 1,200 a year puts a jump in every month (1 − e^−100 rounds to 1), and σ = 0 makes each
+        // e^−0.01 exactly. No month is ordinary, so neither the 10% growth nor the volatility counts:
+        // it is the market without jumps that returns e^−0.12 − 1 a year.
+        const jumping = await finals({ providerId: 1, jumpLambda: 1200, jumpMu: -0.01, jumpSigma: 0 });
+        const falling = await finals({ providerId: 0, volatility: 0, growth: Math.exp(-0.12) - 1 });
+        jumping.forEach((wealth, level) => expect(wealth).toBeCloseTo(falling[level], 6));
+
+        // On the same draws, each of the three inputs changes the results. At λ = 6 about 4 months
+        // in 10 have a jump (1 − e^−0.5), and at λ = 1 about 1 in 12, so 5 markets of a year show it.
+        const base = await finals({ providerId: 1, jumpLambda: 6 });
+        for (const change of [{ jumpLambda: 1 }, { jumpMu: -0.1 }, { jumpSigma: 0.05 }]) {
+            expect(await finals({ providerId: 1, jumpLambda: 6, ...change })).not.toEqual(base);
+        }
+    });
+
+    it('ends Standard Mode\'s 30 years at plain DCA\'s exact average and spread', async () => {
+        // The page's defaults, from config.js, at 0% alone: a level's results are the same alone as
+        // with the others (math.test.js). The final net worths are read as the statistics get them.
+        const inputs = buildStandardModeInputs({ maxLTV: 0, simulationCount: 40000 });
+        let finals = null;
+        const NodeWorker = createNodeWorkerConstructor(workerInstances);
+        class RecordingWorker extends NodeWorker {
+            postMessage(message, transfer) {
+                if (message.type === 'stats') {
+                    finals = message.outputs.flatMap((output) => Array.from(output.subarray(0, inputs.marketsPerBatch)));
+                }
+                super.postMessage(message, transfer);
+            }
+        }
+        const runStandardMode = loadOrchestrator();
+        expect(await runStandardMode(inputs, { WorkerConstructor: RecordingWorker, seed: 0.5 })).not.toBeNull();
+        expect(finals).toHaveLength(40000);
+
+        // A month's factor F: with probability p = 1 − e^(−λ/12) the crash's, e^(μ + σZ), else an
+        // ordinary month's, of mean (1 + g)^(1/12) and log-variance v²/12. By hand, at 14.29%,
+        // 14.53%, λ 0.3483, μ −0.07 and σ 0.1924: E[F] = 1.009437 (11.9% a year), E[F²] = 1.021790.
+        const { growth, volatility, inflation, jumpLambda, jumpMu, jumpSigma, initialEquity, monthlyBudget, years } = inputs;
+        const p = 1 - Math.exp(-jumpLambda / 12);
+        const mean = p * Math.exp(jumpMu + jumpSigma ** 2 / 2) + (1 - p) * (1 + growth) ** (1 / 12);
+        const meanSquare = p * Math.exp(2 * jumpMu + 2 * jumpSigma ** 2)
+            + (1 - p) * (1 + growth) ** (1 / 6) * Math.exp(volatility ** 2 / 12);
+        expect(mean).toBeCloseTo(1.009437, 6);
+        expect(meanSquare).toBeCloseTo(1.021790, 6);
+
+        // In today's dollars a month multiplies wealth W by R = F / (1 + i)^(1/12) and adds the
+        // budget B, so E[W] becomes E[R] E[W] + B, and E[W²] becomes E[R²] E[W²] + 2B E[R] E[W] + B².
+        const monthlyInflation = (1 + inflation) ** (1 / 12);
+        const realMean = mean / monthlyInflation;
+        const realMeanSquare = meanSquare / monthlyInflation ** 2;
+        let average = initialEquity;
+        let averageSquare = initialEquity ** 2;
+        for (let month = 1; month <= years * 12; month++) {
+            averageSquare = realMeanSquare * averageSquare + 2 * monthlyBudget * realMean * average + monthlyBudget ** 2;
+            average = realMean * average + monthlyBudget;
+        }
+        const spread = Math.sqrt(averageSquare - average ** 2);
+        // By hand, from the sums' closed forms: about $829,000 and $757,000.
+        expect(average / 1000).toBeCloseTo(829, -1);
+        expect(spread / 1000).toBeCloseTo(757, -1);
+
+        // Within 4 standard errors: spread / √n for the average, and spread × √((k − 1) / 4n) for the
+        // spread, with k = 31, the kurtosis of a log-normal with this average and spread.
+        const n = finals.length;
+        const realFinals = finals.map((value) => value / (1 + inflation) ** years);
+        const sampleAverage = sum(realFinals) / n;
+        const sampleSpread = Math.sqrt(sum(realFinals.map((value) => (value - sampleAverage) ** 2)) / n);
+        expect(Math.abs(sampleAverage - average)).toBeLessThan(4 * spread / Math.sqrt(n));
+        expect(Math.abs(sampleSpread - spread)).toBeLessThan(4 * spread * Math.sqrt(30 / (4 * n)));
+    });
+
+    // The worker raises rather than run the engine on a missing value; the orchestrator reports
+    // the failure and returns no results.
+    it.each([
+        ['minEquityToBorrow', 'minimum equity to borrow'],
+        ['jumpLambda', 'jump intensity'],
+        ['jumpMu', 'mean jump size'],
+        ['jumpSigma', 'jump volatility']
+    ])('refuses a request with no %s', async (input, name) => {
         const alert = vi.fn();
-        const result = await run({ minEquityToBorrow: undefined, simulationCount: 1 }, { globals: { alert } });
+        const result = await run({ [input]: undefined, simulationCount: 1 }, { globals: { alert } });
         expect(result).toBeNull();
-        expect(alert).toHaveBeenCalledWith('Batch 0: The simulation request carries no minimum equity to borrow');
+        expect(alert).toHaveBeenCalledWith(`Batch 0: The simulation request carries no ${name}`);
     });
 
     it.each([

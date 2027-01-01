@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { loadApp } from '../helpers/loadApp.js';
 
-const VALIDATED_FIELD_IDS = ['loanPeriod', 'assetValue', 'monthlyBudget', 'primeRate', 'spreadRate', 'growth', 'vol', 'marginCall', 'minEquityToBorrow', 'inflationRate'];
+const VALIDATED_FIELD_IDS = ['loanPeriod', 'assetValue', 'monthlyBudget', 'primeRate', 'spreadRate', 'growth', 'vol', 'marginCall', 'minEquityToBorrow', 'inflationRate', 'crashFrequency', 'typicalCrash', 'severeCrash'];
 
 describe('Calculate input validation', () => {
     let app;
@@ -28,6 +28,34 @@ describe('Calculate input validation', () => {
 
         expect(app.alertSpy).toHaveBeenCalledTimes(1);
         expect(app.runSimulationWithAdapter).not.toHaveBeenCalled();
+    });
+
+    // One crash a month at most (1 / 12 = 0.0833 years), each below 100%, and the severe one no
+    // smaller than the typical one. A refusal names the input at fault.
+    it.each([
+        ['0', 'years', '5', '15', 'once a month'],
+        ['0.08', 'years', '5', '15', 'once a month'],
+        ['0.09', 'years', '5', '15', null],
+        ['0.9', 'months', '5', '15', 'once a month'],
+        ['1', 'months', '5', '15', null],
+        ['5', 'years', '99.9', '99.9', null],
+        ['5', 'years', '5', '100', 'smaller than 100%'],
+        ['5', 'years', '100', '100', 'smaller than 100%'],
+        ['5', 'years', '15', '14.9', 'Severe Crash Size'],
+        ['5', 'years', '15', '15', null],
+        ['5', 'years', '15', '15.1', null],
+        ['5', 'years', '0', '15', null]
+    ])('with a crash every %s %s, %s% typical and %s% severe, refuses with: %s', async (frequency, unit, typical, severe, refusal) => {
+        document.getElementById('crashFrequency').value = frequency;
+        document.getElementById('crashFrequencyUnit').value = unit;
+        document.getElementById('typicalCrash').value = typical;
+        document.getElementById('severeCrash').value = severe;
+        document.getElementById('calculateBtn').click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(app.runSimulationWithAdapter).toHaveBeenCalledTimes(refusal ? 0 : 1);
+        expect(app.alertSpy).toHaveBeenCalledTimes(refusal ? 1 : 0);
+        if (refusal) expect(app.alertSpy.mock.calls[0][0]).toContain(refusal);
     });
 
     // The longest period is 50 years (config.js SIMULATION_YEARS_LIMIT).

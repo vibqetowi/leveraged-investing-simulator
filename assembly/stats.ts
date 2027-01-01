@@ -11,12 +11,14 @@
 // Output: [numBins, binStart, binWidth, viewEnd, tallestShare,
 //          dcaShares[numBins],
 //          then for each level:
-//            survivalRate (%), median,
+//            survivalRate (%), median, medianDifference,
 //            ruinCount, suckerCount, profitCount, skullCount (OUTCOME_* order),
 //            ruinShares[numBins], suckerShares[numBins], profitShares[numBins],
 //            skullShares[numBins] (OUTCOME_* order),
 //            meanSecurities[months + 1], meanDebt[months + 1]]
-// Money is in real dollars; shares are of all the level's runs.
+// Money is in real dollars; shares are of all the level's runs. medianDifference is the median, over
+// all the level's runs, of final wealth minus plain DCA's (level 0's) in the same market: not the
+// difference of the two medians, which can come from different markets.
 //
 // Outcomes, mutually exclusive: 💀 at or below zero final net worth; Ruin above zero and at or
 // below total real deposits; otherwise Profit when the run ends above plain DCA's (level 0's) in
@@ -53,7 +55,7 @@ import {
 } from './contracts';
 
 const OUTPUT_HEADER_SIZE: i32 = 5;
-const LEVEL_FIGURES: i32 = 2 + OUTCOME_COUNT; // survivalRate, median, the counts
+const LEVEL_FIGURES: i32 = 3 + OUTCOME_COUNT; // survivalRate, median, medianDifference, the counts
 
 const inputBuffer: StaticArray<f64> = new StaticArray<f64>(STATS_HEADER_SIZE);
 let batchBuffer: StaticArray<f64> = new StaticArray<f64>(0);
@@ -201,6 +203,7 @@ export function runStats(): i32 {
     const size = OUTPUT_HEADER_SIZE + numBins + levelCount * levelSize;
     outputBuffer = new StaticArray<f64>(size);
     let tallestCount = 0;
+    let position = OUTPUT_HEADER_SIZE + numBins;
 
     for (let level = 0; level < levelCount; level++) {
         const outcomeCounts = new StaticArray<i32>(OUTCOME_COUNT);
@@ -211,14 +214,15 @@ export function runStats(): i32 {
             outcomeCounts[outcome]++;
             const bin = binOf(wealth, totalRealDeposits, binWidth) - firstBin;
             if (bin < i64(numBins)) binCounts[outcome * numBins + i32(bin)]++;
+            reordered[market] = wealth - realWealth[market];
         }
 
-        let position = OUTPUT_HEADER_SIZE + numBins + level * levelSize;
         const survivors = outcomeCounts[OUTCOME_SUCKER] + outcomeCounts[OUTCOME_PROFIT];
         outputBuffer[position++] = f64(survivors) / runs * 100.0;
         outputBuffer[position++] = medians[level];
+        outputBuffer[position++] = selectValue(reordered, medianIndex);
         for (let outcome = 0; outcome < OUTCOME_COUNT; outcome++) outputBuffer[position++] = f64(outcomeCounts[outcome]);
-        for (let i = 0; i < OUTCOME_COUNT * numBins; i++) outputBuffer[position++] = f64(binCounts[i]) / runs;
+        for (let i = 0; i < binCounts.length; i++) outputBuffer[position++] = f64(binCounts[i]) / runs;
 
         for (let bin = 0; bin < numBins; bin++) {
             let count = 0;
@@ -233,6 +237,7 @@ export function runStats(): i32 {
             outputBuffer[position + month] = monthlyTotals[totals] * perRun;
             outputBuffer[position + points + month] = monthlyTotals[totals + 1] * perRun;
         }
+        position += 2 * points;
     }
 
     outputBuffer[0] = f64(numBins);

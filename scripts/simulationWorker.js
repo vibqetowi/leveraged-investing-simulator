@@ -61,7 +61,10 @@ function runBatch({ batch, marketCount }) {
         requireNumber(request.seed, 'seed'),
         marketCount,
         request.levelCount,
-        requireNumber(request.minEquityToBorrow, 'minimum equity to borrow')
+        requireNumber(request.minEquityToBorrow, 'minimum equity to borrow'),
+        requireNumber(request.jumpLambda, 'jump intensity'),
+        requireNumber(request.jumpMu, 'mean jump size'),
+        requireNumber(request.jumpSigma, 'jump volatility')
     ]);
     sim.prepareRun();
     viewAt(sim, sim.getDepositsPtr(), request.deposits.length).set(request.deposits);

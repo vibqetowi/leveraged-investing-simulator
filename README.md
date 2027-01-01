@@ -92,7 +92,8 @@ Do not deploy only the source files under `assembly/`; the browser loads the com
 - `build/`: generated WASM binaries and JavaScript bindings, committed because GitHub Pages and the tests load them ([build/README.md](build/README.md))
 - `tests/`: Vitest unit (`tests/unit/`) and integration (`tests/integration/`) tests, their helpers (`tests/helpers/`), and the performance benchmark (`tests/perf/`)
 - `asconfig.json`: AssemblyScript compiler targets
-- `vitest.config.js`: which test files Vitest runs, and their time limits
+- `vite.config.js`: where the dev server keeps its cache
+- `vitest.config.js`: which test files Vitest runs, their time limits, and where it keeps its cache
 - `_config.yml`, `.github/workflows/`: GitHub Pages build and CI ([docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#ci))
 - `docs/`: the architecture, data flow and module contracts (`docs/DataFlow.md`), and the development rules, plan and audits for contributors and the coding agent
 - `tools/`: stand-ins that run Claude-Code-Setup's repo tools on this repo

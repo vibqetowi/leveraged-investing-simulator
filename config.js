@@ -5,14 +5,14 @@
 
 // IDs for complete precompiled simulator compositions.
 const SIMULATOR_IDS = {
-    GBM_NONE_CONST_CONST: 0,
-    GBM_MERTON_CONST_CONST: 1
+    GBM_NONE_CONST: 0,
+    GBM_MERTON_CONST: 1
 };
 
 // Custom Mode resolves its two visible mechanism selectors to one compiled simulator.
 const PROVIDER_ID_MAP = {
-    'gbm+none': SIMULATOR_IDS.GBM_NONE_CONST_CONST,
-    'gbm+merton': SIMULATOR_IDS.GBM_MERTON_CONST_CONST
+    'gbm+none': SIMULATOR_IDS.GBM_NONE_CONST,
+    'gbm+merton': SIMULATOR_IDS.GBM_MERTON_CONST
 };
 
 // UI-facing option lists for the Custom Mode oscillator/tail model selectors
@@ -30,11 +30,10 @@ const TAIL_MODELS = {
 // Standard Mode Default Values (Research-backed assumptions)
 const STANDARD_MODE_DEFAULTS = {
     SIMULATOR: {
-        id: SIMULATOR_IDS.GBM_MERTON_CONST_CONST,
-        name: 'sim_gbm_merton_const_const',
+        id: SIMULATOR_IDS.GBM_MERTON_CONST,
+        name: 'sim_gbm_merton_const',
         oscillator: 'gbm',
         tailModel: 'merton',
-        depositModel: 'constant',
         ltvModel: 'constant'
     },
     PERIOD_YEARS: 30,
@@ -42,8 +41,12 @@ const STANDARD_MODE_DEFAULTS = {
     PRIME_RATE: 6.0,          // Benchmark prime rate (%)
     SPREAD_RATE: 1.0,         // Lender spread above prime (%)
     INTEREST_RATE: 7.0,       // Effective borrowing rate = prime + spread (%)
-    GROWTH_RATE: 12.64,         // Historical S&P 500 return (%)
-    VOLATILITY: 13.75,         // Standard deviation of annual returns (%)
+    // The months without a crash: a jump-diffusion fit to daily returns of the US stock market, dividends
+    // included, 1926 to 2014, reported in Zhang and Dang (2023, https://arxiv.org/abs/2309.05977, Table 7.2).
+    // The fit is in real terms. Its reported drift, 8.17%, includes jumps; adding back the 1.75% they cost
+    // gives 9.92%, and with 3.5% inflation the return is e^(0.0992 + ln 1.035) − 1 = 14.29%.
+    GROWTH_RATE: 14.29,       // Expected annual return before crashes, nominal (%)
+    VOLATILITY: 14.53,        // Annual volatility between crashes (%)
     MARGIN_CALL_LTV: 60.0,    // Conservative liquidation threshold (%)
     MAX_LTV: 40             // Max purchasing LTV, locked in Standard Mode (%)
 };
@@ -52,25 +55,13 @@ function getEffectiveBorrowingRate(primeRate = STANDARD_MODE_DEFAULTS.PRIME_RATE
     return primeRate + spreadRate;
 }
 
-// Aspirational Config struct fields (see docs/DataFlow.md "Memory Layout").
-// Not yet wired to wasm; math.ts still uses a fixed Merton jump distribution and no GARCH/Heston.
-const GARCH_PARAMS_DEFAULTS = {
-    OMEGA: 0.00001,   // long-run variance constant
-    ALPHA: 0.08,      // weight on the most recent squared shock
-    BETA: 0.90        // weight on prior conditional variance (persistence)
-};
-
-const HESTON_PARAMS_DEFAULTS = {
-    KAPPA: 2.0,       // speed of mean reversion of variance
-    THETA: 0.04,      // long-run variance level
-    SIGMA_V: 0.3,     // volatility of variance ("vol of vol")
-    RHO: -0.7         // correlation between asset and variance shocks
-};
-
+// Merton's jumps (assembly/math.ts, prepare_gbm_merton): Standard Mode always runs with these;
+// Custom Mode starts from them. From the same fit as GROWTH_RATE and VOLATILITY above, which leave
+// them out.
 const MERTON_PARAMS_DEFAULTS = {
-    JUMP_LAMBDA: 0.125, // expected jumps per year (~once per 8 years, matches current hardcoded p=1/96 monthly)
-    JUMP_MU: -0.225,    // mean jump size (log-return), midpoint of current -15% to -30% range
-    JUMP_SIGMA: 0.075   // jump size volatility
+    JUMP_LAMBDA: 0.3483, // expected jumps per year (about one every 3 years)
+    JUMP_MU: -0.0700,    // mean of a jump's log-return (a typical drop of about 7%)
+    JUMP_SIGMA: 0.1924   // standard deviation of a jump's log-return
 };
 
 // UI Constants. The market count can be changed at any time: the buffers are sized to the run,
@@ -118,8 +109,6 @@ if (typeof window !== 'undefined') {
     window.PROVIDER_ID_MAP = PROVIDER_ID_MAP;
     window.OSCILLATORS = OSCILLATORS;
     window.TAIL_MODELS = TAIL_MODELS;
-    window.GARCH_PARAMS_DEFAULTS = GARCH_PARAMS_DEFAULTS;
-    window.HESTON_PARAMS_DEFAULTS = HESTON_PARAMS_DEFAULTS;
     window.MERTON_PARAMS_DEFAULTS = MERTON_PARAMS_DEFAULTS;
     window.config = {
         STANDARD_MODE_DEFAULTS,
@@ -128,8 +117,6 @@ if (typeof window !== 'undefined') {
         PROVIDER_ID_MAP,
         OSCILLATORS,
         TAIL_MODELS,
-        GARCH_PARAMS_DEFAULTS,
-        HESTON_PARAMS_DEFAULTS,
         MERTON_PARAMS_DEFAULTS
     };
 }
@@ -141,8 +128,6 @@ if (typeof globalThis !== 'undefined') {
     globalThis.PROVIDER_ID_MAP = PROVIDER_ID_MAP;
     globalThis.OSCILLATORS = OSCILLATORS;
     globalThis.TAIL_MODELS = TAIL_MODELS;
-    globalThis.GARCH_PARAMS_DEFAULTS = GARCH_PARAMS_DEFAULTS;
-    globalThis.HESTON_PARAMS_DEFAULTS = HESTON_PARAMS_DEFAULTS;
     globalThis.MERTON_PARAMS_DEFAULTS = MERTON_PARAMS_DEFAULTS;
     globalThis.config = globalThis.config || {
         STANDARD_MODE_DEFAULTS,
@@ -151,8 +136,6 @@ if (typeof globalThis !== 'undefined') {
         PROVIDER_ID_MAP,
         OSCILLATORS,
         TAIL_MODELS,
-        GARCH_PARAMS_DEFAULTS,
-        HESTON_PARAMS_DEFAULTS,
         MERTON_PARAMS_DEFAULTS
     };
 }
@@ -165,8 +148,6 @@ if (typeof module !== 'undefined' && module.exports) {
         PROVIDER_ID_MAP,
         OSCILLATORS,
         TAIL_MODELS,
-        GARCH_PARAMS_DEFAULTS,
-        HESTON_PARAMS_DEFAULTS,
         MERTON_PARAMS_DEFAULTS
     };
 }

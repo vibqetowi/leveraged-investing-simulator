@@ -103,6 +103,9 @@ function buildRequest(uiInputs, targetLTVs, marketCount, seed) {
         inflation: uiInputs.inflation,
         marginCallLTV: uiInputs.marginCallLTV,
         minEquityToBorrow: uiInputs.minEquityToBorrow,
+        jumpLambda: uiInputs.jumpLambda,
+        jumpMu: uiInputs.jumpMu,
+        jumpSigma: uiInputs.jumpSigma,
         providerId: uiInputs.providerId,
         statsConfig: uiInputs.statsConfig,
         seed,
@@ -230,20 +233,20 @@ function readResults(statsOutput, request, targetLTVs) {
     const strategies = targetLTVs.map((targetLTV) => {
         const survivalRate = read();
         const medianWealth = read();
+        // The median, over every run, of its final wealth minus plain DCA's in the same market.
+        const medianDifference = read();
         const trinaryStats = {};
         OUTCOME_NAMES.forEach((name) => {
             const count = read();
             trinaryStats[`${name}Count`] = count;
             trinaryStats[`${name}Percent`] = percentOf(count);
         });
-        const shares = {};
-        OUTCOME_NAMES.forEach((name) => {
-            shares[name] = readArray(numBins);
-        });
+        const shares = Object.fromEntries(OUTCOME_NAMES.map((name) => [name, readArray(numBins)]));
         return {
             targetLTV,
             survivalRate,
             medianWealth,
+            medianDifference,
             trinaryStats,
             histogram: { ...bins, shares, dcaShares },
             meanSecuritiesPath: readArray(request.months + 1),
@@ -257,7 +260,6 @@ function readResults(statsOutput, request, targetLTVs) {
     const plainDca = {
         survivalRate: benchmark.survivalRate,
         ruinPercent: benchmark.trinaryStats.ruinPercent,
-        medianWealth: benchmark.medianWealth,
         meanSecuritiesPath: benchmark.meanSecuritiesPath,
         scenarios: benchmark.scenarios
     };

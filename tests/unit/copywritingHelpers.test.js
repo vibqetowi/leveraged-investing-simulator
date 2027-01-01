@@ -54,6 +54,39 @@ describe('CopywritingHelpers', () => {
         expect(document.getElementById(`${name}-assumptions`).textContent).toBe(text);
     });
 
+    // Standard Mode's market: 14.29% and 14.53% before crashes. Its jumps: λ 0.3483 a year is one
+    // every 1 / 0.3483 = 2.9 years; μ −0.07 is a drop of 1 − e^−0.07 = 6.8%; σ 0.1924. A drop of 15%
+    // or more is a log-return at or below ln 0.85 = −0.1625, (−0.1625 + 0.07) / 0.1924 = −0.481
+    // standard deviations: 31.5% of jumps, one every 1 / (0.3483 × 0.315) = 9 years. The severe
+    // crash, 1 in 10: 27.1% (crashInputs.test.js), one every 1 / (0.3483 × 0.1) = 29 years.
+    // With crashes: a month has one with probability 1 − e^(−0.3483 / 12) = 2.861%, of mean factor
+    // e^(−0.07 + 0.1924² / 2) = 0.9498; an ordinary month's is 1.1429^(1/12) = 1.0112. The mean month
+    // is 1.009437, 11.93% a year, which is 4.93 points above the 7% borrowing rate.
+    it.each([
+        ['jump-lambda-method', '0.3483'],
+        ['jump-years-method', '3'],
+        ['jump-mu-method', '−0.07'],
+        ['jump-sigma-method', '0.1924'],
+        ['jump-drop-method', '7%'],
+        ['jump-big-drop-method', '15%'],
+        ['jump-big-years-method', '9'],
+        ['severe-crash-tooltip', '27.1%'],
+        ['severe-crash-years-tooltip', '29'],
+        ['jump-lambda-assumptions', '0.3483'],
+        ['jump-drop-assumptions', '7%'],
+        ['jump-years-assumptions', '3'],
+        ['growth-tooltip', '14.29%'],
+        ['growth-reference-2', '14.29%'],
+        ['volatility-reference-1', '14.53%'],
+        ['inflation-reference-1', '3.5%'],
+        ['return-with-crashes-tooltip', '11.9%'],
+        ['return-with-crashes-assumptions', '11.9%'],
+        ['return-with-crashes-reference', '11.9%'],
+        ['spread-reference-1', '4.9%']
+    ])('fills in the market figure %s', (id, text) => {
+        expect(document.getElementById(id).textContent).toBe(text);
+    });
+
     // 💀 first appears in the results: Outputs has no line for it.
     it('leaves 💀 out of Outputs', () => {
         expect(document.getElementById('outcome-label-skull')).toBeNull();
@@ -91,6 +124,19 @@ describe('CopywritingHelpers', () => {
         expect(window.CopywritingHelpers.getPurchasingLtvLabel(ltvPercent)).toBe(label);
     });
 
+    // Of 200,000 runs, 1 is 0.0005% and 99 are 0.0495%: above zero, but 0.0% to one decimal.
+    it.each([
+        [0, '0.0%'],
+        [0.0005, '&lt;0.1%'],
+        [0.0495, '&lt;0.1%'],
+        [0.06, '0.1%'],
+        [0.1, '0.1%'],
+        [7.31, '7.3%'],
+        [100, '100.0%']
+    ])('shows an outcome share of %s%% as %s', (percent, text) => {
+        expect(window.CopywritingHelpers.getOutcomeShareHtml(percent)).toBe(text);
+    });
+
     // A difference of two shares, in percentage points, each share rounded to 0.1 first.
     it.each([
         [7, 5, '5.0%', '+2.0 points'],
@@ -104,10 +150,25 @@ describe('CopywritingHelpers', () => {
     });
 
     it('puts the median, deposits and the leverage impact into the strategy narrative', () => {
-        const narrative = window.CopywritingHelpers.getStrategySummaryNarrative(0.1, 90, 64000, 60000, 4000, 50000);
-        expect(narrative.outcomes).toContain('$64,000 against $50,000 in deposits');
-        expect(narrative.leverageImpact).toContain('+$4,000');
-        expect(narrative.leverageImpact).toContain('median of $60,000');
+        const gain = window.CopywritingHelpers.getStrategySummaryNarrative(0.1, 64000, 4000, 50000);
+        expect(gain.outcomes).toContain('$64,000');
+        expect(gain.outcomes).toContain('$50,000');
+        expect(gain.leverageImpact).toContain('+$4,000');
+        const loss = window.CopywritingHelpers.getStrategySummaryNarrative(0.1, 64000, -4000, 50000);
+        expect(loss.leverageImpact).toContain('−$4,000');
+    });
+
+    // Rounded to the dollar before the sign: what rounds to $0 has none.
+    it.each([
+        [96000.4, '+$96,000'],
+        [-41000, '−$41,000'],
+        [0.6, '+$1'],
+        [0.4, '$0'],
+        [0, '$0'],
+        [-0.4, '$0']
+    ])('gives a median difference of %s as %s', (difference, text) => {
+        const { leverageImpact } = window.CopywritingHelpers.getStrategySummaryNarrative(0.1, 64000, difference, 50000);
+        expect(leverageImpact.match(/[+−]?\$[\d,]+/)[0]).toBe(text);
     });
 
     it('keeps the results layout ordered with the slider ahead of the charts', () => {
@@ -186,12 +247,13 @@ describe('CopywritingHelpers', () => {
             totalDeposits: 100,
             trinaryStats: { ruinPercent: 100, suckerPercent: 0, profitPercent: 0, skullPercent: 0 },
             meanSecuritiesPath: [50, 90],
-            meanDebtPath: [0, 0]
+            meanDebtPath: [0, 0],
+            medianDifference: 0
         });
         const benchmark = level(0);
         appWindow.displayResults({
             benchmark,
-            plainDca: { survivalRate: 0, ruinPercent: 100, medianWealth: 90, meanSecuritiesPath: [50, 90] },
+            plainDca: { survivalRate: 0, ruinPercent: 100, meanSecuritiesPath: [50, 90] },
             strategies: [benchmark, level(0.2)],
             loanDetails: { initialEquity: 50, monthlyBudget: 50, inflationRate, years: 1, months: 1 }
         });
@@ -239,8 +301,7 @@ describe('CopywritingHelpers', () => {
     });
 
     it('renders baseline summary without 3-zone outcome grid for base case (0% LTV) and renders outcome grid for leveraged strategy', () => {
-        // Plain DCA's median (52,000) differs from the 0% level's (50,000), to show which is read.
-        const plainDca = { survivalRate: 92, ruinPercent: 2, medianWealth: 52000, meanSecuritiesPath: [0, 1, 2], scenarios: 10000 };
+        const plainDca = { survivalRate: 92, ruinPercent: 2, meanSecuritiesPath: [0, 1, 2], scenarios: 10000 };
         const benchmark = {
             targetLTV: 0,
             medianWealth: 50000,
@@ -258,6 +319,7 @@ describe('CopywritingHelpers', () => {
             survivalRate: 88,
             totalDeposits: 190000,
             trinaryStats: { ruinPercent: 3, suckerPercent: 20, profitPercent: 77 },
+            medianDifference: 20000,
             meanSecuritiesPath: [0, 2, 4],
             debtPath: [0, 1, 2],
             months: 12
@@ -279,7 +341,7 @@ describe('CopywritingHelpers', () => {
         const dynamicSummary = document.getElementById('dynamicSummary');
         expect(dynamicSummary.querySelector('.outcome-grid')).toBeNull();
 
-        // Moving the strategy slider (docs/bugs.md 2: its listener must be attached) re-renders
+        // Moving the strategy slider (its listener must be attached) re-renders
         // the summary for strategy index 1 (20% LTV), with the outcome grid.
         const slider = document.getElementById('strategySlider');
         slider.value = '1';
@@ -290,10 +352,10 @@ describe('CopywritingHelpers', () => {
         // The page compares each level with plain DCA and judges none: no verdict box.
         expect(dynamicSummary.querySelector('.result-verdict')).toBeNull();
         expect(dynamicSummary.textContent).not.toContain('Simulation results');
-        // The impact line compares medians on the same paths: 75,000 against plain DCA's 52,000,
-        // not the 0% level's 50,000.
-        expect(dynamicSummary.innerHTML).toContain('+$23,000');
-        expect(dynamicSummary.innerHTML).toContain('median of $52,000');
+        // The impact line gives stats' median of the differences, 20,000, not the difference of the
+        // medians: 75,000 − 50,000 = 25,000.
+        expect(dynamicSummary.innerHTML).toContain('+$20,000');
+        expect(dynamicSummary.innerHTML).not.toContain('$25,000');
     });
 
     it('shows plain DCA\'s ruin and survival on the shared paths at 0% and beside each level', async () => {
@@ -317,6 +379,7 @@ describe('CopywritingHelpers', () => {
             survivalRate: 91,
             totalDeposits: 190000,
             trinaryStats: { ruinPercent: 9, suckerPercent: 20, profitPercent: 71 },
+            medianDifference: 0,
             meanSecuritiesPath: [0, 2],
             meanDebtPath: [0, 1],
             months: 1,
@@ -382,7 +445,8 @@ describe('CopywritingHelpers', () => {
                 ...bins,
                 shares: { ruin: [0, 0.1, 0, 0], sucker: [0, 0, 0.1, 0.2], profit: [0, 0, 0.2, 0.2] }
             },
-            medianWealth: 110,
+            medianDifference: 0,
+            medianWealth: 125,
             survivalRate: 50,
             totalDeposits: 100,
             trinaryStats: { ruinPercent: 50, suckerPercent: 25, profitPercent: 25 },
@@ -426,6 +490,14 @@ describe('CopywritingHelpers', () => {
             expect(layout.yaxis.fixedrange).toBe(true);
             expect(layout.yaxis.tickformat).toBe('.1%');
         });
+        // One line at each level's own median, over the chart's full height, labelled with it.
+        [[baselineLayout, 110], [leveragedLayout, 125]].forEach(([layout, median]) => {
+            expect(layout.shapes).toHaveLength(1);
+            expect(layout.shapes[0]).toMatchObject({ type: 'line', x0: median, x1: median, yref: 'paper', y0: 0, y1: 1 });
+            expect(layout.annotations).toHaveLength(1);
+            expect(layout.annotations[0].x).toBe(median);
+            expect(layout.annotations[0].text).toContain(`$${median}`);
+        });
         expect(leveragedTraces.map((trace) => trace.name)).toEqual(['Ruin', 'Sucker', 'Profit', 'DCA Benchmark']);
         leveragedTraces.slice(0, 3).forEach((trace) => expect(trace).toMatchObject({ type: 'bar', x: binCentres, width: 20 }));
         expect(leveragedTraces[0].y).toBe(strategy.histogram.shares.ruin);
@@ -460,6 +532,7 @@ describe('CopywritingHelpers', () => {
         const level = (targetLTV, skullPercent, skullShares) => ({
             targetLTV,
             histogram: histogram(skullShares),
+            medianDifference: 0,
             medianWealth: 100,
             survivalRate: 80,
             totalDeposits: 50,
@@ -472,10 +545,12 @@ describe('CopywritingHelpers', () => {
         // 10% has no 💀 run; 50% has 5% of its runs at or below zero, all in the first bin.
         const none = level(0.1, 0, [0, 0]);
         const some = level(0.5, 5, [0.05, 0]);
+        // 1 run in 200,000: a card, whose share is too small for one decimal.
+        const one = level(0.2, 0.0005, [0.000005, 0]);
 
         appWindow.displayResults({
             benchmark,
-            strategies: [benchmark, none, some],
+            strategies: [benchmark, none, some, one],
             loanDetails: { initialEquity: 10000, monthlyBudget: 500, inflationRate: 0.035, years: 1, months: 1 }
         });
         const slider = appDocument.getElementById('strategySlider');
@@ -505,6 +580,9 @@ describe('CopywritingHelpers', () => {
         expect(traces[0]).toMatchObject({ type: 'bar', x: [25, 75], width: 50, opacity: 1 });
         expect(traces[0].y).toBe(some.histogram.shares.skull);
         expect(traces[0].marker.color).toBe(css('--md-chart-skull'));
+
+        select(3);
+        expect(summary.querySelector('.outcome-card-skull .outcome-percent').textContent).toBe('<0.1%');
     });
 
     it('shows baseline survival without DCA comparison and plots all average wealth values together', async () => {
@@ -513,7 +591,7 @@ describe('CopywritingHelpers', () => {
         const react = vi.fn();
         appWindow.Plotly = { react };
         // Plain DCA's average securities differ from the 0% level's, to show which are read.
-        const plainDca = { survivalRate: 50, ruinPercent: 50, medianWealth: 11000, meanSecuritiesPath: [10000, 10400], scenarios: 10000 };
+        const plainDca = { survivalRate: 50, ruinPercent: 50, meanSecuritiesPath: [10000, 10400], scenarios: 10000 };
         const benchmark = {
             targetLTV: 0,
             medianWealth: 11000,
@@ -530,6 +608,7 @@ describe('CopywritingHelpers', () => {
             survivalRate: 50,
             totalDeposits: 10500,
             trinaryStats: { ruinPercent: 50, suckerPercent: 0, profitPercent: 50 },
+            medianDifference: 0,
             meanSecuritiesPath: [11000, 13000],
             meanDebtPath: [1000, 1050],
             months: 1

@@ -73,8 +73,8 @@ function getStandardDefaults() {
 
 function setInputLocked(element, isLocked) {
     if (!element) return;
-    // readOnly has no effect on <select>, so selects must lock via disabled instead.
-    if (element.tagName === 'SELECT') {
+    // readOnly has no effect on a dropdown or a slider, so they must lock via disabled instead.
+    if (element.tagName === 'SELECT' || element.type === 'range') {
         element.disabled = isLocked;
         element.classList.toggle('input-readonly', isLocked);
         return;
@@ -102,9 +102,7 @@ function setMode(mode) {
     
     ['growth', 'vol', 'marginCall', 'primeRate', 'spreadRate', 'inflationRate',
         'oscillatorSelect', 'tailModelSelect',
-        'garchOmega', 'garchAlpha', 'garchBeta',
-        'hestonKappa', 'hestonTheta', 'hestonSigmaV', 'hestonRho',
-        'mertonJumpLambda', 'mertonJumpMu', 'mertonJumpSigma']
+        ...Object.keys(CRASH_INPUT_DEFAULTS)]
         .forEach(id => setInputLocked(document.getElementById(id), isStandard));
     
     // Show LTV input in both modes; the loan derivation stays hidden to the user
@@ -141,10 +139,6 @@ function setMode(mode) {
         document.getElementById('oscillatorSelect').value = 'gbm';
         document.getElementById('tailModelSelect').value = 'merton';
         
-        if (ltvSlider) {
-            ltvSlider.classList.remove('strategy-slider--danger', 'strategy-slider--warning', 'strategy-slider--default');
-        }
-        
         // Calculate loan amount from LTV and collateral
         updateLoanFromSlider();
     } else {
@@ -157,7 +151,51 @@ function setMode(mode) {
             setInputLocked(loanAmountInput, false);
         }
     }
+    updateCrashInputs();
     updateAmountTexts();
+}
+
+// The crash inputs by element id, each with its default (scripts/crashInputs.js).
+const CRASH_INPUT_DEFAULTS = getCrashInputs(MERTON_PARAMS_DEFAULTS);
+
+// Only in Custom Mode with the Merton tail model.
+function areCrashInputsShown() {
+    return currentMode === 'custom' && document.getElementById('tailModelSelect').value === 'merton';
+}
+
+/**
+ * Show or hide the crash inputs. Hidden, they go back to their defaults, so a value typed and then
+ * hidden never comes back unseen.
+ */
+function updateCrashInputs() {
+    const isShown = areCrashInputsShown();
+    ['crashFrequencyGroup', 'typicalCrashGroup', 'severeCrashGroup'].forEach((id) => {
+        document.getElementById(id).classList.toggle('is-hidden', !isShown);
+    });
+    if (isShown) return;
+    Object.entries(CRASH_INPUT_DEFAULTS).forEach(([id, defaultValue]) => {
+        document.getElementById(id).value = defaultValue;
+    });
+}
+
+function readCrashInputs() {
+    const readNumber = (id) => parseFloat(document.getElementById(id).value);
+    return {
+        crashFrequency: readNumber('crashFrequency'),
+        crashFrequencyUnit: document.getElementById('crashFrequencyUnit').value,
+        typicalCrash: readNumber('typicalCrash'),
+        severeCrash: readNumber('severeCrash')
+    };
+}
+
+/**
+ * Merton's parameters for a run: from the crash inputs while the page shows them, else exactly
+ * config.js's, which the inputs' defaults round.
+ */
+function getJumpParams() {
+    if (areCrashInputsShown()) return getMertonParams(readCrashInputs());
+    const { JUMP_LAMBDA, JUMP_MU, JUMP_SIGMA } = MERTON_PARAMS_DEFAULTS;
+    return { jumpLambda: JUMP_LAMBDA, jumpMu: JUMP_MU, jumpSigma: JUMP_SIGMA };
 }
 
 /**
@@ -275,12 +313,7 @@ function resolveProviderId() {
         throw new Error(`Unsupported simulation combination: ${key}`);
     }
 
-    const providerId = PROVIDER_ID_MAP[key];
-    if (providerId !== 0 && providerId !== 1) {
-        throw new Error(`Simulation combination is not implemented: ${key}`);
-    }
-
-    return providerId;
+    return PROVIDER_ID_MAP[key];
 }
 
 function getSimulationInputs() {
@@ -311,6 +344,7 @@ function getSimulationInputs() {
         inflation,
         marginCallLTV,
         minEquityToBorrow,
+        ...getJumpParams(),
         maxLTV,
         simulationCount: UI_CONSTANTS.SIMULATION_COUNT,
         marketsPerBatch: UI_CONSTANTS.MARKETS_PER_BATCH,
@@ -344,7 +378,6 @@ function updateSummary(strategyIndex) {
 
     const summaryBox = document.getElementById('dynamicSummary');
     const medianRealWealth = strategy.medianWealth ?? 0;
-    const survivalRate = strategy.survivalRate ?? 0;
 
     // Plain DCA in the levels' own markets (simulationOrchestrator.js readResults):
     // every level's figures are shown beside these.
@@ -364,19 +397,16 @@ function updateSummary(strategyIndex) {
     // Leveraged Strategy (>0% LTV) Summary
     // Use pre-calculated trinary statistics from orchestrator results
     const trinaryStats = strategy.trinaryStats;
-    // The impact line compares medians: the strategy's against plain DCA's on the same paths.
-    const benchmarkMedian = plainDca?.medianWealth ?? medianRealWealth;
-    const delta = medianRealWealth - benchmarkMedian;
     const totalDeposits = strategy.totalDeposits ?? 0;
     const inflationRate = simulationResults.loanDetails.inflationRate;
 
     // Get narrative text from copywriting helpers
-    const narrative = CopywritingHelpers.getStrategySummaryNarrative(strategy.targetLTV ?? 0, survivalRate, medianRealWealth, benchmarkMedian, delta, totalDeposits, inflationRate);
+    const narrative = CopywritingHelpers.getStrategySummaryNarrative(strategy.targetLTV ?? 0, medianRealWealth, strategy.medianDifference, totalDeposits, inflationRate);
 
     // One card per outcome, worst first; 💀's only for a level that has 💀 outcomes.
     const outcomeCard = (type, comparisonHtml = '') => `
             <div class="outcome-card outcome-card-${type}">
-                <div class="outcome-percent outcome-percent-${type}">${trinaryStats[`${type}Percent`].toFixed(1)}%</div>
+                <div class="outcome-percent outcome-percent-${type}">${CopywritingHelpers.getOutcomeShareHtml(trinaryStats[`${type}Percent`])}</div>
                 ${comparisonHtml}
                 <div class="outcome-label">${CopywritingHelpers.getOutcomeLabel(type)}</div>
                 <div class="outcome-description">${CopywritingHelpers.getOutcomeDescription(type, inflationRate)}</div>
@@ -502,7 +532,6 @@ function displayResults(results) {
     // Then render histogram with proper sizing
     console.log('[DisplayResults] Rendering histogram for strategy index:', targetIndex);
     renderHistogram(targetIndex);
-    
     renderSecuritiesDebtChart(targetIndex);
 }
 
@@ -582,11 +611,30 @@ function updateSliderPills(activeIndex) {
 }
 
 /**
+ * What is wrong with the crash inputs, each a number at or above 0; null when nothing is.
+ */
+function getCrashInputsError() {
+    const crashInputs = readCrashInputs();
+    // The engine draws one crash a month at most.
+    if (getMertonParams(crashInputs).jumpLambda > 12) {
+        return 'A crash can hit once a month at most: A Crash Hits Once Every must be 1 month or more.';
+    }
+    if (crashInputs.typicalCrash >= 100 || crashInputs.severeCrash >= 100) {
+        return 'A crash must be smaller than 100%.';
+    }
+    if (crashInputs.severeCrash < crashInputs.typicalCrash) {
+        return 'The Severe Crash Size can\'t be smaller than the Typical Crash Size.';
+    }
+    return null;
+}
+
+/**
  * Input Validation
  */
 function validateInputs() {
-    const inputs = ['loanPeriod', 'assetValue', 'monthlyBudget', 'primeRate', 'spreadRate', 'growth', 'vol', 'marginCall', 'minEquityToBorrow', 'inflationRate'];
-    
+    const inputs = ['loanPeriod', 'assetValue', 'monthlyBudget', 'primeRate', 'spreadRate', 'growth', 'vol', 'marginCall', 'minEquityToBorrow', 'inflationRate',
+        'crashFrequency', 'typicalCrash', 'severeCrash'];
+
     for (const id of inputs) {
         const element = document.getElementById(id);
         if (element && !element.disabled) {
@@ -606,6 +654,12 @@ function validateInputs() {
         return false;
     }
 
+    const crashInputsError = getCrashInputsError();
+    if (crashInputsError) {
+        alert(crashInputsError);
+        return false;
+    }
+
     return true;
 }
 
@@ -621,6 +675,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const copy = {
         'growth-tooltip': CopywritingHelpers.getGrowthRateText(),
+        'return-with-crashes-tooltip': CopywritingHelpers.getReturnWithCrashesText(),
         'volatility-tooltip': CopywritingHelpers.getVolatilityText(),
         'prime-rate-tooltip': CopywritingHelpers.getPrimeRateText(),
         'spread-rate-tooltip': CopywritingHelpers.getSpreadRateText(),
@@ -629,7 +684,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'min-equity-to-borrow-tooltip': CopywritingHelpers.getMinEquityToBorrowText(),
         'max-ltv-tooltip': CopywritingHelpers.getMaxLTVText(),
         'interest-reference-1': CopywritingHelpers.getInterestRateText(),
-        'growth-reference-1': CopywritingHelpers.getGrowthRateText(),
+        'return-with-crashes-reference': CopywritingHelpers.getReturnWithCrashesText(),
         'spread-reference-1': CopywritingHelpers.getSpreadText(),
         'interest-reference-1b': CopywritingHelpers.getInterestRateText(),
         'margin-reference-4': CopywritingHelpers.getMarginCallText(),
@@ -637,9 +692,25 @@ document.addEventListener('DOMContentLoaded', () => {
         'spread-rate-assumptions': CopywritingHelpers.getSpreadRateText(),
         'interest-rate-assumptions': CopywritingHelpers.getInterestRateText(),
         'growth-assumptions': CopywritingHelpers.getGrowthRateText(),
+        'return-with-crashes-assumptions': CopywritingHelpers.getReturnWithCrashesText(),
         'volatility-assumptions': CopywritingHelpers.getVolatilityText(),
         'margin-assumptions': CopywritingHelpers.getMarginCallText(),
         'inflation-assumptions': CopywritingHelpers.getInflationText(),
+        'jump-lambda-method': CopywritingHelpers.getJumpLambdaText(),
+        'jump-years-method': CopywritingHelpers.getYearsPerJumpText(),
+        'jump-mu-method': CopywritingHelpers.getJumpMuText(),
+        'jump-sigma-method': CopywritingHelpers.getJumpSigmaText(),
+        'jump-drop-method': CopywritingHelpers.getTypicalJumpDropText(),
+        'jump-big-drop-method': CopywritingHelpers.getBigJumpDropText(),
+        'jump-big-years-method': CopywritingHelpers.getYearsPerBigJumpText(),
+        'severe-crash-tooltip': CopywritingHelpers.getSevereCrashText(),
+        'severe-crash-years-tooltip': CopywritingHelpers.getYearsPerSevereCrashText(),
+        'growth-reference-2': CopywritingHelpers.getGrowthRateText(),
+        'inflation-reference-1': CopywritingHelpers.getInflationText(),
+        'volatility-reference-1': CopywritingHelpers.getVolatilityText(),
+        'jump-lambda-assumptions': CopywritingHelpers.getJumpLambdaText(),
+        'jump-drop-assumptions': CopywritingHelpers.getTypicalJumpDropText(),
+        'jump-years-assumptions': CopywritingHelpers.getYearsPerJumpText(),
         'sim-count-method': CopywritingHelpers.getSimulationCountText(),
         'sim-count-step3-2': CopywritingHelpers.getSimulationCountText(),
         'loan-period-assumptions': DEFAULT_INPUTS.LOAN_PERIOD
@@ -714,6 +785,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('ltvSlider')?.addEventListener('input', updateLoanFromSlider);
     document.getElementById('loanAmount')?.addEventListener('input', updateLoanFromDirectInput);
     document.getElementById('inflationRate')?.addEventListener('input', updateAmountTexts);
+    document.getElementById('tailModelSelect')?.addEventListener('change', updateCrashInputs);
 
     // Initialize input values from config
     document.getElementById('loanPeriod').value = DEFAULT_INPUTS.LOAN_PERIOD;
@@ -734,18 +806,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const initialLoanAmount = (DEFAULT_INPUTS.STARTING_DEPOSIT * DEFAULT_INPUTS.STARTING_LTV / 100).toFixed(0);
     document.getElementById('loanAmount').value = initialLoanAmount;
 
-    // Pre-fill future mechanism parameter inputs; they remain locked until their simulators are compiled.
-    document.getElementById('garchOmega').value = GARCH_PARAMS_DEFAULTS.OMEGA;
-    document.getElementById('garchAlpha').value = GARCH_PARAMS_DEFAULTS.ALPHA;
-    document.getElementById('garchBeta').value = GARCH_PARAMS_DEFAULTS.BETA;
-    document.getElementById('hestonKappa').value = HESTON_PARAMS_DEFAULTS.KAPPA;
-    document.getElementById('hestonTheta').value = HESTON_PARAMS_DEFAULTS.THETA;
-    document.getElementById('hestonSigmaV').value = HESTON_PARAMS_DEFAULTS.SIGMA_V;
-    document.getElementById('hestonRho').value = HESTON_PARAMS_DEFAULTS.RHO;
-    document.getElementById('mertonJumpLambda').value = MERTON_PARAMS_DEFAULTS.JUMP_LAMBDA;
-    document.getElementById('mertonJumpMu').value = MERTON_PARAMS_DEFAULTS.JUMP_MU;
-    document.getElementById('mertonJumpSigma').value = MERTON_PARAMS_DEFAULTS.JUMP_SIGMA;
-
     // Set initial mode to standard
     setMode('standard');
     
@@ -756,6 +816,36 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
+// The stylesheet's properties each outcome is drawn with, in stacking order, worst first.
+const OUTCOME_BARS = {
+    skull: { color: '--md-chart-skull' },
+    ruin: { color: '--md-error', opacity: '--md-chart-ruin-opacity' },
+    sucker: { color: '--md-warning-border', opacity: '--md-chart-outcome-opacity' },
+    profit: { color: '--md-success', opacity: '--md-chart-outcome-opacity' }
+};
+
+function getStyleProperty(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function getBinCentres({ numBins, binStart, binWidth }) {
+    return Array.from({ length: numBins }, (_, bin) => binStart + (bin + 0.5) * binWidth);
+}
+
+// One outcome's shares as bars over the histogram's bins.
+function getOutcomeBar(histogram, outcome, name = CopywritingHelpers.getOutcomeLabel(outcome), color = OUTCOME_BARS[outcome].color) {
+    const { opacity } = OUTCOME_BARS[outcome];
+    return {
+        x: getBinCentres(histogram),
+        y: histogram.shares[outcome],
+        type: 'bar',
+        name,
+        opacity: opacity ? Number(getStyleProperty(opacity)) : 1,
+        marker: { color: getStyleProperty(color) },
+        width: histogram.binWidth
+    };
+}
+
 // stats.wasm bins and classifies (strategy.histogram: each outcome's share of all runs per
 // bin, and plain DCA's, on one set of bins for every level); the chart draws its arrays as they are.
 function renderHistogram(strategyIndex) {
@@ -764,40 +854,29 @@ function renderHistogram(strategyIndex) {
     if (!strategy?.histogram) return;
 
     const isBaseline = strategyIndex === 0 || Number(strategy.targetLTV ?? 0) === 0;
-    const styles = getComputedStyle(document.documentElement);
-    const chartColors = {
-        ruin: styles.getPropertyValue('--md-error').trim(),
-        sucker: styles.getPropertyValue('--md-warning-border').trim(),
-        profit: styles.getPropertyValue('--md-success').trim(),
-        skull: styles.getPropertyValue('--md-chart-skull').trim(),
-        dcaSurvival: styles.getPropertyValue('--md-chart-dca-survival').trim(),
-        dcaOverlay: styles.getPropertyValue('--md-chart-dca-overlay').trim()
-    };
-    const ruinOpacity = Number(styles.getPropertyValue('--md-chart-ruin-opacity').trim());
-    const outcomeOpacity = Number(styles.getPropertyValue('--md-chart-outcome-opacity').trim());
-
-    const { numBins, binStart, binWidth, viewEnd, tallestShare, shares, dcaShares } = strategy.histogram;
-    const binCentres = Array.from({ length: numBins }, (_, bin) => binStart + (bin + 0.5) * binWidth);
-    const bar = (y, name, opacity, color) => ({
-        x: binCentres, y, type: 'bar', name, opacity, marker: { color }, width: binWidth
-    });
+    const { histogram } = strategy;
+    const { binStart, viewEnd, tallestShare, dcaShares } = histogram;
 
     const traces = isBaseline
         // Plain DCA can't beat itself: stats calls its survivors Sucker, shown as above deposits.
         ? [
-            bar(shares.ruin, 'DCA below deposits', ruinOpacity, chartColors.ruin),
-            bar(shares.sucker, 'DCA above deposits', outcomeOpacity, chartColors.dcaSurvival)
+            getOutcomeBar(histogram, 'ruin', 'DCA below deposits'),
+            getOutcomeBar(histogram, 'sucker', 'DCA above deposits', '--md-chart-dca-survival')
         ]
         : [
-            // 💀, in black, only for a level that has 💀 outcomes.
-            ...(hasSkullOutcomes(strategy)
-                ? [bar(shares.skull, CopywritingHelpers.getOutcomeLabel('skull'), 1, chartColors.skull)]
-                : []),
-            bar(shares.ruin, CopywritingHelpers.getOutcomeLabel('ruin'), ruinOpacity, chartColors.ruin),
-            bar(shares.sucker, CopywritingHelpers.getOutcomeLabel('sucker'), outcomeOpacity, chartColors.sucker),
-            bar(shares.profit, CopywritingHelpers.getOutcomeLabel('profit'), outcomeOpacity, chartColors.profit),
+            // The outcomes, stacked; 💀, in black, only for a level that has 💀 outcomes.
+            ...Object.keys(OUTCOME_BARS)
+                .filter((outcome) => outcome !== 'skull' || hasSkullOutcomes(strategy))
+                .map((outcome) => getOutcomeBar(histogram, outcome)),
             // Plain DCA on the same paths, an outline over the stacked bars.
-            { x: binCentres, y: dcaShares, type: 'scatter', mode: 'lines', name: 'DCA Benchmark', line: { shape: 'hvh', color: chartColors.dcaOverlay, width: 2 } }
+            {
+                x: getBinCentres(histogram),
+                y: dcaShares,
+                type: 'scatter',
+                mode: 'lines',
+                name: 'DCA Benchmark',
+                line: { shape: 'hvh', color: getStyleProperty('--md-chart-dca-overlay'), width: 2 }
+            }
         ];
 
     const resultTexts = CopywritingHelpers.getAmountTexts(simulationResults.loanDetails.inflationRate).results;
@@ -814,6 +893,24 @@ function renderHistogram(strategyIndex) {
             range: [binStart, viewEnd]
         },
         yaxis: { title: 'Probability', tickformat: '.1%', range: [0, tallestShare * 1.05], fixedrange: true },
+        // The level's median, the wealth figure of the line under the cards, top to bottom.
+        shapes: [{
+            type: 'line',
+            x0: strategy.medianWealth,
+            x1: strategy.medianWealth,
+            yref: 'paper',
+            y0: 0,
+            y1: 1,
+            line: { color: getStyleProperty('--md-text-muted'), width: 2, dash: 'dash' }
+        }],
+        annotations: [{
+            x: strategy.medianWealth,
+            yref: 'paper',
+            y: 1,
+            yanchor: 'bottom',
+            text: CopywritingHelpers.getMedianLineLabel(strategy.medianWealth),
+            showarrow: false
+        }],
         margin: { t: 64, b: 72, l: 72, r: 24 },
         autosize: true
     }, { responsive: true, displaylogo: false });

@@ -1,8 +1,12 @@
 /**
  * The market models and the account step of leveraged DCA (docs/DataFlow.md, math).
  *
- * - A market model (PROVIDERS, picked by its provider ID) draws one month's move: the factor
- *   every account's securities are multiplied by. It knows nothing of the accounts.
+ * - A market model is picked by its provider ID. prepareMarketModel (PREPARATIONS) works out once
+ *   per batch what every month shares; the model (PROVIDERS) then draws one month's move: the
+ *   factor every account's securities are multiplied by. It knows nothing of the accounts.
+ * - The growth and volatility inputs describe the ordinary months, those without a jump. A month
+ *   with a jump takes the jump's factor alone, so growth and volatility figures that already
+ *   include crashes would count crash risk twice.
  * - initialDebt and runAccountStep are the account's side, one function for every market model
  *   and every level (docs/DataFlow.md, Monthly Step Order).
  */
@@ -13,7 +17,13 @@ import {
     CONFIG_VOLATILITY,
     CONFIG_GROWTH,
     CONFIG_MARGIN_CALL_LTV,
-    CONFIG_MIN_EQUITY_TO_BORROW
+    CONFIG_MIN_EQUITY_TO_BORROW,
+    CONFIG_JUMP_LAMBDA,
+    CONFIG_JUMP_MU,
+    CONFIG_JUMP_SIGMA,
+    CONFIG_DIFFUSION_MEAN,
+    CONFIG_DIFFUSION_SD,
+    CONFIG_JUMP_PROBABILITY
 } from './contracts';
 
 // Box-Muller transform for generating normal random variables
@@ -29,54 +39,64 @@ export function randn(): f64 {
     return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
 }
 
-// Simulate geometric Brownian motion for one month
-// Returns the multiplicative return factor
-export function simulateGeometricBrownianMotionMonthlyGrowthFactor(
-    growthRate: f64,
-    volatility: f64
-): f64 {
-    const dt = 1.0 / 12.0; // Monthly time step
-    const drift = (growthRate - 0.5 * volatility * volatility) * dt;
-    const diffusion = volatility * Math.sqrt(dt) * randn();
-
-    return Math.exp(drift + diffusion);
+// An ordinary month. Growth g is a yearly return, so twelve months' mean factors make 1 + g: each
+// is e^(ln(1 + g) / 12), and the month's mean log-return is ln(1 + g) / 12 − variance / 2, as for
+// any log-normal factor.
+export function prepare_gbm_none(config: StaticArray<f64>): void {
+    const volatility = config[CONFIG_VOLATILITY];
+    const variance = volatility * volatility / 12.0;
+    config[CONFIG_DIFFUSION_MEAN] = Math.log(1.0 + config[CONFIG_GROWTH]) / 12.0 - 0.5 * variance;
+    config[CONFIG_DIFFUSION_SD] = Math.sqrt(variance);
 }
 
-// Poisson trial (p=1/96, ~once per 8 years) with a uniform -15% to -30% jump
-export function simulateMertonJumpFactor(): f64 {
-    if (Math.random() < (1.0 / 96.0)) {
-        return 1.0 - (0.15 + 0.15 * Math.random());
-    }
-    return 1.0;
+// Merton's jumps, one a month at most: jumps come at λ a year, so a month has one with probability
+// 1 − e^(−λ/12).
+export function prepare_gbm_merton(config: StaticArray<f64>): void {
+    prepare_gbm_none(config);
+    config[CONFIG_JUMP_PROBABILITY] = 1.0 - Math.exp(-config[CONFIG_JUMP_LAMBDA] / 12.0);
 }
 
+// Geometric Brownian motion: the factor of an ordinary month.
 export function runOscillator_gbm(config: StaticArray<f64>): f64 {
-    return simulateGeometricBrownianMotionMonthlyGrowthFactor(config[CONFIG_GROWTH], config[CONFIG_VOLATILITY]);
+    return Math.exp(config[CONFIG_DIFFUSION_MEAN] + config[CONFIG_DIFFUSION_SD] * randn());
 }
 
+// The factor of a month with a jump: its log-return is normal with mean μ and standard deviation σ.
 export function runJump_merton(config: StaticArray<f64>): f64 {
-    return simulateMertonJumpFactor();
+    return Math.exp(config[CONFIG_JUMP_MU] + config[CONFIG_JUMP_SIGMA] * randn());
 }
 
-// A market model: draws a month's move from the config and returns its factor.
+// A market model: draws a month's move from the prepared config and returns its factor.
 type SimulationMethod = (config: StaticArray<f64>) => f64;
+// Writes what every month of a model shares into the config's computed slots.
+type MarketPreparation = (config: StaticArray<f64>) => void;
 
-export function sim_gbm_none_const_const(config: StaticArray<f64>): f64 {
+export function sim_gbm_none_const(config: StaticArray<f64>): f64 {
     return runOscillator_gbm(config);
 }
 
-export function sim_gbm_merton_const_const(config: StaticArray<f64>): f64 {
-    const marketFactor = runOscillator_gbm(config);
-    return marketFactor * runJump_merton(config);
+// Rolls for the jump first: a month with one is the jump's alone, any other an ordinary month.
+export function sim_gbm_merton_const(config: StaticArray<f64>): f64 {
+    const hasJump = Math.random() < config[CONFIG_JUMP_PROBABILITY];
+    return hasJump ? runJump_merton(config) : runOscillator_gbm(config);
 }
 
-const PROVIDERS: SimulationMethod[] = [sim_gbm_none_const_const, sim_gbm_merton_const_const];
+// Both by provider ID.
+const PROVIDERS: SimulationMethod[] = [sim_gbm_none_const, sim_gbm_merton_const];
+const PREPARATIONS: MarketPreparation[] = [prepare_gbm_none, prepare_gbm_merton];
 
 export function getSimulationMethod(providerId: i32): SimulationMethod {
     if (providerId < 0 || providerId >= PROVIDERS.length) {
         throw new Error('Invalid simulation provider ID');
     }
     return PROVIDERS[providerId];
+}
+
+// Call it once the config is written and before the first draw. providerId is one
+// getSimulationMethod accepts.
+export function prepareMarketModel(providerId: i32, config: StaticArray<f64>): void {
+    const prepare = PREPARATIONS[providerId];
+    prepare(config);
 }
 
 function clampPurchasingLTV(purchasingLTV: f64): f64 {

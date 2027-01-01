@@ -27,8 +27,43 @@ function formatMoney(value) {
     return moneyFormatter.format(numberOr(value));
 }
 
+// The sign shown before a figure's absolute value: none at zero.
+function getSign(value) {
+    if (value > 0) return '+';
+    return value < 0 ? '−' : '';
+}
+
+// Rounded to the dollar first, so what rounds to $0 has no sign: "+$61,100", "−$41,000", "$0".
+function formatSignedMoney(value) {
+    const dollars = Math.round(numberOr(value));
+    return `${getSign(dollars)}${formatMoney(Math.abs(dollars))}`;
+}
+
 function formatPercentage(value) {
     return `${percentageFormatter.format(numberOr(value))}%`;
+}
+
+// The share of a standard normal at or below z, to within 1e-7: Abramowitz & Stegun, 26.2.17.
+function normalShareBelow(z) {
+    const t = 1 / (1 + 0.2316419 * Math.abs(z));
+    const series = t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+    const tail = Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI) * series;
+    return z < 0 ? tail : 1 - tail;
+}
+
+// The drop the page calls a big jump.
+const BIG_JUMP_DROP = 0.15;
+
+// Standard Mode's expected return per year with crashes included, in %. A month has a crash with
+// probability p = 1 − e^(−λ/12), and its mean factor is then e^(μ + σ²/2); any other month's is
+// (1 + growth)^(1/12). Twelve months of the average of the two make the year.
+function getReturnWithCrashes() {
+    const { JUMP_LAMBDA, JUMP_MU, JUMP_SIGMA } = MERTON_PARAMS_DEFAULTS;
+    const crashShare = 1 - Math.exp(-JUMP_LAMBDA / 12);
+    const crashFactor = Math.exp(JUMP_MU + JUMP_SIGMA ** 2 / 2);
+    const ordinaryFactor = (1 + STANDARD_MODE_DEFAULTS.GROWTH_RATE / 100) ** (1 / 12);
+    const monthlyFactor = crashShare * crashFactor + (1 - crashShare) * ordinaryFactor;
+    return (monthlyFactor ** 12 - 1) * 100;
 }
 
 // Every text that depends on whether amounts are nominal (inflation at 0) or real (above it):
@@ -119,10 +154,17 @@ const CopywritingHelpers = {
     },
 
     /**
-     * Get growth rate text
+     * Get growth rate text: the return before crashes
      */
     getGrowthRateText() {
         return `${STANDARD_MODE_DEFAULTS.GROWTH_RATE}%`;
+    },
+
+    /**
+     * The return with crashes included, to one decimal: "11.9%"
+     */
+    getReturnWithCrashesText() {
+        return formatPercentage(getReturnWithCrashes());
     },
 
     /**
@@ -154,6 +196,72 @@ const CopywritingHelpers = {
     },
 
     /**
+     * Merton's jumps in Standard Mode: λ, the expected jumps per year
+     */
+    getJumpLambdaText() {
+        return `${MERTON_PARAMS_DEFAULTS.JUMP_LAMBDA}`;
+    },
+
+    /**
+     * The years between two jumps on average, 1 / λ, to the nearest year: λ 0.3483 → "3"
+     */
+    getYearsPerJumpText() {
+        return `${Math.round(1 / MERTON_PARAMS_DEFAULTS.JUMP_LAMBDA)}`;
+    },
+
+    /**
+     * μ, the mean of a jump's log-return: "−0.07"
+     */
+    getJumpMuText() {
+        return `${MERTON_PARAMS_DEFAULTS.JUMP_MU}`.replace('-', '−');
+    },
+
+    /**
+     * σ, the standard deviation of a jump's log-return
+     */
+    getJumpSigmaText() {
+        return `${MERTON_PARAMS_DEFAULTS.JUMP_SIGMA}`;
+    },
+
+    /**
+     * The drop of a jump at the mean log-return, 1 − e^μ, to the nearest percent: μ −0.07 → "7%"
+     */
+    getTypicalJumpDropText() {
+        return `${Math.round((1 - Math.exp(MERTON_PARAMS_DEFAULTS.JUMP_MU)) * 100)}%`;
+    },
+
+    /**
+     * The drop the page calls a big jump: "15%"
+     */
+    getBigJumpDropText() {
+        return `${Math.round(BIG_JUMP_DROP * 100)}%`;
+    },
+
+    /**
+     * The years between two jumps that cost BIG_JUMP_DROP or more, on average, to the nearest year:
+     * 1 / (λ × the share of jumps whose log-return is at or below ln(1 − BIG_JUMP_DROP))
+     */
+    getYearsPerBigJumpText() {
+        const { JUMP_LAMBDA, JUMP_MU, JUMP_SIGMA } = MERTON_PARAMS_DEFAULTS;
+        const shareOfJumps = normalShareBelow((Math.log(1 - BIG_JUMP_DROP) - JUMP_MU) / JUMP_SIGMA);
+        return `${Math.round(1 / (JUMP_LAMBDA * shareOfJumps))}`;
+    },
+
+    /**
+     * The severe crash's default size, as its input shows it: "27.1%"
+     */
+    getSevereCrashText() {
+        return `${getCrashInputs(MERTON_PARAMS_DEFAULTS).severeCrash}%`;
+    },
+
+    /**
+     * The years between two crashes at least that big, on average, to the nearest year
+     */
+    getYearsPerSevereCrashText() {
+        return `${Math.round(1 / (MERTON_PARAMS_DEFAULTS.JUMP_LAMBDA * SEVERE_CRASH_SHARE))}`;
+    },
+
+    /**
      * Get max LTV text
      */
     getMaxLTVText() {
@@ -171,10 +279,10 @@ const CopywritingHelpers = {
     },
 
     /**
-     * Calculate spread between growth and effective borrowing rate
+     * The spread between the return with crashes included and the borrowing rate, to one decimal
      */
     getSpreadText() {
-        return `${STANDARD_MODE_DEFAULTS.GROWTH_RATE - getEffectiveBorrowingRate(STANDARD_MODE_DEFAULTS.PRIME_RATE, STANDARD_MODE_DEFAULTS.SPREAD_RATE)}%`;
+        return formatPercentage(getReturnWithCrashes() - getEffectiveBorrowingRate(STANDARD_MODE_DEFAULTS.PRIME_RATE, STANDARD_MODE_DEFAULTS.SPREAD_RATE));
     },
 
     /**
@@ -439,19 +547,24 @@ const CopywritingHelpers = {
     },
 
     /**
-     * Format strategy summary narrative with current values
+     * Format strategy summary narrative with current values. medianDifference is the median, over
+     * every run, of its final wealth minus plain DCA's in the same market.
      */
-    getStrategySummaryNarrative(targetLTV = 0, survivalRate = 0, medianRealWealth = 0, benchmarkMean = 0, delta = 0, totalDeposits = 0, inflationRate = 0) {
+    getStrategySummaryNarrative(targetLTV = 0, medianRealWealth = 0, medianDifference = 0, totalDeposits = 0, inflationRate = 0) {
         const target = numberOr(targetLTV);
-        const median = numberOr(medianRealWealth);
-        const benchmark = numberOr(benchmarkMean, median);
-        const difference = numberOr(delta, median - benchmark);
-        const differencePrefix = difference >= 0 ? '+' : '-';
         return {
             strategy: `The selected strategy buys at a <strong>purchasing LTV of ${formatPercentage(target * 100)}</strong> while the portfolio evolves through monthly market movements and deposits.`,
-            outcomes: `Across these simulated outcomes, this allocation has a <strong>${this.getAmountTexts(inflationRate).results.medianWealth} of ${formatMoney(median)} against ${formatMoney(totalDeposits)} in deposits</strong>.`,
-            leverageImpact: `<strong>The median wealth impact of leverage is ${differencePrefix}${formatMoney(Math.abs(difference))} </strong> compared to the non leveraged scenario of median of ${formatMoney(benchmark)}`
+            outcomes: `Across these simulated outcomes, this allocation has a <strong>${this.getAmountTexts(inflationRate).results.medianWealth} of ${formatMoney(medianRealWealth)} against ${formatMoney(totalDeposits)} in deposits</strong>.`,
+            leverageImpact: `<strong>The median wealth impact of leverage is ${formatSignedMoney(medianDifference)}</strong> against plain DCA in the same simulated market.`
         };
+    },
+
+    /**
+     * The label of the histogram's line at the median final wealth: it explains the median the
+     * lines under the cards name
+     */
+    getMedianLineLabel(medianWealth) {
+        return `Median ${formatMoney(medianWealth)}: half end above, half below`;
     },
 
     /**
@@ -481,6 +594,17 @@ const CopywritingHelpers = {
     },
 
     /**
+     * An outcome's share, in %, as its card shows it: "7.3%". One above zero that would round to
+     * "0.0%" is "<0.1%", so a card shown for a few runs doesn't say there are none. The "<" is
+     * escaped: the card is HTML.
+     */
+    getOutcomeShareHtml(percent) {
+        const share = numberOr(percent);
+        const rounded = share.toFixed(1);
+        return share > 0 && rounded === '0.0' ? '&lt;0.1%' : `${rounded}%`;
+    },
+
+    /**
      * A level's share beside plain DCA's on the same paths, both in %: "plain DCA 5.0% · +2.0 points".
      * The difference of two shares is in percentage points, never percent, and carries no verdict.
      */
@@ -488,8 +612,7 @@ const CopywritingHelpers = {
         const level = Number(numberOr(levelPercent).toFixed(1));
         const plain = Number(numberOr(plainDcaPercent).toFixed(1));
         const points = Number((level - plain).toFixed(1));
-        const sign = points > 0 ? '+' : (points < 0 ? '−' : '');
-        return `plain DCA ${plain.toFixed(1)}% · ${sign}${Math.abs(points).toFixed(1)} points`;
+        return `plain DCA ${plain.toFixed(1)}% · ${getSign(points)}${Math.abs(points).toFixed(1)} points`;
     },
 
     /**

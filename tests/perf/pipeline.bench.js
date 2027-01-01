@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 import { loadConfig } from '../helpers/loadConfig.js';
 import {
-    buildSimulationInputs,
+    buildStandardModeInputs,
     createNodeWorkerConstructor,
     loadOrchestrator
 } from '../helpers/orchestratorHarness.js';
@@ -50,41 +50,14 @@ const TIMEOUT_MS = 60 * 60 * 1000;
 
 const { STANDARD_MODE_DEFAULTS, DEFAULT_INPUTS, UI_CONSTANTS, PROVIDER_ID_MAP } = loadConfig();
 
-// The inputs the page sends in Standard Mode (getSimulationInputs, scripts/calculatorHandler.js).
-function standardModeInputs(years, providerId, marketCount) {
-    const percent = (value) => value / 100;
-    const { retained, median } = UI_CONSTANTS.WEALTH_PERCENTILES;
-    return buildSimulationInputs({
-        years,
-        providerId,
-        initialEquity: DEFAULT_INPUTS.STARTING_DEPOSIT,
-        monthlyBudget: DEFAULT_INPUTS.MONTHLY_BUDGET,
-        minEquityToBorrow: DEFAULT_INPUTS.MIN_EQUITY_TO_BORROW,
-        interestRate: percent(STANDARD_MODE_DEFAULTS.INTEREST_RATE),
-        primeRate: percent(STANDARD_MODE_DEFAULTS.PRIME_RATE),
-        spreadRate: percent(STANDARD_MODE_DEFAULTS.SPREAD_RATE),
-        growth: percent(STANDARD_MODE_DEFAULTS.GROWTH_RATE),
-        volatility: percent(STANDARD_MODE_DEFAULTS.VOLATILITY),
-        inflation: percent(STANDARD_MODE_DEFAULTS.INFLATION_RATE),
-        marginCallLTV: percent(STANDARD_MODE_DEFAULTS.MARGIN_CALL_LTV),
-        maxLTV: percent(STANDARD_MODE_DEFAULTS.MAX_LTV),
-        simulationCount: marketCount,
-        marketsPerBatch: UI_CONSTANTS.MARKETS_PER_BATCH,
-        statsConfig: {
-            retainedPercentile: retained,
-            medianPercentile: median,
-            histogramBins: UI_CONSTANTS.HISTOGRAM_BINS,
-            maxHistogramBins: UI_CONSTANTS.MAX_HISTOGRAM_BINS
-        }
-    });
-}
-
 // The name holds what sets the amount of work (the period, the provider and the market count), so
 // a change to any of them starts a new baseline.
 function configuration(years, providerKey, marketCount = UI_CONSTANTS.SIMULATION_COUNT) {
     return {
         name: `${years}-years-${providerKey.replace('+', '-')}-${marketCount}-runs`,
-        inputs: standardModeInputs(years, PROVIDER_ID_MAP[providerKey], marketCount)
+        inputs: buildStandardModeInputs({
+            years, providerId: PROVIDER_ID_MAP[providerKey], simulationCount: marketCount
+        })
     };
 }
 

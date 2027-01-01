@@ -159,10 +159,11 @@ of the user's is named with its reason.
 
 ## Commits and messages
 
-Two agent sessions may work on different commits of the plan at once, so
-each commit's message is `temp/commit-message-<commit>.txt`, and its
-commit steps name its paths in `git add`, never `-A`. Two open commits
-that change one file land one after the other.
+A commit's message is `temp/commit-message.txt`. When a second commit is
+open at the same time, in this session or another, the one that lands first
+has its own, `temp/commit-message-<commit>.txt`. Commit steps name their
+paths in `git add`, never `-A`. Two open commits that change one file land
+one after the other.
 
 **Only clean work reaches git.** The user's notes (a draft line, a
 comment to the agent, left in a tracked file such as the copy) never
@@ -194,7 +195,10 @@ Besides the table of CLAUDE.md's section 3:
 
 ## Checks
 
-What a round runs before it ends (CLAUDE.md PROCEDURE-4):
+**CI tests every push, so the agent never asks the user to run the tests**,
+and no commit or push waits for a local run. After the push, the agent reads
+CI's result itself (`gh run list`), and a failed run is the next thing it
+fixes.
 
 | Check | Command | What it covers |
 | --- | --- | --- |
@@ -205,9 +209,8 @@ There is no linter or formatter. The benchmark (`npm run perf`, [README](../READ
 check: it is slow and its numbers depend on the machine.
 
 The agent runs the suite only under a `/test`, which runs what
-`.claude/agent-profile.json` lists as `checks`. It lists none yet, so the
-suite runs in CI and locally by the user. `npm run asbuild` stays out of
-it, because it rewrites the committed `build/` files: after an
+`.claude/agent-profile.json` lists as `checks`: `npm test`.
+`npm run asbuild` stays out of it, because it rewrites the committed `build/` files: after an
 `assembly/` change it is a step for the user.
 
 ## Branches and releases
@@ -248,13 +251,11 @@ flowchart LR
 2. A change to `assembly/`: rebuild with `npm run asbuild`, and commit the
    rebuilt `build/` files with the source. The tests and CI's test job
    load the committed files; only the Pages deploy rebuilds them.
-3. A new oscillator or tail model: follow DataFlow.md, Future Extensibility
-   (a composite function in `assembly/math.ts`, its `PROVIDERS` entry, its
-   `PROVIDER_ID_MAP` entry in `config.js`, the dropdown option in
-   `index.html`).
+3. A new oscillator or tail model: follow
+   [DataFlow.md, Future Extensibility](DataFlow.md#future-extensibility).
 4. Tests: a unit test in `tests/unit/` for UI and JS logic, an integration
    test in `tests/integration/` for the orchestrator, worker and WASM
-   pipeline. Run `npm test`.
+   pipeline. CI runs them on the push ([Checks](#checks)).
 5. Docs: update the README, DataFlow.md, or `build/README.md`, whichever owns
    what changed.
 
@@ -272,7 +273,7 @@ flowchart LR
   version, and `package-lock.json` pins every package they bring in, with
   no `overrides`. `.npmrc` (`save-exact`) keeps a later `npm install
   <package>` exact. A version moves only in a commit that changes both
-  files, after `npm test` and `npm audit`. Plotly and Font Awesome are loaded from CDNs by `index.html`.
+  files, after `npm audit`; CI tests it. Plotly and Font Awesome are loaded from CDNs by `index.html`.
 - **Browser:** any with WebAssembly and Web Worker support.
 - **Agent profile:** `.claude/agent-profile.json` ([Checks](#checks)).
 
@@ -284,19 +285,16 @@ Each location is set in the tool's own config file, never with a flag on the
 command line. The one exception is `build/`: the compiled WASM is the
 deployed product, committed on purpose.
 
-What each tool writes today, and where it should go. Rows marked
-**pending** are moved under `temp/` by
-[docs/long_term_plan.md](long_term_plan.md), project 1.
+| Kind | Tool | Location | Configured in |
+| --- | --- | --- | --- |
+| Compiled WASM and bindings | AssemblyScript `asc` | `build/` (committed) | `asconfig.json` targets; `package.json` `asbuild:*` scripts |
+| Test runner's cache | Vitest | `temp/cache/vitest/` | `vitest.config.js` `cacheDir` |
+| Dev server's dependency cache | Vite | `temp/cache/vite/` | `vite.config.js` `cacheDir` (Vitest doesn't read that file) |
+| Benchmark times | Vitest `bench` (`npm run perf`) | `temp/test-results/benchmark/<configuration>.json` | `RESULTS_DIR` in `tests/perf/pipeline.bench.js` (Vitest takes the path per benchmark); the upload path in `.github/workflows/test.yml` |
 
-| Kind | Tool | Location today | Target | Configured in |
-| --- | --- | --- | --- | --- |
-| Compiled WASM and bindings | AssemblyScript `asc` | `build/` (committed) | `build/`, by design | `asconfig.json` targets; `package.json` `asbuild:*` scripts |
-| Test runner's cache | Vitest | `node_modules/.vite/vitest/` (Vitest default) | `temp/cache/vitest/` | **pending**: `vitest.config.js` `cacheDir` |
-| Dev server's dependency cache | Vite | `node_modules/.vite/` (Vite default) | `temp/cache/vite/` | **pending**: no `vite.config.js` yet |
-| Test results | Vitest JSON reporter | `vitest-report.json`, `vitest-summary.json` at the root, committed; nothing in the repo's config writes them | `temp/test-results/` | **pending**: `vitest.config.js` `outputFile` |
-| Benchmark times | Vitest `bench` (`npm run perf`) | `temp/test-results/benchmark/<configuration>.json` | the same | `RESULTS_DIR` in `tests/perf/pipeline.bench.js` (Vitest takes the path per benchmark); the upload path in `.github/workflows/test.yml` |
-
-No coverage is configured, and the code writes no logs to disk.
+No test report or coverage is configured, and the code writes no logs to
+disk. `tests/unit/generatedFiles.test.js` fails when a tool's output turns up
+at its default place outside `temp/`.
 
 ## CI
 
@@ -319,8 +317,8 @@ Both workflows are in `.github/workflows/`:
   `docs/` and the sources), a check that the site has `index.html`,
   `config.js`, `styles.css` and `build/sim.wasm`, then the deploy. A
   failed Tests run deploys nothing. GitHub runs a `workflow_run` trigger
-  only from the workflow file on the default branch, `main`, so the
-  change takes effect at the release that brings it.
+  only from the workflow file on the default branch, `main`, so a change
+  to it takes effect at the release that brings it.
 
 The repo is public, on the personal account `vibqetowi`. `main` has no
 branch protection or required checks, by choice (Branches and releases).

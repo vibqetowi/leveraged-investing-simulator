@@ -49,16 +49,20 @@ describe('Standard vs Custom mode field locking', () => {
         expect(document.getElementById('tailModelSelect').value).toBe('merton');
     });
 
-    it('locks the max purchasing LTV at 40% in standard mode and opens 0 to 99% by 0.1 in custom mode', () => {
+    // readOnly doesn't stop a slider from moving: only disabled locks it.
+    it('has a slider for the max purchasing LTV: locked at 40% in standard mode, 0 to 99% by 0.1 in custom mode', () => {
         const ltvSlider = document.getElementById('ltvSlider');
+        expect(ltvSlider.type).toBe('range');
         expect(Number(ltvSlider.max)).toBe(40);
         expect(Number(ltvSlider.value)).toBe(40);
-        expect(ltvSlider.readOnly).toBe(true);
+        expect(ltvSlider.disabled).toBe(true);
         document.getElementById('customMode').click();
         expect(Number(ltvSlider.min)).toBe(0);
         expect(Number(ltvSlider.max)).toBe(99);
         expect(ltvSlider.step).toBe('0.1');
-        expect(ltvSlider.readOnly).toBe(false);
+        expect(ltvSlider.disabled).toBe(false);
+        document.getElementById('standardMode').click();
+        expect(ltvSlider.disabled).toBe(true);
     });
 
     it('labels the max purchasing LTV with its leverage', () => {

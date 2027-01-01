@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
     <link rel="stylesheet" href="styles.css">
     <script src="config.js"></script>
+    <script src="scripts/crashInputs.js"></script>
     <script src="scripts/copywritingHelper.js"></script>
     <script defer src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
 </head>
@@ -103,101 +104,53 @@
         <!-- Values resolve to a precompiled simulator provider; future options remain disabled until implemented. -->
         <div class="input-group" id="oscillatorGroup">
             <div class="label-wrapper">
-                <label>Market Oscillator <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Selects the routine-return generator. Combined with the Tail/Shock Model below to pick a precompiled simulation provider.</div>
+                <label>Everyday Market Moves <div class="tooltip-icon">?</div></label>
+                <div class="tooltip-popup">How the market moves in an ordinary month.</div>
             </div>
             <select id="oscillatorSelect">
-                <option value="gbm">Geometric Brownian Motion (GBM)</option>
+                <option value="gbm">Random walk (Geometric Brownian Motion)</option>
                 <option value="garch" disabled>GARCH (not yet implemented)</option>
                 <option value="msgarch" disabled>MS-GARCH (not yet implemented)</option>
             </select>
         </div>
         <div class="input-group" id="tailModelGroup">
             <div class="label-wrapper">
-                <label>Tail/Shock Model <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Selects the crash/jump overlay applied on top of the chosen oscillator. "None" runs the oscillator alone.</div>
+                <label>Crashes <div class="tooltip-icon">?</div></label>
+                <div class="tooltip-popup">Whether crashes hit on top of the everyday moves. "None" leaves the everyday moves alone.</div>
             </div>
             <select id="tailModelSelect">
                 <option value="none">None</option>
-                <option value="merton">Merton Jump-Diffusion</option>
+                <option value="merton">Random crashes (Merton Jump-Diffusion)</option>
             </select>
         </div>
 
-        <!-- Aspirational: GARCH params (Config.omega/alpha/beta), not yet wired to math.ts -->
-        <div class="input-group is-hidden" id="garchOmegaGroup">
+        <!-- The crash inputs, which crashInputs.js turns into Merton's parameters: shown in Custom Mode with the Merton tail model (updateCrashInputs, calculatorHandler.js). -->
+        <div class="input-group is-hidden" id="crashFrequencyGroup">
             <div class="label-wrapper">
-                <label>GARCH Omega <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Long-run variance constant for the GARCH oscillator.</div>
+                <label>A Crash Hits Once Every <div class="tooltip-icon">?</div></label>
+                <div class="tooltip-popup">How often a crash hits, on average. Each one comes at random: two can land close together, and a decade can pass without any. The methodology below calls them jumps. The default comes from a fit to the US stock market, 1926 to 2014 (reported in Zhang and Dang, 2023).</div>
             </div>
-            <input type="number" id="garchOmega" step="0.00001">
+            <div class="input-row">
+                <input type="number" id="crashFrequency" step="0.1" min="0">
+                <select id="crashFrequencyUnit" aria-label="Years or months">
+                    <option value="years">years</option>
+                    <option value="months">months</option>
+                </select>
+            </div>
         </div>
-        <div class="input-group is-hidden" id="garchAlphaGroup">
+        <div class="input-group is-hidden" id="typicalCrashGroup">
             <div class="label-wrapper">
-                <label>GARCH Alpha <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Weight on the most recent squared shock in the GARCH oscillator.</div>
+                <label>Typical Crash Size (%) <div class="tooltip-icon">?</div></label>
+                <div class="tooltip-popup">What the market loses in the middle crash: half are bigger, half are smaller.</div>
             </div>
-            <input type="number" id="garchAlpha" step="0.01">
+            <input type="number" id="typicalCrash" step="0.1" min="0">
         </div>
-        <div class="input-group is-hidden" id="garchBetaGroup">
+        <div class="input-group is-hidden" id="severeCrashGroup">
             <div class="label-wrapper">
-                <label>GARCH Beta <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Weight on prior conditional variance (persistence) in the GARCH oscillator.</div>
+                <label>Severe Crash Size: Black Swan Event (%) <div class="tooltip-icon">?</div></label>
+                <div class="tooltip-popup">A black swan is an event that is rare, extreme, and obvious only in hindsight. Here it is the size that 1 crash in 10 reaches or exceeds. At the defaults, one of <span id="severe-crash-tooltip"></span> or more comes about every <span id="severe-crash-years-tooltip"></span> years, according to the model. The further it is from the typical crash, the more crashes differ in size, and some are even sudden rises: more than 1 in 3 at the defaults.</div>
             </div>
-            <input type="number" id="garchBeta" step="0.01">
-        </div>
-
-        <!-- Aspirational: Heston params (Config.kappa/theta/sigma_v/rho), not yet wired to math.ts -->
-        <div class="input-group is-hidden" id="hestonKappaGroup">
-            <div class="label-wrapper">
-                <label>Heston Kappa <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Speed of mean reversion of variance in the Heston oscillator.</div>
-            </div>
-            <input type="number" id="hestonKappa" step="0.1">
-        </div>
-        <div class="input-group is-hidden" id="hestonThetaGroup">
-            <div class="label-wrapper">
-                <label>Heston Theta <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Long-run variance level in the Heston oscillator.</div>
-            </div>
-            <input type="number" id="hestonTheta" step="0.01">
-        </div>
-        <div class="input-group is-hidden" id="hestonSigmaVGroup">
-            <div class="label-wrapper">
-                <label>Heston Sigma_v <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Volatility of variance ("vol of vol") in the Heston oscillator.</div>
-            </div>
-            <input type="number" id="hestonSigmaV" step="0.01">
-        </div>
-        <div class="input-group is-hidden" id="hestonRhoGroup">
-            <div class="label-wrapper">
-                <label>Heston Rho <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Correlation between asset and variance shocks in the Heston oscillator.</div>
-            </div>
-            <input type="number" id="hestonRho" step="0.01">
-        </div>
-
-        <!-- Aspirational: Merton jump params (Config.jump_lambda/jump_mu/jump_sigma). Merton overlay is implemented,
-             but its jump distribution is still hardcoded in math.ts rather than driven by these inputs. -->
-        <div class="input-group is-hidden" id="mertonJumpLambdaGroup">
-            <div class="label-wrapper">
-                <label>Merton Jump Lambda <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Expected number of jumps per year.</div>
-            </div>
-            <input type="number" id="mertonJumpLambda" step="0.01">
-        </div>
-        <div class="input-group is-hidden" id="mertonJumpMuGroup">
-            <div class="label-wrapper">
-                <label>Merton Jump Mu <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Mean jump size (log-return).</div>
-            </div>
-            <input type="number" id="mertonJumpMu" step="0.01">
-        </div>
-        <div class="input-group is-hidden" id="mertonJumpSigmaGroup">
-            <div class="label-wrapper">
-                <label>Merton Jump Sigma <div class="tooltip-icon">?</div></label>
-                <div class="tooltip-popup">Jump size volatility.</div>
-            </div>
-            <input type="number" id="mertonJumpSigma" step="0.01">
+            <input type="number" id="severeCrash" step="0.1" min="0">
         </div>
 
         <div class="input-group">
@@ -228,8 +181,10 @@
                 <label>Max Purchasing LTV (%) <div class="tooltip-icon">?</div></label>
                 <div class="tooltip-popup">The simulator automatically tests a full spectrum of strategies from <strong>0%</strong> (DCA baseline) up to this maximum LTV, using roughly 20 pretty steps so the range is smooth and readable. In Standard Mode this value is locked at <span id="max-ltv-tooltip"></span>. In Custom Mode it is unlocked for custom exploration.</div>
             </div>
-            <input type="number" id="ltvSlider" step="0.1" value="40" min="0" max="99">
-            <span id="ltvDisplay" class="ltv-display"></span>
+            <div class="input-row">
+                <input type="range" id="ltvSlider" class="strategy-slider" min="0" max="99" step="0.1" value="40" aria-label="Max Purchasing LTV (%)">
+                <span id="ltvDisplay" class="ltv-display"></span>
+            </div>
         </div>
         <input type="hidden" id="loanAmount" value="0">
         <div class="input-group" id="interestRateGroup">
@@ -250,7 +205,7 @@
             <div class="label-wrapper">
                 <label>Initial Expected Return (%) <div class="tooltip-icon">?</div>
 </label>
-                <div class="tooltip-popup">Diffusion drift for the underlying portfolio: the expected return carried by routine (non-crash) monthly movements only. When the Merton jump overlay is active, expected return is the sum of this drift and the jump component's negative drag. Calibrated jump-diffusion estimates for the S&P 500 place the diffusion drift near ~12.6% annually (with jumps handled separately), versus the ~10% realized total return including crashes. The S&amp;P 500 has averaged ~<span id="growth-tooltip"></span> historically in total return terms.</div>
+                <div class="tooltip-popup">The market's expected return per year, before crashes. With crashes on, the market returns less: in Standard Mode, <span id="growth-tooltip"></span> before crashes is about <span id="return-with-crashes-tooltip"></span> with them, according to the model. The default comes from the same fit as the crashes, with inflation added.</div>
             </div>
             <input type="number" id="growth" step="0.1">
         </div>
@@ -258,7 +213,7 @@
             <div class="label-wrapper">
                 <label>Initial Volatility (Annual %)  <div class="tooltip-icon">?</div></label>
                   
-                <div class="tooltip-popup">The initial conditional volatility used by the model; more advanced specifications can update it each period. This captures routine fluctuation only when the Merton overlay handles crashes separately. <span id="volatility-tooltip"></span> reflects a typical S&amp;P 500 baseline.</div>
+                <div class="tooltip-popup">The initial conditional volatility used by the model; more advanced specifications can update it each period. It describes the months without a crash: with crashes on, the market swings more. <span id="volatility-tooltip"></span> comes from the same fit as the return.</div>
             </div>
             <input type="number" id="vol" step="0.1">
         </div>
@@ -383,7 +338,7 @@
     </div>
 
     <p>
-        where μ is the annual expected return of the diffusion component, σ is the annual volatility, and Z is a single draw from a standard normal distribution N(0,1). Z is the only random variable in the expression which makes it simple to simulate.
+        where μ is the expected return per year before crashes, as a continuous rate (the logarithm of 1 + the return), σ is the annual volatility, and Z is a single draw from a standard normal distribution N(0,1). Z is the only random variable in the expression which makes it simple to simulate.
     </p>
 
     <p>
@@ -396,17 +351,17 @@
     </p>
 
     <ul class="compact-list">
-        <li>Each month, a Poisson trial fires with probability 1/96 (roughly once every 8 years).</li>
-        <li>If it fires, a jump magnitude is drawn uniformly from −15% to −30%. (standard models would typically use a normal or log-normal distribution for jumps but I'm too lazy to look into this right now)</li>
-        <li>If it does not fire, the month proceeds with the oscillator alone.</li>
+        <li>Each month, a jump arrives with probability 1 − e<sup>−λ/12</sup>, where λ is the expected number of jumps per year (<span id="jump-lambda-method"></span> in Standard Mode, about one every <span id="jump-years-method"></span> years).</li>
+        <li>When one arrives, it is the month's whole move: securities are multiplied by e<sup>μ + σZ</sup>, with Z a standard normal draw: the jump's log-return is normal with mean μ and standard deviation σ, as in Merton's model (<span id="jump-mu-method"></span> and <span id="jump-sigma-method"></span> in Standard Mode, a typical drop of about <span id="jump-drop-method"></span>).</li>
+        <li>Without a jump, the month proceeds with the oscillator alone.</li>
     </ul>
 
     <p>
-        This approximates the empirical expectation of a major market correction occurring approximately once per decade.
+        Standard Mode's jumps come from a fit to the US stock market, 1926 to 2014 (reported in Zhang and Dang, 2023). Most are mild: according to the model, one that costs <span id="jump-big-drop-method"></span> or more comes about every <span id="jump-big-years-method"></span> years. The deepest falls build up over several bad months.
     </p>
 
     <p>
-        <strong>Important:</strong> because crashes are modeled by the jump overlay, the oscillator's drift input must represent the routine (jump-free) component of returns, not the realized total return. Calibrated jump-diffusion fits to S&amp;P 500 data assign the diffusion a higher drift (~12.6% annually) and let the negative-mean jump component pull the total expected return down to its realized historical level (~10% including crashes). Pairing a realized-total drift with an active jump overlay understates expected returns.
+        <strong>Important:</strong> the expected return and volatility inputs describe the months without a crash. Jumps cost money on average and add swings of their own, on top of those inputs. Figures that already include crashes would count crash risk twice.
     </p>
 
     <p style="font-size: 0.85rem; color: #666; margin-top: 12px;">
@@ -441,15 +396,15 @@
         </p>
         <ul class="compact-list" id="standard-assumptions-list">
             <li><strong>Borrowing Rate:</strong> Prime rate <span id="prime-rate-assumptions"></span> plus lender spread <span id="spread-rate-assumptions"></span> equals <span id="interest-rate-assumptions"></span> annual cost. Higher than early-2026 rates to account for potential rate increases over <span id="loan-period-assumptions"></span>-year period.</li>
-            <li><strong>Market Growth (Diffusion Drift):</strong> <span id="growth-assumptions"></span> per year — The diffusion-component drift from calibrated S&amp;P 500 jump-diffusion models (~12.6% annually in empirical fits). Because the Merton overlay carries the crash component separately, this drift is higher than the ~10% realized total return; the two together net out to historical expectations. See the jump-diffusion calibration reference below.</li>
-            <li><strong>Volatility:</strong> <span id="volatility-assumptions"></span> per year — Diffusion-component volatility consistent with the same jump-diffusion calibration; it captures routine monthly fluctuation, while the jump overlay carries the crash risk separately. Annual returns distribute around the mean with this volatility, capturing observed market cycle behavior.</li>
+            <li><strong>Market Growth:</strong> <span id="growth-assumptions"></span> per year — Expected return of the US stock market before crashes, from a jump-diffusion fit to 1926 to 2014. With crashes, about <span id="return-with-crashes-assumptions"></span>. See the jump-diffusion calibration reference below.</li>
+            <li><strong>Volatility:</strong> <span id="volatility-assumptions"></span> per year — From the same fit, jumps excluded. In years without a jump, returns distribute around the mean with this volatility, capturing observed market cycle behavior.</li>
             <li><strong>Margin Call Threshold:</strong> <span id="margin-assumptions"></span> LTV — This is what Wealthsimple uses.</li>
             <li><strong>Inflation:</strong> <span id="inflation-assumptions"></span> per year — Long-term U.S. average. Deposits grow with inflation so contributions remain constant in today's purchasing power. All final wealth converts to today's purchasing power using this rate.</li>
-            <li><strong>Black Swan Frequency:</strong> 1/96 per month — Approximates the expectation of a 15-30% drop every 8 years.</li>
+            <li><strong>Jump Frequency:</strong> <span id="jump-lambda-assumptions"></span> per year — From the same fit: a jump about every <span id="jump-years-assumptions"></span> years, with a typical drop of about <span id="jump-drop-assumptions"></span>.</li>
             <li><strong>Cash Earnings:</strong> 0% — Idle cash earns no return. Conservative assumption that overstates opportunity cost and allows reduction of state variables.</li>
         </ul>
         <p style="font-size: 0.9rem; color: #666;">
-            These parameters derive from long-term historical data and empirical jump-diffusion calibrations of the S&amp;P 500. Custom Mode permits parameter adjustment based on specific lending terms or market assumptions.
+            These parameters derive from long-term historical data and empirical jump-diffusion calibrations of the US stock market. Custom Mode permits parameter adjustment based on specific lending terms or market assumptions.
         </p>
         </div>
         </div>
@@ -474,7 +429,7 @@
         <h3 class="section-title-left">Economic Theory & Model Variants</h3>
         
         <div class="reference" id="reference-leverage">
-            <strong><a href="https://www.investopedia.com/terms/c/carry.asp" target="_blank">Leverage & The Spread</a>:</strong> Leveraged investing depends on <strong>positive carry</strong>: borrowing at <span id="interest-reference-1"></span> to invest at <span id="growth-reference-1"></span> captures the <span id="spread-reference-1"></span> spread on borrowed capital, on average. In any month the market can return less than the interest; in declines, debt still costs <span id="interest-reference-1b"></span> while asset value falls.
+            <strong><a href="https://www.investopedia.com/terms/c/carry.asp" target="_blank">Leverage & The Spread</a>:</strong> Leveraged investing depends on <strong>positive carry</strong>: borrowing at <span id="interest-reference-1"></span> to invest at <span id="return-with-crashes-reference"></span>, crashes included, captures the <span id="spread-reference-1"></span> spread on borrowed capital, on average. In any month the market can return less than the interest; in declines, debt still costs <span id="interest-reference-1b"></span> while asset value falls.
         </div>
 
         <div class="reference">
@@ -490,7 +445,7 @@
         </div>
 
         <div class="reference">
-            <strong><a href="https://www.researchgate.net/publication/237335508_Jump-Diffusion_Stock_Return_Models_in_Finance_Stochastic_Process_Density_with_Uniform-Jump_Amplitude" target="_blank">S&amp;P 500 Jump-Diffusion Calibration</a>:</strong> The Standard Mode diffusion drift (~12.6%) derives from empirical jump-diffusion fits to S&amp;P 500 returns (e.g., Hanson &amp; Westman, 2002, and related calibrations). When jumps are ignored, the same calibration consolidates volatility to ~13.8% while the drift remains at ~12.6%. The diffusion parameters exclude crash effects; the Merton overlay captures jumps separately. This prevents understating expected returns while preserving realistic crash behavior.
+            <strong><a href="https://arxiv.org/abs/2309.05977" target="_blank">US Stock Market Jump-Diffusion Calibration</a>:</strong> Standard Mode's return, volatility and jumps come from one fit to daily returns of the US stock market, dividends included, 1926 to 2014, reported in Zhang and Dang (2023, Table 7.2). The fit is in real terms: the <span id="growth-reference-2"></span> return is its drift between jumps plus <span id="inflation-reference-1"></span> inflation, and <span id="volatility-reference-1"></span> is the volatility between jumps.
         </div>
 
         <div class="reference">

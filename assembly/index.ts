@@ -9,7 +9,7 @@
 //   3. calls runSimulation(providerId, batch), which returns how many values to read at
 //      getOutputPtr (the layout is contracts.ts's).
 // prepareRun and runSimulation can grow the memory: make the views after them.
-import { getSimulationMethod, initialDebt, runAccountStep } from './math';
+import { getSimulationMethod, initialDebt, prepareMarketModel, runAccountStep } from './math';
 import {
     CONFIG_EQUITY,
     CONFIG_MONTHS,
@@ -68,6 +68,7 @@ export function runSimulation(providerId: i32, batch: i32): i32 {
     const levelCount = i32(inputBuffer[CONFIG_LEVEL_COUNT]);
     const equity = inputBuffer[CONFIG_EQUITY];
     const drawMonthlyFactor = getSimulationMethod(providerId);
+    prepareMarketModel(providerId, inputBuffer);
 
     // seedRandom hashes its argument, so neighbouring batch numbers give unrelated draws.
     Math.seedRandom(reinterpret<i64>(inputBuffer[CONFIG_SEED]) + i64(batch));

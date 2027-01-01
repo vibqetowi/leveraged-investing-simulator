@@ -12,9 +12,9 @@ import { buildSimulationInputs, loadOrchestrator } from '../helpers/orchestrator
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 // One level over month 0 only, one histogram bin, in stats.wasm's output layout: numBins, binStart,
-// binWidth, viewEnd, tallestShare, plain DCA's share; survival, median, the 4 counts, the 4 shares,
-// the average securities and debt.
-const STATS_OUTPUT = new Float64Array([1, 0, 100, 100, 1, 1, 70, 42, 3, 7, 0, 0, 0.3, 0.7, 0, 0, 10, 0]);
+// binWidth, viewEnd, tallestShare, plain DCA's share; survival, median, the median difference from
+// plain DCA, the 4 counts, the 4 shares, the average securities and debt.
+const STATS_OUTPUT = new Float64Array([1, 0, 100, 100, 1, 1, 70, 42, 5, 3, 7, 0, 0, 0.3, 0.7, 0, 0, 10, 4]);
 
 function startRun(options = {}) {
     const workers = [];
@@ -66,6 +66,10 @@ describe('orchestrator batch queue', () => {
         expect(compile).toHaveBeenCalledTimes(2);
         expect(workers).toHaveLength(2);
         workers.forEach(({ messages }) => expect(messages.map(({ type }) => type)).toEqual(['start', 'batch']));
+        // The request every batch shares carries Merton's jump inputs.
+        workers.forEach(({ messages: [{ request }] }) => {
+            expect(request).toMatchObject({ jumpLambda: 0.125, jumpMu: -0.225, jumpSigma: 0.075 });
+        });
         expect(batchesOf(workers)).toEqual([0, 1]);
 
         // The second worker is the fast one: it takes batches 2 and 3 while batch 0 runs.
@@ -90,16 +94,18 @@ describe('orchestrator batch queue', () => {
             targetLTV: 0,
             survivalRate: 70,
             medianWealth: 42,
+            medianDifference: 5,
             trinaryStats: { ruinCount: 3, ruinPercent: 30, suckerCount: 7, suckerPercent: 70, profitCount: 0, skullCount: 0 },
             meanSecuritiesPath: [10],
-            meanDebtPath: [0],
+            meanDebtPath: [4],
             scenarios: 10
         });
         expect(strategies[0].histogram).toMatchObject({
-            numBins: 1, binStart: 0, binWidth: 100, viewEnd: 100, tallestShare: 1, dcaShares: [1]
+            numBins: 1, binStart: 0, binWidth: 100, viewEnd: 100, tallestShare: 1, dcaShares: [1],
+            shares: { ruin: [0.3], sucker: [0.7], profit: [0], skull: [0] }
         });
         expect(benchmark).toBe(strategies[0]);
-        expect(plainDca).toMatchObject({ survivalRate: 70, ruinPercent: 30, medianWealth: 42 });
+        expect(plainDca).toMatchObject({ survivalRate: 70, ruinPercent: 30 });
         expect(workers.every(({ alive }) => !alive)).toBe(true);
     });
 
